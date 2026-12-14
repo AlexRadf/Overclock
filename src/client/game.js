@@ -1,0 +1,513 @@
+// Game controller: owns the Three.js scene, runs the fixed tick (input send and prediction), applies snapshots,
+// and drives the HUD. Also runs the spectator cameras (free, follow-any-player, cycle, leaderboard cut).
+import * as THREE from 'three';
+import { createRenderer, createScene, buildArena, buildHub, OrbitCamera } from './render/scene.js';
+import { ActorView } from './render/actors.js';
+import { Hud, fmtTime } from './hud.js';
+import { Input } from './input.js';
+import { Predictor } from './predict.js';
+import { sfx, setVolume } from './audio.js';
+import { TICK_DT } from '../shared/constants.js';
+import { MAPS } from '../shared/maps.js';
+import { CLASSES } from '../shared/classes.js';
+import { TEAM_NAMES, isEnemy } from '../shared/teams.js';
+import { DEFAULT_BINDS } from './profile.js';
+
+const TELEGRAPH_COLORS = { cast: null, hazard: 0xff3b3b, boss: 0xff8a3b };
+const $ = (id) => document.getElementById(id);
+
+export class Game {
+  constructor({ canvas, getProfile, onAction, onMatchEnd }) {
+    this.canvas = canvas;
+    this.getProfile = getProfile;
+    this.onAction = onAction;
+    this.onMatchEnd = onMatchEnd;
+    this.renderer = createRenderer(canvas);
+    this.scene = createScene();
+    this.camera = new THREE.PerspectiveCamera(this.getProfile().settings.fov, window.innerWidth / window.innerHeight, 0.1, 400);
+    this.orbit = new OrbitCamera(this.camera);
+    this.hub = buildHub(this.scene);
+    this.hud = new Hud();
+    this.input = new Input(canvas, () => this.getProfile().binds);
+    this.actors = new Map();
+    this.telegraphMeshes = new Map();
+    this.nameplates = new Map();
+    this.inMatch = false;
+    this.role = null;
+    this.snap = null;
+    this.snapAt = 0;
+    this.ents = new Map();
+    this.predictor = null;
+    this.acc = 0;
+    this.last = performance.now();
+    this.moveTarget = null;
+    this.target = null;
+    this.hover = { x: 0, z: 0 };
+    this.jumpQueued = false;
+    this.cdLocal = {};
+    this.chatLines = [];
+    this.arena = null;
+    this.map = null;
+    this.spec = { mode: 'follow', followId: null, free: { x: 0, z: 0, y: 14, yaw: 0, pitch: 0.9 }, lbView: false, lbTop: null, lastCycle: 0 };
+    this.scoreboardHeld = false;
+    this.net = null;
+    this.bindInput();
+    window.addEventListener('resize', () => this.resize());
+    this.resize();
+    requestAnimationFrame((t) => this.frame(t));
+  }
+
+  resize() {
+    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    this.camera.aspect = window.innerWidth / window.innerHeight;
+    this.camera.updateProjectionMatrix();
+  }
+
+  bindInput() {
+    this.input.on('action', (action) => this.handleAction(action));
+    this.input.on('click', (m) => this.handleClick(m));
+    this.input.on('hover', (m) => this.updateHover(m));
+    this.input.on('orbit', (dx, dy) => {
+      if (this.spec.mode === 'free' && this.isSpectator()) {
+        this.spec.free.yaw -= dx * 0.005;
+        this.spec.free.pitch = Math.max(0.1, Math.min(1.5, this.spec.free.pitch + dy * 0.005));
+      } else {
+        this.orbit.yaw -= dx * 0.006;
+        this.orbit.pitch = Math.max(0.1, Math.min(1.2, this.orbit.pitch + dy * 0.004));
+      }
+    });
+    this.input.on('zoom', (d) => {
+      if (this.spec.mode === 'free' && this.isSpectator()) this.spec.free.y = Math.max(3, Math.min(60, this.spec.free.y + d * 2));
+      else this.orbit.dist = Math.max(this.orbit.minDist, Math.min(this.orbit.maxDist, this.orbit.dist + d));
+    });
+  }
+
+  isSpectator() { return !!this.role && this.role.role === 'spectator'; }
+
+  handleAction(action, e) {
+    if (action === 'pause' && this.inMatch) return this.onAction('pause');
+    if (action === 'chat' && this.inMatch) { $('chat-input').classList.remove('hidden'); $('chat-input').focus(); e && e.preventDefault(); return; }
+    if (!this.inMatch) return;
+    if (action === 'target_next') return this.cycleTarget();
+    if (action === 'target_clear') { this.target = null; this.moveTarget = null; return; }
+    if (action === 'jump') { this.jumpQueued = true; return; }
+    if (action === 'nameplates') { const p = this.getProfile(); p.settings.nameplates = !p.settings.nameplates; this.onAction('settings-changed'); return; }
+    if (action === 'scoreboard') { this.scoreboardHeld = !this.scoreboardHeld; return; }
+    if (action.startsWith('ability_')) {
+      const key = action === 'ability_mobility' ? 'Q' : action.slice(8);
+      return this.useAbility(key);
+    }
+    if (this.isSpectator()) return this.handleSpectatorAction(action);
+  }
+
+  handleSpectatorAction(action) {
+    const s = this.spec;
+    if (action === 'cam_free') { s.mode = s.mode === 'free' ? 'follow' : 'free'; if (s.mode === 'free') { s.free.x = this.camera.position.x; s.free.z = this.camera.position.z; s.free.y = this.camera.position.y + 2; s.lbView = false; } }
+    if (action === 'cam_follow_next') { s.mode = 'follow'; s.lbView = false; this.cycleFollow(1); }
+    if (action === 'cam_cycle_next') { s.mode = 'follow'; s.lbView = false; this.cycleFollow(1); }
+    if (action === 'cam_cycle_prev') { s.mode = 'follow'; s.lbView = false; this.cycleFollow(-1); }
+    if (action === 'leaderboard_view') { s.lbView = !s.lbView; if (s.lbView) this.cutToTopTeam(); }
+  }
+
+  playerList() {
+    return [...this.ents.values()].filter((e) => e.k === 'player' || e.k === 'bot').sort((a, b) => a.id.localeCompare(b.id));
+  }
+
+  cycleFollow(dir) {
+    const list = this.playerList();
+    if (!list.length) return;
+    const idx = Math.max(0, list.findIndex((e) => e.id === this.spec.followId));
+    const next = list[(idx + dir + list.length) % list.length];
+    this.spec.followId = next.id;
+  }
+
+  async cutToTopTeam() {
+    const bossId = this.snap && this.snap.ctl && this.snap.ctl[0] && this.snap.ctl[0].bossId;
+    const key = bossId || 'raid_clear';
+    try {
+      const res = await fetch(`/api/leaderboard?key=${encodeURIComponent(key)}`).then((r) => r.json());
+      this.spec.lbTop = { key, top: res.top || [] };
+      const team = res.top && res.top[0];
+      if (team) {
+        const member = [...this.ents.values()].find((e) => team.members.includes(e.n) && e.a);
+        if (member) { this.spec.followId = member.id; this.spec.mode = 'follow'; }
+      }
+    } catch (e) {
+      this.spec.lbTop = { key, top: [] };
+    }
+  }
+
+  handleClick(m) {
+    if (!this.inMatch) return;
+    const hit = this.pickActor(m);
+    if (hit) {
+      if (this.isSpectator()) { this.spec.followId = hit; this.spec.mode = 'follow'; return; }
+      const e = this.ents.get(hit);
+      if (e && hit !== this.role.entityId) this.target = hit;
+      return;
+    }
+    if (this.isSpectator()) return;
+    const g = this.groundAt(m);
+    if (g) this.moveTarget = { x: g.x, z: g.z };
+  }
+
+  pickActor(m) {
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(m.ndcX ?? (m.x / window.innerWidth) * 2 - 1, m.ndcY ?? -(m.y / window.innerHeight) * 2 + 1), this.camera);
+    const meshes = [];
+    for (const v of this.actors.values()) meshes.push(v.rig.mesh);
+    const hits = ray.intersectObjects(meshes, false);
+    if (!hits.length) return null;
+    const mesh = hits[0].object;
+    for (const [id, v] of this.actors) if (v.rig.mesh === mesh) return id;
+    return null;
+  }
+
+  groundAt(m) {
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(m.ndcX ?? (m.x / window.innerWidth) * 2 - 1, m.ndcY ?? -(m.y / window.innerHeight) * 2 + 1), this.camera);
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const p = new THREE.Vector3();
+    if (!ray.ray.intersectPlane(plane, p)) return null;
+    return { x: p.x, z: p.z };
+  }
+
+  updateHover(m) {
+    const g = this.groundAt(m);
+    if (g) this.hover = g;
+  }
+
+  me() { return this.role && this.role.role === 'player' ? this.ents.get(this.role.entityId) : null; }
+
+  cycleTarget() {
+    const me = this.me();
+    if (!me) return;
+    const enemies = [...this.ents.values()].filter((e) => e.a && isEnemy(me, e) && Math.hypot(e.x - me.x, e.z - me.z) < 35)
+      .sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z));
+    if (!enemies.length) { this.target = null; return; }
+    const idx = enemies.findIndex((e) => e.id === this.target);
+    this.target = enemies[(idx + 1) % enemies.length].id;
+  }
+
+  useAbility(key) {
+    const me = this.me();
+    if (!me || !me.a) return;
+    const def = this.hud.abilities[key];
+    if (!def) { this.toast(`No ability on ${key}`); return; }
+    this.hud.flashSlot(key);
+    const o = { key };
+    const t = this.target ? this.ents.get(this.target) : null;
+    if (def.target === 'enemy') {
+      if (!t) return this.toast('Select an enemy target (Tab)');
+      o.targetId = t.id;
+    } else if (def.target === 'ally') {
+      o.targetId = t && t.tm === me.tm && t.a ? t.id : me.id;
+    } else if (def.kind === 'ground') {
+      const g = this.hover;
+      o.gx = g.x; o.gz = g.z;
+    }
+    this.net.send('ability', o);
+  }
+
+  toast(text) {
+    const el = $('toast');
+    el.textContent = text;
+    el.classList.remove('hidden');
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => el.classList.add('hidden'), 1800);
+  }
+
+  // Starts a match or spectate session. Builds the arena from the map and creates the actors on the first snapshot.
+  startSession({ net, role, mapId }) {
+    this.endSession();
+    this.net = net;
+    this.role = role;
+    this.inMatch = true;
+    this.map = MAPS[mapId] || MAPS.arena;
+    this.arena = buildArena(this.scene, this.map);
+    this.hub.group.visible = false;
+    this.orbit.setWalls(this.map.walls);
+    this.predictor = new Predictor(this.map);
+    this.spec.mode = 'follow';
+    this.spec.followId = null;
+    this.spec.lbView = false;
+    this.hud.show(true);
+    $('spectator-hud').classList.toggle('hidden', !this.isSpectator());
+    $('death-overlay').classList.add('hidden');
+    $('hotbar').classList.toggle('hidden', this.isSpectator());
+    $('party-panel').classList.toggle('hidden', this.isSpectator());
+    this.hud.announce('Overclock', 'big');
+    sfx.ui();
+  }
+
+  endSession() {
+    for (const v of this.actors.values()) v.dispose(this.scene);
+    this.actors.clear();
+    for (const m of this.telegraphMeshes.values()) this.scene.remove(m);
+    this.telegraphMeshes.clear();
+    for (const el of this.nameplates.values()) el.remove();
+    this.nameplates.clear();
+    if (this.arena) this.scene.remove(this.arena.group);
+    this.arena = null;
+    this.inMatch = false;
+    this.ents = new Map();
+    this.snap = null;
+    this.target = null;
+    this.moveTarget = null;
+    this.hub.group.visible = true;
+    this.hud.show(false);
+    $('chat-log').innerHTML = '';
+    this.chatLines = [];
+  }
+
+  handleSnap(snap) {
+    this.snap = snap;
+    this.snapAt = performance.now();
+    this.ents = new Map(snap.ents.map((e) => [e.id, e]));
+    for (const e of snap.ents) {
+      if (!this.actors.has(e.id)) this.actors.set(e.id, new ActorView(this.scene, e));
+    }
+    for (const [id, v] of this.actors) {
+      if (!this.ents.has(id)) { v.dispose(this.scene); this.actors.delete(id); }
+    }
+    const me = this.me();
+    if (me && this.predictor) this.predictor.reconcile(me);
+    this.syncTelegraphs(snap.tel);
+    for (const ev of snap.ev || []) this.onEvent(ev);
+    if (me) {
+      if (this.target && !this.ents.has(this.target)) this.target = null;
+    }
+    this.hud.renderKillfeed(snap.feed || []);
+  }
+
+  onEvent(ev) {
+    const me = this.me();
+    const myId = me ? me.id : null;
+    if (ev.type === 'kill') {
+      if (ev.killer === myId) { this.hud.announce('Terminated', 'big'); sfx.kill(); }
+      if (ev.victim === myId) { sfx.death(); }
+    } else if (ev.type === 'hit') {
+      if (ev.dst === myId) sfx.hit();
+    } else if (ev.type === 'capture') {
+      if (ev.team !== undefined && me && ev.team !== me.tm) this.hud.announce('Control Lost', 'big');
+    } else if (ev.type === 'phase') {
+      this.hud.announce(`Phase ${ev.phase}`, 'big');
+    } else if (ev.type === 'boss_down') {
+      this.hud.announce('Boss Down', 'big');
+    } else if (ev.type === 'wipe') {
+      this.hud.announce('Control Lost', 'big');
+    } else if (ev.type === 'raid_clear') {
+      this.hud.announce('Sector Cleared', 'big');
+    } else if (ev.type === 'match_end') {
+      // handled by the match_end message
+    }
+  }
+
+  syncTelegraphs(list) {
+    const seen = new Set();
+    for (const t of list || []) {
+      seen.add(t.id);
+      let m = this.telegraphMeshes.get(t.id);
+      if (!m) {
+        const color = t.kind === 'cast' ? (TEAM_COLORS_CAST[t.team] ?? 0xffffff) : TELEGRAPH_COLORS[t.kind] ?? 0xffffff;
+        const geo = new THREE.RingGeometry(Math.max(0.1, t.r - 0.25), t.r, 40);
+        geo.rotateX(-Math.PI / 2);
+        m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
+        m.position.set(t.x, 0.06, t.z);
+        this.scene.add(m);
+        this.telegraphMeshes.set(t.id, m);
+      }
+      const k = 1 - Math.max(0, t.rem) / Math.max(0.001, t.total);
+      m.material.opacity = 0.25 + 0.5 * k;
+      m.scale.set(1 + (1 - k) * 0.02, 1, 1 + (1 - k) * 0.02);
+    }
+    for (const [id, m] of this.telegraphMeshes) {
+      if (!seen.has(id)) { this.scene.remove(m); m.geometry.dispose(); m.material.dispose(); this.telegraphMeshes.delete(id); }
+    }
+  }
+
+  fixedTick() {
+    const me = this.me();
+    if (!me || !this.predictor || !this.predictor.state || !this.net) return;
+    let dx = 0, dz = 0;
+    const intent = this.input.moveIntent(this.orbit.yaw);
+    if (intent.keyboard) { dx = intent.dx; dz = intent.dz; this.moveTarget = null; }
+    else if (this.moveTarget) {
+      const s = this.predictor.state;
+      const d = Math.hypot(this.moveTarget.x - s.x, this.moveTarget.z - s.z);
+      if (d < 0.4) this.moveTarget = null;
+      else { dx = (this.moveTarget.x - s.x) / d; dz = (this.moveTarget.z - s.z) / d; }
+    }
+    const jump = this.jumpQueued;
+    this.jumpQueued = false;
+    if (!me.a) { dx = 0; dz = 0; }
+    const inp = this.predictor.tick(dx, dz, jump);
+    this.net.send('input', inp);
+  }
+
+  // Interpolated transform for an entity. Local player uses prediction. Others ease toward the latest snapshot.
+  transformFor(e, view, dt) {
+    const me = this.me();
+    if (me && e.id === me.id && this.predictor.state) {
+      return { x: this.predictor.state.x, z: this.predictor.state.z, y: this.predictor.state.y, yaw: this.predictor.state.yaw };
+    }
+    const k = Math.min(1, dt * 14);
+    view.tx = view.tx ?? e.x; view.tz = view.tz ?? e.z; view.ty = e.y; view.tyaw = e.yaw;
+    view.tx = view.tx + (e.x - view.tx) * (Math.hypot(e.x - view.tx, e.z - view.tz) > 6 ? 1 : k);
+    view.tz = view.tz + (e.z - view.tz) * (Math.hypot(e.x - view.tx, e.z - view.tz) > 6 ? 1 : k);
+    view.tyaw = view.tyaw + (e.yaw - view.tyaw) * k;
+    return { x: view.tx, z: view.tz, y: e.y, yaw: view.tyaw };
+  }
+
+  updateActors(dt) {
+    for (const e of this.ents.values()) {
+      const v = this.actors.get(e.id);
+      if (!v) continue;
+      const t = this.transformFor(e, v, dt);
+      v.sync(e, t.x, t.z, t.y, t.yaw, dt);
+      if (e.cast && !v.castKey) { v.castKey = e.cast.k; v.setCasting(true); }
+      if (!e.cast) v.castKey = null;
+    }
+  }
+
+  updateCamera(dt) {
+    if (this.isSpectator()) {
+      const s = this.spec;
+      if (s.mode === 'free') {
+        const f = s.free;
+        const sp = 18 * dt;
+        const fwdX = -Math.sin(f.yaw), fwdZ = -Math.cos(f.yaw);
+        const rightX = Math.cos(f.yaw), rightZ = -Math.sin(f.yaw);
+        if (this.input.isDown('forward')) { f.x += fwdX * sp; f.z += fwdZ * sp; }
+        if (this.input.isDown('back')) { f.x -= fwdX * sp; f.z -= fwdZ * sp; }
+        if (this.input.isDown('right')) { f.x += rightX * sp; f.z += rightZ * sp; }
+        if (this.input.isDown('left')) { f.x -= rightX * sp; f.z -= rightZ * sp; }
+        const dist = f.y;
+        this.camera.position.set(f.x + Math.sin(f.yaw) * 0.01, f.y, f.z);
+        this.camera.lookAt(f.x - Math.sin(f.yaw) * 0.1, 0, f.z - Math.cos(f.yaw) * 0.1);
+        this.camera.position.y = Math.max(2, dist);
+        this.camera.rotation.x = -f.pitch * 0.4;
+        return;
+      }
+      const target = s.followId ? this.ents.get(s.followId) : null;
+      if (target) {
+        const v = this.actors.get(target.id);
+        const pos = v ? { x: v.x, z: v.z } : { x: target.x, z: target.z };
+        this.orbit.update(pos.x, pos.z, dt);
+      } else if (this.map) {
+        this.orbit.update(0, 0, dt);
+      }
+      return;
+    }
+    const pred = this.predictor && this.predictor.state;
+    if (pred) this.orbit.update(pred.x, pred.z, dt);
+  }
+
+  updateNameplates() {
+    const show = this.getProfile().settings.nameplates || this.spectatorShowNameplates;
+    const w = window.innerWidth, h = window.innerHeight;
+    const seen = new Set();
+    for (const e of this.ents.values()) {
+      if (!e.a || e.k === 'dummy') continue;
+      seen.add(e.id);
+      let el = this.nameplates.get(e.id);
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'nameplate';
+        $('nameplates').appendChild(el);
+        this.nameplates.set(e.id, el);
+      }
+      const v = this.actors.get(e.id);
+      const p = new THREE.Vector3(v ? v.x : e.x, (e.y || 0) + 2.1, v ? v.z : e.z).project(this.camera);
+      const onScreen = p.z < 1 && Math.abs(p.x) < 1.1 && Math.abs(p.y) < 1.1;
+      el.style.display = show && onScreen ? 'block' : 'none';
+      el.style.transform = `translate(${(p.x * 0.5 + 0.5) * w}px, ${(-p.y * 0.5 + 0.5) * h}px)`;
+      const pct = Math.max(0, (e.hp / e.mhp) * 100);
+      el.className = `nameplate t${e.tm} ${e.id === (this.role && this.role.entityId) ? 'me' : ''}`;
+      el.innerHTML = `<span>${e.n}</span><div class="np-bar"><i style="width:${pct}%"></i></div>`;
+    }
+    for (const [id, el] of this.nameplates) if (!seen.has(id)) { el.remove(); this.nameplates.delete(id); }
+  }
+
+  updateHud() {
+    const me = this.me();
+    const elapsed = (performance.now() - this.snapAt) / 1000;
+    if (this.snap) {
+      const cd = {};
+      if (me) for (const [k, v] of Object.entries(me.cd || {})) cd[k] = Math.max(0, v - elapsed);
+      this.cdLocal = cd;
+      const prof = this.getProfile();
+      const loadout = this.loadout || { classId: me ? me.c : 'gunner', talent: null };
+      if (me) this.hud.setHotbar(me.c, loadout.talent || null, prof.binds);
+      this.hud.updateHotbar(this.cdLocal);
+      const ctl = this.snap.ctl && this.snap.ctl[0];
+      $('match-info').innerHTML = ctl && ctl.kind === 'mode'
+        ? `<b>${ctl.modeName}</b> <span>${fmtTime(ctl.matchTime)}</span>`
+        : ctl && ctl.kind === 'raid' ? `<b>Raid</b> <span>${fmtTime(ctl.raidTime)}</span>` : `<b>Sump Yard</b>`;
+      this.hud.renderObjective(this.snap, this.role);
+      if (me) {
+        this.hud.setCast(me.cast && me.a ? me.cast : null);
+        const t = this.target ? this.ents.get(this.target) : null;
+        this.hud.renderTarget(t, me.tm);
+        const squad = [...this.ents.values()].filter((e) => (e.k === 'player' || e.k === 'bot') && e.tm === me.tm && (this.snap.room.kind !== 'pvp' || e.k === 'player' || e.tm === me.tm));
+        this.hud.renderParty(this.snap.room.kind === 'pvp' ? squad.filter((e) => e.k === 'player' || e.tm === me.tm) : squad.filter((e) => e.k === 'player'), me.id);
+        $('death-overlay').classList.toggle('hidden', !!me.a);
+        if (!me.a) this.hud.setDeath(me.rs, true);
+      }
+      $('scoreboard').innerHTML = this.hud.renderScoreboard([...this.ents.values()], ctl, TEAM_NAMES);
+      $('scoreboard').classList.toggle('hidden', !(this.scoreboardHeld || this.isSpectator() && this.spectatorBoard));
+      if (this.isSpectator()) this.updateSpectatorHud(ctl);
+    }
+  }
+
+  updateSpectatorHud(ctl) {
+    const s = this.spec;
+    const follow = s.followId ? this.ents.get(s.followId) : null;
+    const sb = $('spectator-hud');
+    const top = (this.snap.ctl && this.snap.ctl[0]) || {};
+    const scoreLine = ctl && ctl.kind === 'mode'
+      ? `${TEAM_NAMES[0]} ${Math.floor(ctl.scores[0])} &ndash; ${Math.floor(ctl.scores[1])} ${TEAM_NAMES[1]}`
+      : ctl && ctl.kind === 'raid' ? `${ctl.team} &middot; ${ctl.boss || ''} ${ctl.hpFraction ? Math.round(ctl.hpFraction * 100) + '%' : ''}` : '';
+    const lb = s.lbView && s.lbTop
+      ? `<div class="lb"><div class="panel-title">Top teams &middot; ${s.lbTop.key}</div>${s.lbTop.top.map((t, i) => `<div>${i + 1}. ${t.team} &middot; ${fmtTime(t.time)}</div>`).join('') || '<div>No clears yet</div>'}</div>`
+      : '';
+    sb.innerHTML = `<div class="sb-top">${scoreLine}</div>
+      <div class="sb-follow">${s.mode === 'free' ? 'Free camera (` to follow)' : follow ? `Following ${follow.n} (F: next, [ ]: cycle, L: leaderboard)` : 'No target'}</div>
+      ${lb}
+      <div class="sb-feed">${(this.snap.feed || []).slice(-6).map((k) => `<div>${k.killer} [${k.weapon}] ${k.victim}</div>`).join('')}</div>
+      `;
+  }
+
+  frame(now) {
+    const dt = Math.min(0.1, (now - this.last) / 1000);
+    this.last = now;
+    if (this.inMatch) {
+      this.acc += dt;
+      while (this.acc >= TICK_DT) { this.fixedTick(); this.acc -= TICK_DT; }
+      this.updateActors(dt);
+      this.updateCamera(dt);
+      this.updateHud();
+      this.updateNameplates();
+    } else {
+      this.hub.group.rotation.y += dt * 0.02;
+      this.camera.position.set(Math.sin(now * 0.00005) * 16, 9, Math.cos(now * 0.00005) * 16);
+      this.camera.lookAt(0, 1, 0);
+    }
+    this.camera.fov = this.getProfile().settings.fov;
+    this.camera.updateProjectionMatrix();
+    this.renderer.render(this.scene, this.camera);
+    requestAnimationFrame((t) => this.frame(t));
+  }
+
+  appendChat(msg) {
+    this.chatLines.push(msg);
+    this.hud.renderChat(this.chatLines);
+  }
+
+  setLoadout(l) { this.loadout = l; }
+  setSpectatorBoard(v) { this.spectatorBoard = v; }
+  setSpectatorShowNameplates(v) { this.spectatorShowNameplates = v; }
+}
+
+const TEAM_COLORS_CAST = { 0: 0x4aa3ff, 1: 0xff6b4a, 2: 0x5cffc0 };
+export { DEFAULT_BINDS };

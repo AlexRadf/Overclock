@@ -1,0 +1,149 @@
+// Scene setup: renderer, lights, arena geometry built from the map data, and kit placement.
+import * as THREE from 'three';
+import { segmentWallT } from '../../shared/geometry.js';
+import { build as buildWall } from '../../art/kit/wall_straight.js';
+import { build as buildFloor } from '../../art/kit/floor_tile.js';
+import { build as buildRing } from '../../art/kit/arena_ring.js';
+import { build as buildPoint } from '../../art/kit/control_point.js';
+import { build as buildFlag } from '../../art/kit/flag_base.js';
+import { build as buildSpawn } from '../../art/kit/spawn_pad.js';
+import { build as buildGate } from '../../art/kit/dungeon_gate.js';
+import { build as buildPillar } from '../../art/kit/pillar.js';
+import { build as buildPortal } from '../../art/kit/portal.js';
+import { build as buildTerminal } from '../../art/kit/terminal.js';
+import { build as buildSign } from '../../art/kit/sign_panel.js';
+import { TEAM_COLORS } from './actors.js';
+
+export function createRenderer(canvas) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  renderer.shadowMap.enabled = false;
+  return renderer;
+}
+
+export function createScene() {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0b1016);
+  scene.fog = new THREE.Fog(0x0b1016, 60, 160);
+  scene.add(new THREE.HemisphereLight(0xbfd8ff, 0x1a1420, 0.9));
+  const key = new THREE.DirectionalLight(0xffffff, 0.9);
+  key.position.set(20, 40, 10);
+  scene.add(key);
+  return scene;
+}
+
+// Builds the arena for a map. Returns a handle with the groups so the caller can update owners and telegraphs.
+export function buildArena(scene, map) {
+  const group = new THREE.Group();
+  group.name = `map:${map.id}`;
+  const floor = buildFloor(THREE, { size: map.bounds * 2, color: 0x1d2630 });
+  floor.position.y = 0;
+  group.add(floor);
+  const ring = buildRing(THREE, { radius: map.bounds, color: 0x00d1ff });
+  ring.position.y = 0.05;
+  group.add(ring);
+  for (const w of map.walls) {
+    const len = Math.max(w.maxX - w.minX, w.maxZ - w.minZ);
+    const thick = Math.min(w.maxX - w.minX, w.maxZ - w.minZ);
+    const m = buildWall(THREE, { length: len, thickness: thick, height: 3, color: 0x3b4656 });
+    if (w.maxX - w.minX >= w.maxZ - w.minZ) m.rotation.y = 0; else m.rotation.y = Math.PI / 2;
+    m.position.set((w.minX + w.maxX) / 2, 1.5, (w.minZ + w.maxZ) / 2);
+    m.castShadow = false;
+    group.add(m);
+  }
+  const points = new Map();
+  for (const p of map.points || []) {
+    const m = buildPoint(THREE, { radius: p.r, color: 0x888888 });
+    m.position.set(p.x, 0.08, p.z);
+    group.add(m);
+    points.set(p.id, m);
+  }
+  const flags = {};
+  for (const [team, f] of Object.entries(map.flags || {})) {
+    const m = buildFlag(THREE, { color: TEAM_COLORS[team] });
+    m.position.set(f.x, 0.15, f.z);
+    group.add(m);
+    flags[team] = m;
+  }
+  for (const [team, pts] of Object.entries(map.spawns || {})) {
+    for (const p of pts) {
+      const m = buildSpawn(THREE, { color: TEAM_COLORS[team] ?? 0x2b3a4a });
+      m.position.set(p.x, 0.05, p.z);
+      group.add(m);
+    }
+  }
+  for (const p of map.pickups || []) {
+    const g = new THREE.BoxGeometry(0.6, 0.6, 0.6);
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x5cffc0, emissive: 0x0a4a33 }));
+    m.position.set(p.x, 0.5, p.z);
+    group.add(m);
+  }
+  if (map.boss) {
+    const gate = buildGate(THREE, { width: 6, height: 4, color: 0x402020 });
+    gate.position.set(map.boss.x, 2, -map.bounds + 1);
+    group.add(gate);
+  }
+  for (const p of [[-8, -10], [8, 10]]) {
+    const pillar = buildPillar(THREE, { radius: 0.5, height: 4 });
+    pillar.position.set(p[0], 2, p[1]);
+    group.add(pillar);
+  }
+  scene.add(group);
+  return { group, points, flags };
+}
+
+// Hub district: the class terminal, the queue board, a vendor placeholder and the deploy portal.
+export function buildHub(scene) {
+  const group = new THREE.Group();
+  group.name = 'hub';
+  const floor = buildFloor(THREE, { size: 60, color: 0x202a36 });
+  group.add(floor);
+  const terminal = buildTerminal(THREE, {});
+  terminal.position.set(-8, 0.7, -6);
+  group.add(terminal);
+  const board = buildSign(THREE, { width: 5, height: 2.2 });
+  board.position.set(0, 2.4, -12);
+  group.add(board);
+  const vendor = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 0.9, 4, 8), new THREE.MeshStandardMaterial({ color: 0xffd166 }));
+  vendor.position.set(8, 1, -6);
+  group.add(vendor);
+  const portal = buildPortal(THREE, {});
+  portal.position.set(0, 1.8, 8);
+  group.add(portal);
+  scene.add(group);
+  return { group, terminal, board, vendor, portal };
+}
+
+// Shows the orbit camera and wall-aware positioning. Wall occlusion pulls the camera toward the target.
+export class OrbitCamera {
+  constructor(camera) {
+    this.camera = camera;
+    this.yaw = 0;
+    this.pitch = 0.5;
+    this.dist = 14;
+    this.minDist = 3;
+    this.maxDist = 18;
+    this.target = new THREE.Vector3();
+    this.walls = [];
+    this.focusHeight = 1.4;
+  }
+
+  setWalls(walls) { this.walls = walls; }
+
+  update(targetX, targetZ, dt) {
+    const h = this.focusHeight;
+    this.target.set(targetX, h, targetZ);
+    const horiz = Math.cos(this.pitch) * this.dist;
+    const vert = Math.sin(this.pitch) * this.dist;
+    let camX = targetX + Math.sin(this.yaw) * horiz;
+    let camZ = targetZ + Math.cos(this.yaw) * horiz;
+    const t = segmentWallT(targetX, targetZ, camX, camZ, this.walls);
+    const pulled = Math.max(0.6, t * horiz);
+    camX = targetX + Math.sin(this.yaw) * pulled;
+    camZ = targetZ + Math.cos(this.yaw) * pulled;
+    this.camera.position.set(camX, h + vert * (pulled / horiz), camZ);
+    this.camera.position.y = Math.max(0.5, this.camera.position.y);
+    this.camera.lookAt(this.target);
+  }
+}

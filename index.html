@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Overclock v0.1.0</title>
+  </head>
+  <body>
+    <canvas id="gl"></canvas>
+    <div id="ui">
+      <div id="loading" class="screen">
+        <div class="logo">OVERCLOCK</div>
+        <div id="propaganda" class="tag"></div>
+        <div class="spinner"></div>
+      </div>
+
+      <div id="screen-main" class="screen hidden">
+        <div class="logo">OVERCLOCK</div>
+        <div class="tag">Contracts. Arenas. Raids. Shareholder value, delivered in real time.</div>
+        <div class="logos"><span class="logo-ph">[LOGO PLACEHOLDER: Helix Dynamics]</span><span class="logo-ph">[LOGO PLACEHOLDER: Vantage Ordnance]</span></div>
+        <div class="menu">
+          <button data-go="hub" class="primary">Enter the Hub</button>
+          <button data-go="spectate">Spectate</button>
+          <button data-go="settings">Settings</button>
+          <button data-go="keybinds">Keybinds</button>
+        </div>
+      </div>
+
+      <div id="screen-hub" class="screen hidden">
+        <div class="hub-grid">
+          <section class="panel" id="panel-class">
+            <div class="panel-title">Class Terminal</div>
+            <div id="class-list"></div>
+            <label class="row">Talent <select id="talent-select"></select></label>
+            <label class="row">Weapon variant <select id="variant-select"></select></label>
+          </section>
+          <section class="panel" id="panel-queue">
+            <div class="panel-title">Queue Board</div>
+            <div id="queue-list"></div>
+            <label class="row">Squad name (raid) <input id="squad-name" maxlength="24" value="Squad Alpha" /></label>
+          </section>
+          <section class="panel" id="panel-vendor">
+            <div class="panel-title">Vendor (placeholder)</div>
+            <div id="vendor-list"></div>
+          </section>
+        </div>
+        <div class="hub-foot">
+          <button id="deploy" class="primary">Deploy Portal</button>
+          <button data-go="main">Back</button>
+          <span id="hub-msg" class="msg"></span>
+        </div>
+      </div>
+
+      <div id="screen-spectate" class="screen hidden">
+        <div class="panel wide">
+          <div class="panel-title">Live rooms</div>
+          <div id="room-list"></div>
+          <div class="hub-foot"><button id="rooms-refresh">Refresh</button><button data-go="main">Back</button></div>
+        </div>
+      </div>
+
+      <div id="screen-settings" class="screen hidden">
+        <div class="panel wide">
+          <div class="panel-title">Settings</div>
+          <label class="row">Name <input id="set-name" maxlength="20" /></label>
+          <label class="row">Volume (placeholder beeps) <input id="set-volume" type="range" min="0" max="1" step="0.05" /></label>
+          <label class="row">Field of view <input id="set-fov" type="range" min="45" max="90" step="1" /></label>
+          <label class="row">Nameplates <input id="set-nameplates" type="checkbox" /></label>
+          <div class="hub-foot"><button data-go="main">Back</button></div>
+        </div>
+      </div>
+
+      <div id="screen-keybinds" class="screen hidden">
+        <div class="panel wide">
+          <div class="panel-title">Keybinds <small>(click a binding, then press a key)</small></div>
+          <div id="bind-list"></div>
+          <div class="hub-foot"><button id="bind-reset">Reset to defaults</button><button data-back="1">Back</button></div>
+        </div>
+      </div>
+
+      <div id="screen-results" class="screen hidden">
+        <div class="panel wide">
+          <div class="panel-title">Match report</div>
+          <div id="results-body"></div>
+          <div class="hub-foot"><button id="results-hub" class="primary">Return to hub</button></div>
+        </div>
+      </div>
+
+      <div id="pause-menu" class="screen hidden">
+        <div class="panel">
+          <div class="panel-title">Paused</div>
+          <div class="menu">
+            <button id="pause-resume" class="primary">Resume</button>
+            <button id="pause-keybinds">Keybinds</button>
+            <button id="pause-settings">Settings</button>
+            <button id="pause-leave">Leave to hub</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="match-hud" class="hidden">
+        <div id="match-info" class="panel top-center"></div>
+        <div id="target-frame" class="panel target hidden"></div>
+        <div id="party-panel" class="panel side left"></div>
+        <div id="objective-panel" class="panel side right"></div>
+        <div id="killfeed" class="feed"></div>
+        <div id="announcer" class="announce"></div>
+        <div id="cast-bar" class="hidden"></div>
+        <div id="toast" class="hidden"></div>
+        <div id="hotbar" class="hotbar"></div>
+        <div id="chat">
+          <div id="chat-log"></div>
+          <input id="chat-input" class="hidden" maxlength="140" placeholder="Say something (Enter sends, Esc cancels)" />
+        </div>
+        <div id="death-overlay" class="hidden">
+          <div class="respawn"></div>
+          <div class="swap" id="swap-buttons"></div>
+          <button id="death-hub">Return to hub</button>
+        </div>
+        <div id="spectator-hud" class="hidden"></div>
+        <div id="scoreboard" class="panel scoreboard hidden"></div>
+        <div id="nameplates"></div>
+        <div id="hud-hint" class="hint">Click: move or target &middot; Right-drag: orbit &middot; Wheel: zoom &middot; Tab: next target &middot; P: pause</div>
+      </div>
+
+      <div id="version-label"></div>
+      <div id="conn-status"></div>
+    </div>
+    <script type="module" src="/src/client/main.js"></script>
+  </body>
+</html>

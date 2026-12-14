@@ -1,0 +1,438 @@
+// Authoritative simulation. Used by the server room and by headless tests.
+// Holds entities, ability resolution, damage/heal, respawn, pickups, telegraphs and controllers (modes, raids).
+import { TICK_DT, RESPAWN_SECONDS, PICKUP_HEAL, PICKUP_RESPAWN, PICKUP_RADIUS, MAX_INPUT_QUEUE } from './constants.js';
+import { CLASSES, buildAbilities } from './classes.js';
+import { MOBS } from './archetypes.js';
+import { stepMotion } from './motion.js';
+import { clamp, dist, resolveWalls, segmentWallT, round2 } from './geometry.js';
+import { isEnemy, TEAM_NAMES } from './teams.js';
+import { botThink, mobThink } from './ai.js';
+
+export class World {
+  constructor({ map, rng, log }) {
+    this.map = map;
+    this.bounds = map.bounds;
+    this.walls = map.walls;
+    this.rng = rng;
+    this.log = log;
+    this.time = 0;
+    this.tick = 0;
+    this.nextId = 1;
+    this.nextTelegraph = 1;
+    this.entities = new Map();
+    this.telegraphs = [];
+    this.controllers = [];
+    this.killFeed = [];
+    this.matchState = 'live';
+    this.winner = null;
+    this.spawnCursor = {};
+    this.flags = {};
+    this.pickups = (map.pickups || []).map((p, i) => ({ id: `pk${i}`, x: p.x, z: p.z, active: true, timer: 0 }));
+  }
+
+  get live() { return this.matchState === 'live'; }
+
+  addController(c) {
+    this.controllers.push(c);
+    if (c.onAttach) c.onAttach(this);
+    return c;
+  }
+
+  spawnEntity(o) {
+    const id = `e${this.nextId++}`;
+    const e = {
+      id, name: o.name, team: o.team, kind: o.kind, classId: null, talentId: null, variant: o.variant || 'standard',
+      x: o.x || 0, z: o.z || 0, y: 0, vy: 0, yaw: o.yaw || 0, radius: 0.5, speed: 5,
+      hp: 100, maxHp: 100, shield: 0, alive: true, respawnTimer: 0, respawnTime: RESPAWN_SECONDS,
+      cooldowns: {}, casting: null, stun: 0, buffMult: 1, buffTimer: 0,
+      kills: 0, deaths: 0, score: 0, queue: [], lastDx: 0, lastDz: 0, ackSeq: 0,
+      connected: true, target: null, home: o.home || null, returning: false, attackCd: 0,
+      archetype: o.archetype || null, archetypeName: null, carrying: null, abilities: {}, pendingClass: null,
+      dummy: !!o.dummy, invulnerable: !!o.invulnerable,
+    };
+    if (o.kind === 'player' || o.kind === 'bot') {
+      this.setClass(e, o.classId || 'gunner', o.talentId || null);
+    } else if (o.kind === 'mob') {
+      const a = MOBS[o.archetype];
+      Object.assign(e, {
+        radius: a.radius, speed: a.speed, hp: a.hp, maxHp: a.hp, attack: a.damage, attackRange: a.attackRange,
+        attackInterval: a.attackInterval, aggro: a.aggro, leash: a.leash, respawnTime: a.respawn,
+        home: { x: o.x, z: o.z }, archetypeName: a.name,
+      });
+    } else {
+      const hp = o.hp || 1000;
+      Object.assign(e, { radius: o.radius || 0.6, speed: o.speed || 0, hp, maxHp: hp, ai: false });
+    }
+    this.entities.set(id, e);
+    return e;
+  }
+
+  setClass(e, classId, talentId = null) {
+    const cls = CLASSES[classId];
+    if (!cls) throw new Error(`unknown class ${classId}`);
+    const ratio = e.maxHp ? e.hp / e.maxHp : 1;
+    e.classId = classId;
+    e.talentId = talentId || cls.talents[0].id;
+    e.abilities = buildAbilities(classId, e.talentId);
+    e.speed = cls.speed;
+    e.radius = cls.radius;
+    e.maxHp = cls.hp;
+    e.hp = Math.round(cls.hp * ratio);
+  }
+
+  getEntity(id) { return this.entities.get(id) || null; }
+  players() { return [...this.entities.values()].filter((e) => e.kind === 'player' || e.kind === 'bot'); }
+
+  // Input from a human client. One input is consumed per tick.
+  setInput(id, m) {
+    const e = this.entities.get(id);
+    if (!e) return;
+    e.queue.push({ seq: m.seq | 0, dx: +m.dx || 0, dz: +m.dz || 0, jump: !!m.jump });
+    if (e.queue.length > MAX_INPUT_QUEUE) e.queue.splice(0, e.queue.length - MAX_INPUT_QUEUE);
+  }
+
+  canUse(e, key) {
+    const def = e.abilities[key];
+    return !!def && e.alive && !e.casting && e.stun <= 0 && !(e.cooldowns[key] > 0);
+  }
+
+  // Returns { ok, reason }. Abilities resolve after windup. Cooldown starts on cast.
+  useAbility(id, key, o = {}) {
+    const fail = (reason) => ({ ok: false, reason });
+    const e = this.entities.get(id);
+    if (!e) return fail('no entity');
+    if (!e.alive) return fail('dead');
+    if (e.stun > 0) return fail('stunned');
+    const def = e.abilities[key];
+    if (!def) return fail(`no ability on ${key}`);
+    if (e.cooldowns[key] > 0) return fail('cooldown');
+    if (e.casting) return fail('busy');
+
+    if (def.kind === 'charge' || def.kind === 'dash' || def.kind === 'blink') {
+      e.cooldowns[key] = def.cooldown;
+      this.performMobility(e, def);
+      return { ok: true };
+    }
+    let tgt = null;
+    let cx = e.x, cz = e.z;
+    if (def.target === 'enemy' || def.target === 'ally') {
+      tgt = this.entities.get(o.targetId);
+      if (!tgt || !tgt.alive) return fail('no target');
+      if (def.target === 'enemy' && !isEnemy(e, tgt)) return fail('invalid target');
+      if (def.target === 'ally' && tgt.team !== e.team) return fail('invalid target');
+      if (dist(e.x, e.z, tgt.x, tgt.z) > def.range + tgt.radius) return fail('out of range');
+      cx = tgt.x; cz = tgt.z;
+    } else if (def.kind === 'ground') {
+      const gx = +o.gx, gz = +o.gz;
+      const dd = dist(e.x, e.z, gx, gz);
+      cx = gx; cz = gz;
+      if (dd > def.range && dd > 0) {
+        const s = def.range / dd;
+        cx = e.x + (gx - e.x) * s;
+        cz = e.z + (gz - e.z) * s;
+      }
+    }
+    e.cooldowns[key] = def.cooldown;
+    const windup = def.windup || 0;
+    const targetId = tgt ? tgt.id : null;
+    if (windup > 0) {
+      e.casting = { key, def, rem: windup, total: windup, cx, cz, targetId };
+      if (def.radius && (def.kind === 'aoe' || def.kind === 'ground')) {
+        this.addTelegraph({ x: cx, z: cz, r: def.radius, rem: windup, total: windup, kind: 'cast', team: e.team, owner: e.id });
+      }
+    } else {
+      this.resolveAbility(e, def, cx, cz, targetId);
+    }
+    return { ok: true };
+  }
+
+  resolveAbility(c, def, cx, cz, targetId) {
+    if (!c.alive) return;
+    if (def.kind === 'single') {
+      const t = this.entities.get(targetId);
+      if (!t || !t.alive) return;
+      if (def.target === 'enemy') {
+        if (!isEnemy(c, t) || dist(c.x, c.z, t.x, t.z) > def.range + t.radius + 1) return;
+        this.damage(c, t, def.damage || 0, def);
+        if (def.splash) {
+          for (const o of this.entities.values()) {
+            if (o.id === t.id || !o.alive || !isEnemy(c, o)) continue;
+            if (dist(o.x, o.z, t.x, t.z) <= def.splash) this.damage(c, o, (def.damage || 0) * 0.5, def);
+          }
+        }
+        if (def.shove) this.shove(t, c.x, c.z, def.shove);
+        if (def.stun) this.stunEnt(t, def.stun);
+      } else if (t.team === c.team) {
+        this.heal(c, t, def.heal || 0, def);
+      }
+    } else if (def.kind === 'self') {
+      if (def.heal) this.heal(c, c, def.heal, def);
+      if (def.shield) c.shield += def.shield;
+      if (def.buff) { c.buffMult = def.buff.mult; c.buffTimer = def.buff.duration; }
+    } else if (def.kind === 'aoe' || def.kind === 'ground') {
+      for (const o of [...this.entities.values()]) {
+        if (!o.alive || dist(o.x, o.z, cx, cz) > def.radius + o.radius) continue;
+        if (def.hits === 'enemy' && isEnemy(c, o)) {
+          this.damage(c, o, def.damage || 0, def);
+          if (def.shove) this.shove(o, cx, cz, def.shove);
+          if (def.stun) this.stunEnt(o, def.stun);
+        } else if (def.hits === 'ally' && o.team === c.team) {
+          this.heal(c, o, def.heal || 0, def);
+        }
+      }
+    }
+    if (def.selfHeal && c.alive && def.kind === 'single') this.heal(c, c, def.selfHeal, def);
+  }
+
+  performMobility(e, def) {
+    const dx = Math.sin(e.yaw), dz = Math.cos(e.yaw);
+    const want = def.dist || 6;
+    const tEnd = segmentWallT(e.x, e.z, e.x + dx * want, e.z + dz * want, this.walls);
+    const d = want * Math.max(0, tEnd - 0.1);
+    const nx = clamp(e.x + dx * d, -this.bounds, this.bounds);
+    const nz = clamp(e.z + dz * d, -this.bounds, this.bounds);
+    const p = resolveWalls(nx, nz, e.radius, this.walls);
+    e.x = p.x; e.z = p.z;
+    this.log.add('mobility', this.time, { src: e.id, ability: def.id });
+    if (def.kind === 'blink') return;
+    for (const o of [...this.entities.values()]) {
+      if (!o.alive || !isEnemy(e, o)) continue;
+      if (dist(o.x, o.z, e.x, e.z) > 1.8 + o.radius) continue;
+      this.damage(e, o, def.damage || 0, def);
+      if (def.shove) this.shove(o, e.x, e.z, def.shove);
+      if (def.stun) this.stunEnt(o, def.stun);
+    }
+  }
+
+  shove(t, fx, fz, amount) {
+    let vx = t.x - fx, vz = t.z - fz;
+    const d = Math.hypot(vx, vz) || 1;
+    vx /= d; vz /= d;
+    const nx = clamp(t.x + vx * amount, -this.bounds, this.bounds);
+    const nz = clamp(t.z + vz * amount, -this.bounds, this.bounds);
+    const p = resolveWalls(nx, nz, t.radius, this.walls);
+    t.x = p.x; t.z = p.z;
+  }
+
+  stunEnt(t, seconds) { t.stun = Math.max(t.stun, seconds); }
+
+  damage(src, t, amount, def = { id: 'hit', name: 'Hit' }, extra = {}) {
+    if (!t || !t.alive || t.invulnerable || t.returning) return 0;
+    let amt = amount;
+    if (src && src.buffMult) amt *= src.buffMult;
+    amt = Math.round(amt);
+    let absorbed = 0;
+    if (t.shield > 0) {
+      absorbed = Math.min(t.shield, amt);
+      t.shield -= absorbed;
+      amt -= absorbed;
+    }
+    t.hp -= amt;
+    this.log.add('hit', this.time, { src: src ? src.id : null, dst: t.id, amount: amt, absorbed, weapon: def.id, crit: !!extra.crit });
+    if (t.hp <= 0) {
+      if (t.dummy) t.hp = t.maxHp;
+      else this.kill(src, t, def);
+    }
+    return amt;
+  }
+
+  heal(src, t, amount, def = {}) {
+    if (!t || !t.alive || amount <= 0) return 0;
+    const room = t.maxHp - t.hp;
+    const used = Math.min(room, amount);
+    t.hp += used;
+    const over = amount - used;
+    if (over > 0 && def.overhealShield) t.shield += over * def.overhealShield;
+    if (used > 0 || over > 0) this.log.add('heal', this.time, { src: src ? src.id : null, dst: t.id, amount: used, weapon: def.id || 'heal' });
+    return used;
+  }
+
+  kill(src, v, def) {
+    v.alive = false;
+    v.hp = 0;
+    v.deaths++;
+    v.casting = null;
+    v.stun = 0;
+    v.queue.length = 0;
+    v.shield = 0;
+    v.buffMult = 1;
+    v.buffTimer = 0;
+    if (v.kind === 'mob') v.respawnTimer = v.respawnTime;
+    else if (v.kind === 'player' || v.kind === 'bot') v.respawnTimer = RESPAWN_SECONDS;
+    else v.respawnTimer = 0;
+    if (src && src.id !== v.id && src.team !== v.team) src.kills++;
+    const entry = { t: round2(this.time), killer: src ? src.name : 'Environment', victim: v.name, weapon: def ? def.name || def.id : '?', killerTeam: src ? src.team : null, victimTeam: v.team };
+    this.killFeed.push(entry);
+    if (this.killFeed.length > 12) this.killFeed.shift();
+    this.log.add('kill', this.time, { killer: src ? src.id : null, victim: v.id, weapon: entry.weapon, killerTeam: entry.killerTeam, victimTeam: v.team, victimKind: v.kind });
+    for (const c of this.controllers) if (c.onKill) c.onKill(this, src, v);
+  }
+
+  respawn(e) {
+    e.alive = true;
+    e.hp = e.maxHp;
+    e.shield = 0;
+    e.respawnTimer = 0;
+    e.casting = null;
+    e.stun = 0;
+    e.cooldowns = {};
+    e.buffMult = 1;
+    e.buffTimer = 0;
+    e.returning = false;
+    e.target = null;
+    e.queue.length = 0;
+    if (e.kind === 'mob') { e.x = e.home.x; e.z = e.home.z; return; }
+    if (e.pendingClass) {
+      const pc = e.pendingClass;
+      this.setClass(e, pc.classId, pc.talentId || null);
+      e.variant = pc.variant || e.variant;
+      e.pendingClass = null;
+      e.hp = e.maxHp;
+    }
+    const pts = this.map.spawns[e.team] || this.map.spawns[Object.keys(this.map.spawns)[0]];
+    const c = (this.spawnCursor[e.team] = (this.spawnCursor[e.team] || 0) + 1);
+    const p = pts[c % pts.length];
+    e.x = p.x; e.z = p.z;
+    this.log.add('spawn', this.time, { id: e.id });
+  }
+
+  // Projects a telegraph (visual warning). Optional onResolve runs when it expires.
+  addTelegraph(t) {
+    const tel = { id: this.nextTelegraph++, x: t.x, z: t.z, r: t.r, rem: t.rem, total: t.total || t.rem, kind: t.kind || 'cast', team: t.team, owner: t.owner || null, onResolve: t.onResolve || null };
+    this.telegraphs.push(tel);
+    return tel;
+  }
+
+  nearestEnemy(e, range) {
+    let best = null, bd = range;
+    for (const o of this.entities.values()) {
+      if (!o.alive || !isEnemy(e, o)) continue;
+      const d = dist(e.x, e.z, o.x, o.z);
+      if (d <= bd) { best = o; bd = d; }
+    }
+    return best;
+  }
+
+  hurtAllyNear(e, range) {
+    for (const a of this.entities.values()) {
+      if (a.alive && a.team === e.team && (a.kind === 'player' || a.kind === 'bot') && a.hp < a.maxHp * 0.6 && dist(e.x, e.z, a.x, a.z) <= range) return true;
+    }
+    return false;
+  }
+
+  objectiveFor(e) {
+    for (const c of this.controllers) {
+      if (c.objectiveFor) {
+        const o = c.objectiveFor(this, e);
+        if (o) return o;
+      }
+    }
+    return null;
+  }
+
+  step(dt = TICK_DT) {
+    this.time += dt;
+    this.tick++;
+    const live = this.live;
+    for (const e of this.entities.values()) {
+      for (const k of Object.keys(e.cooldowns)) e.cooldowns[k] = Math.max(0, e.cooldowns[k] - dt);
+      if (e.stun > 0) e.stun = Math.max(0, e.stun - dt);
+      if (e.buffTimer > 0) {
+        e.buffTimer -= dt;
+        if (e.buffTimer <= 0) { e.buffTimer = 0; e.buffMult = 1; }
+      }
+      if (!e.alive) {
+        if (e.respawnTimer > 0) {
+          e.respawnTimer -= dt;
+          if (e.respawnTimer <= 0) this.respawn(e);
+        }
+        continue;
+      }
+      if (e.kind === 'bot') {
+        if (live) stepMotion(e, botThink(this, e), dt, this.map);
+      } else if (e.kind === 'mob') {
+        if (live) stepMotion(e, mobThink(this, e, dt), dt, this.map);
+      } else if (e.kind === 'player') {
+        let inp = { dx: 0, dz: 0, jump: false };
+        if (e.connected) {
+          if (e.queue.length) {
+            inp = e.queue.shift();
+            e.ackSeq = inp.seq;
+            e.lastDx = inp.dx;
+            e.lastDz = inp.dz;
+          } else {
+            inp = { dx: e.lastDx, dz: e.lastDz, jump: false };
+          }
+        }
+        stepMotion(e, inp, dt, this.map);
+      }
+      if (e.casting) {
+        e.casting.rem -= dt;
+        if (e.casting.rem <= 0) {
+          const c = e.casting;
+          e.casting = null;
+          if (live) this.resolveAbility(e, c.def, c.cx, c.cz, c.targetId);
+        }
+      }
+    }
+    for (let i = this.telegraphs.length - 1; i >= 0; i--) {
+      const t = this.telegraphs[i];
+      t.rem -= dt;
+      if (t.rem <= 0) {
+        this.telegraphs.splice(i, 1);
+        if (t.onResolve) t.onResolve();
+      }
+    }
+    for (const p of this.pickups) {
+      if (!p.active) {
+        p.timer -= dt;
+        if (p.timer <= 0) p.active = true;
+        continue;
+      }
+      for (const e of this.entities.values()) {
+        if ((e.kind === 'player' || e.kind === 'bot') && e.alive && e.hp < e.maxHp && dist(e.x, e.z, p.x, p.z) < PICKUP_RADIUS) {
+          this.heal(null, e, PICKUP_HEAL, { id: 'medpack' });
+          p.active = false;
+          p.timer = PICKUP_RESPAWN;
+          this.log.add('pickup', this.time, { id: p.id, dst: e.id });
+          break;
+        }
+      }
+    }
+    for (const c of this.controllers) if (c.step) c.step(this, dt);
+  }
+
+  describeEntity(e) {
+    const cd = {};
+    for (const k of Object.keys(e.cooldowns)) if (e.cooldowns[k] > 0) cd[k] = round2(e.cooldowns[k]);
+    return {
+      id: e.id, n: e.name, k: e.kind, tm: e.team, c: e.classId, v: e.variant,
+      x: round2(e.x), z: round2(e.z), y: round2(e.y), yaw: round2(e.yaw), sp: round2(e.speed), rd: e.radius,
+      hp: Math.round(e.hp), mhp: e.maxHp, sh: Math.round(e.shield),
+      a: e.alive ? 1 : 0, st: e.stun > 0 ? 1 : 0, ar: e.archetype, cd,
+      cast: e.casting ? { k: e.casting.key, n: e.casting.def.name, r: round2(e.casting.rem), t: round2(e.casting.total) } : null,
+      kills: e.kills, deaths: e.deaths, score: Math.round(e.score), ack: e.ackSeq, rs: round2(e.respawnTimer),
+      cr: e.carrying, bf: e.buffMult > 1 ? 1 : 0, ct: e.connected ? 1 : 0,
+    };
+  }
+
+  snapshot() {
+    const ents = [];
+    for (const e of this.entities.values()) ents.push(this.describeEntity(e));
+    const ctl = [];
+    for (const c of this.controllers) if (c.describe) ctl.push(c.describe(this));
+    return {
+      t: this.tick,
+      time: round2(this.time),
+      state: this.matchState,
+      winner: this.winner,
+      winnerName: this.winner === null || this.winner === undefined ? null : TEAM_NAMES[this.winner],
+      ents,
+      tel: this.telegraphs.map((t) => ({ id: t.id, x: round2(t.x), z: round2(t.z), r: t.r, rem: round2(t.rem), total: round2(t.total), kind: t.kind, team: t.team })),
+      pk: this.pickups.map((p) => ({ id: p.id, x: p.x, z: p.z, a: p.active ? 1 : 0 })),
+      flags: Object.fromEntries(Object.entries(this.flags).map(([k, f]) => [k, { x: round2(f.x), z: round2(f.z), c: f.carrier, h: f.atHome ? 1 : 0, d: f.dropped ? 1 : 0 }])),
+      feed: this.killFeed.slice(-6),
+      ctl,
+    };
+  }
+}

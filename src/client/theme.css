@@ -1,0 +1,17 @@
+/* One theme file: colours and fonts. Every other stylesheet reads these variables. */
+:root {
+  --oc-bg: #0b1016;
+  --oc-panel: rgba(16, 24, 34, 0.92);
+  --oc-panel-edge: #2c4256;
+  --oc-accent: #ffb35c;
+  --oc-accent-2: #00d1ff;
+  --oc-good: #5cffc0;
+  --oc-danger: #ff4d5e;
+  --oc-text: #e6eef7;
+  --oc-muted: #8aa0b5;
+  --oc-team0: #4aa3ff;
+  --oc-team1: #ff6b4a;
+  --oc-team2: #5cffc0;
+  --oc-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --oc-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}

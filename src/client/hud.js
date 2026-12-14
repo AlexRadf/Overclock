@@ -1,0 +1,142 @@
+// In-match HUD. Neverwinter layout: hotbar at the bottom, target frame at the top centre, party on the left,
+// objective and quest tracker on the right, chat at the bottom. UT-style scoreboard and announcer.
+import { CLASSES, buildAbilities } from '../shared/classes.js';
+import { TEAM_NAMES } from '../shared/teams.js';
+
+const $ = (id) => document.getElementById(id);
+export const HOTBAR_KEYS = ['1', '2', '3', '4', '5', '6', 'Q'];
+
+export function keyLabel(code) {
+  if (!code) return '';
+  if (code.startsWith('Digit')) return code.slice(5);
+  if (code.startsWith('Key')) return code.slice(3);
+  return code.replace('Bracket', '[').replace(']', ']').replace('Backquote', '`');
+}
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+export class Hud {
+  constructor() {
+    this.hotbarKey = '';
+    this.abilities = {};
+    this.announceTimer = 0;
+    this.feedSeen = new Set();
+  }
+
+  show(visible) { $('match-hud').classList.toggle('hidden', !visible); }
+
+  setHotbar(classId, talentId, binds) {
+    const key = `${classId}|${talentId}|${HOTBAR_KEYS.map((k) => binds[k] || '').join(',')}`;
+    if (key === this.hotbarKey) return;
+    this.hotbarKey = key;
+    this.abilities = buildAbilities(classId, talentId);
+    const slots = HOTBAR_KEYS.map((k) => {
+      const def = this.abilities[k];
+      const bind = keyLabel(binds[`ability_${k === 'Q' ? 'mobility' : k}`]);
+      if (!def) return `<div class="slot empty" data-slot="${k}"><span class="key">${bind}</span><span class="name">&mdash;</span></div>`;
+      return `<div class="slot" data-slot="${k}"><span class="key">${bind}</span><span class="name">${esc(def.name)}</span><span class="cd"></span></div>`;
+    });
+    $('hotbar').innerHTML = slots.join('');
+  }
+
+  updateHotbar(cdLocal) {
+    for (const el of document.querySelectorAll('#hotbar .slot')) {
+      const k = el.dataset.slot;
+      const rem = cdLocal[k] || 0;
+      const def = this.abilities[k];
+      const cdEl = el.querySelector('.cd');
+      if (cdEl) cdEl.textContent = rem > 0 ? rem.toFixed(1) : '';
+      el.classList.toggle('cooling', rem > 0);
+      el.classList.toggle('ult', !!def && k === '6');
+    }
+  }
+
+  flashSlot(key) {
+    const el = document.querySelector(`#hotbar .slot[data-slot="${key}"]`);
+    if (!el) return;
+    el.classList.add('pressed');
+    setTimeout(() => el.classList.remove('pressed'), 120);
+  }
+
+  renderTarget(t, meTeam) {
+    const el = $('target-frame');
+    if (!t) { el.classList.add('hidden'); return; }
+    el.classList.remove('hidden');
+    const pct = Math.max(0, Math.round((t.hp / t.mhp) * 100));
+    const rel = t.tm === meTeam ? 'friendly' : 'hostile';
+    el.className = `panel target ${rel}`;
+    el.innerHTML = `<div class="t-name">${esc(t.n)}</div><div class="bar"><i style="width:${pct}%"></i></div><div class="t-sub">${esc(t.c ? CLASSES[t.c].name : t.k)} &middot; ${t.hp}/${t.mhp}</div>`;
+  }
+
+  renderParty(players, meId) {
+    $('party-panel').innerHTML = `<div class="panel-title">Squad</div>` + players.map((p) => {
+      const pct = Math.max(0, Math.round((p.hp / p.mhp) * 100));
+      return `<div class="member ${p.id === meId ? 'me' : ''} ${p.a ? '' : 'down'}"><div class="m-name">${esc(p.n)}</div><div class="bar small"><i style="width:${pct}%"></i></div></div>`;
+    }).join('');
+  }
+
+  renderObjective(snap, role) {
+    const ctl = (snap.ctl || [])[0] || {};
+    let lines = [];
+    if (ctl.kind === 'mode') {
+      lines.push(`<b>${esc(ctl.modeName)}</b>`);
+      lines.push(`${esc(TEAM_NAMES[0])} ${Math.floor(ctl.scores[0])} &ndash; ${Math.floor(ctl.scores[1])} ${esc(TEAM_NAMES[1])}`);
+      if (ctl.points && ctl.points.length) lines.push(ctl.points.map((p) => `${p.id}: ${p.owner === null ? 'neutral' : TEAM_NAMES[p.owner]}`).join(' | '));
+      if (snap.flags && Object.keys(snap.flags).length) lines.push(Object.entries(snap.flags).map(([t, f]) => `Flag ${TEAM_NAMES[t]}: ${f.c ? 'carried' : f.d ? 'dropped' : 'home'}`).join(' | '));
+      lines.push(`Time ${fmtTime(ctl.matchTime)} / ${fmtTime(ctl.timeLimit)}`);
+    } else if (ctl.kind === 'raid') {
+      lines.push(`<b>Raid: ${esc(ctl.team)}</b>`);
+      lines.push(`Boss ${esc(ctl.boss || 'none')} ${ctl.phase ? `&middot; Phase ${ctl.phase}` : ''}`);
+      lines.push(`HP ${Math.round((ctl.hpFraction || 0) * 100)}% &middot; Bosses ${ctl.bossesDown}/${ctl.totalBosses}`);
+      lines.push(`Attempt ${ctl.attempt} &middot; Wipes ${ctl.wipes} &middot; ${fmtTime(ctl.raidTime)}`);
+    } else {
+      lines.push('<b>Sump Yard</b>');
+      lines.push('Clear the strider and grunt spawns.');
+    }
+    $('objective-panel').innerHTML = `<div class="panel-title">Objective</div>` + lines.map((l) => `<div>${l}</div>`).join('');
+  }
+
+  renderKillfeed(feed) {
+    const html = feed.slice(-6).map((k) => `<div class="kf"><span class="kt-${k.killerTeam ?? 'x'}">${esc(k.killer)}</span> <span class="kw">[${esc(k.weapon)}]</span> <span class="kt-${k.victimTeam}">${esc(k.victim)}</span></div>`).join('');
+    $('killfeed').innerHTML = html;
+  }
+
+  announce(text, cls = '') {
+    const el = $('announcer');
+    el.className = `announce ${cls}`;
+    el.textContent = text;
+    el.style.opacity = '1';
+    clearTimeout(this.announceTimer);
+    this.announceTimer = setTimeout(() => { el.style.opacity = '0'; }, 1600);
+  }
+
+  renderScoreboard(ents, ctl, teams) {
+    const rows = ents.filter((e) => e.k === 'player' || e.k === 'bot').sort((a, b) => b.score - a.score);
+    const header = ctl && ctl.kind === 'mode' ? `<div class="sb-score">${esc(teams[0])} ${Math.floor(ctl.scores[0])} &ndash; ${Math.floor(ctl.scores[1])} ${esc(teams[1])}</div>` : '';
+    const body = rows.map((e) => `<tr class="t${e.tm}"><td>${esc(e.n)}</td><td>${esc(e.c ? CLASSES[e.c].name : '')}</td><td>${e.kills}</td><td>${e.deaths}</td><td>${e.score}</td></tr>`).join('');
+    return `${header}<table><thead><tr><th>Name</th><th>Class</th><th>K</th><th>D</th><th>Score</th></tr></thead><tbody>${body}</tbody></table>`;
+  }
+
+  renderChat(lines) {
+    $('chat-log').innerHTML = lines.slice(-8).map((l) => `<div><b class="t${l.team}">${esc(l.from)}</b>: ${esc(l.text)}</div>`).join('');
+    $('chat-log').scrollTop = $('chat-log').scrollHeight;
+  }
+
+  setCast(c) {
+    const el = $('cast-bar');
+    if (!c) { el.classList.add('hidden'); return; }
+    el.classList.remove('hidden');
+    el.innerHTML = `<div class="cast-name">${esc(c.n)}</div><div class="bar cast"><i style="width:${Math.min(100, (1 - c.r / c.t) * 100)}%"></i></div>`;
+  }
+
+  setDeath(seconds, visible) {
+    const el = $('death-overlay');
+    el.classList.toggle('hidden', !visible);
+    if (visible) el.querySelector('.respawn').textContent = `Redeploying in ${Math.max(0, seconds).toFixed(1)}s`;
+  }
+}
+
+export function fmtTime(s) {
+  s = Math.max(0, Math.floor(s || 0));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
