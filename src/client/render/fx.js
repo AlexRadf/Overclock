@@ -115,7 +115,7 @@ export class CombatFx {
   // A shockwave on the floor: an area ability or a boss attack landing. near: the player is inside it.
   shockwave(x, z, r, color, near = false) {
     const m = new THREE.Mesh(this.ringGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-    m.position.set(x, 0.08, z);
+    m.position.set(x, 0.08, z); // above the telegraphs
     m.scale.setScalar(0.3);
     this.scene.add(m);
     this.shocks.push({ m, r: Math.max(1, r), t: 0, life: 0.38 });

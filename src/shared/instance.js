@@ -274,20 +274,20 @@ export class InstanceRun {
     if (m.type === 'buster') {
       const t = this.threat(w, boss);
       if (!t) return;
-      tel({ x: t.x, z: t.z, r: 1.6, rem: m.windup, total: m.windup, kind: 'buster', follow: t.id, onResolve: () => {
+      tel({ x: t.x, z: t.z, r: 1.6, rem: m.windup, total: m.windup, kind: 'buster', name: 'Tank Buster', hint: 'tank', follow: t.id, onResolve: () => {
         if (this.live(boss) && t.alive && t.team === this.team) this.hit(w, boss, t, this.variance(m.dmg), 'Tank Buster');
       } });
     } else if (m.type === 'mark') {
       const pool = alive.filter((p) => p.classId !== 'juggernaut');
       const t = (pool.length ? pool : alive)[Math.floor(w.rng() * (pool.length || alive.length))];
-      tel({ x: t.x, z: t.z, r: m.r, rem: m.secs, total: m.secs, kind: 'mark', follow: t.id, onResolve: () => {
+      tel({ x: t.x, z: t.z, r: m.r, rem: m.secs, total: m.secs, kind: 'mark', name: 'Detonating Mark', hint: 'spread', follow: t.id, onResolve: () => {
         if (!this.live(boss)) return;
         let hit = 0;
         for (const p of this.alive(w)) if (dist(p.x, p.z, t.x, t.z) <= m.r + p.radius) { hit++; this.hit(w, boss, p, this.variance(m.dmg), 'Detonating Mark'); }
         w.log.add('mark', w.time, { squad: this.team, boss: boss.bossId, on: t.id, hit });
       } });
     } else if (m.type === 'whirl') {
-      tel({ x: boss.x, z: boss.z, r: m.r, rem: m.windup, total: m.windup, kind: 'boss', onResolve: () => {
+      tel({ x: boss.x, z: boss.z, r: m.r, rem: m.windup, total: m.windup, kind: 'boss', name: 'Whirl', hint: 'out', onResolve: () => {
         if (!this.live(boss)) return;
         let hit = 0;
         for (const p of this.alive(w)) if (dist(p.x, p.z, boss.x, boss.z) <= m.r + p.radius) { hit++; this.hit(w, boss, p, this.variance(m.dmg), 'Whirl'); }
@@ -300,7 +300,7 @@ export class InstanceRun {
       const x = t.x, z = t.z;
       const windup = m.type === 'slam' ? this.rules.slamWindup : this.rules.spillWindup;
       const name = m.type === 'slam' ? 'Piston Slam' : 'Coolant Spill';
-      tel({ x, z, r: m.r, rem: windup, total: windup, kind: m.type === 'slam' ? 'boss' : 'hazard', onResolve: () => {
+      tel({ x, z, r: m.r, rem: windup, total: windup, kind: m.type === 'slam' ? 'boss' : 'hazard', name, hint: 'out', onResolve: () => {
         if (!this.live(boss)) return;
         let hit = 0;
         for (const p of this.alive(w)) if (dist(p.x, p.z, x, z) <= m.r + p.radius) { hit++; this.hit(w, boss, p, this.variance(m.dmg), name); }
@@ -352,7 +352,7 @@ export class InstanceRun {
   startLeap(w, boss, to) {
     boss.leap = { rem: this.rules.leapTime, to };
     boss.invulnerable = true;
-    w.addTelegraph({ x: to.x, z: to.z, r: this.rules.leapRadius, rem: this.rules.leapTime, total: this.rules.leapTime, kind: 'boss', team: TEAM_BOSS, owner: boss.id, squad: this.team });
+    w.addTelegraph({ x: to.x, z: to.z, r: this.rules.leapRadius, rem: this.rules.leapTime, total: this.rules.leapTime, kind: 'boss', name: 'Leap', hint: 'out', team: TEAM_BOSS, owner: boss.id, squad: this.team });
     w.log.add('leap', w.time, { squad: this.team, boss: boss.bossId, to: to.name });
   }
 
@@ -379,7 +379,7 @@ export class InstanceRun {
         for (let k = 0; k < fin.cracks.count && alive.length; k++) {
           const t = alive.splice(Math.floor(w.rng() * alive.length), 1)[0];
           const x = t.x, z = t.z, c = fin.cracks;
-          w.addTelegraph({ x, z, r: c.r, rem: c.warn, total: c.warn, kind: 'boss', team: TEAM_BOSS, owner: boss.id, squad: this.team, onResolve: () => {
+          w.addTelegraph({ x, z, r: c.r, rem: c.warn, total: c.warn, kind: 'boss', name: 'Floor Crack', hint: 'out', team: TEAM_BOSS, owner: boss.id, squad: this.team, onResolve: () => {
             if (!this.live(boss)) return;
             const zn = w.addZone({ minX: x - c.r, maxX: x + c.r, minZ: z - c.r, maxZ: z + c.r, state: 'void', secs: c.secs, dps: c.dps, squad: this.team, owner: boss.id, label: 'Crack' });
             this.fight.zones.push(zn);

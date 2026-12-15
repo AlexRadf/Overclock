@@ -192,6 +192,31 @@ try {
   }), 15000, 'dungeon entry').then((v) => v, () => null);
   check('deploy from the concourse enters the dungeon, with bots filling the squad', inRaid === 3, `bots=${inRaid}`);
   await page.screenshot({ path: join(SHOTS, 'dungeon.png') });
+
+  // Boss readability: skip the squad to the first boss (on the server) and stand next to it. Its telegraphs are
+  // labelled with what to do, the boss frame shows, and standing in one turns the screen edges red with a callout.
+  const room = [...srv.rooms.values()].find((r) => r.raid && r.map && r.map.id === 'vault' && !r.ended);
+  if (room) {
+    const run = room.raid, w = room.world;
+    const idx = run.stages.findIndex((x) => x.bossId === 'dock_warden');
+    for (let i = 0; i < idx; i++) { const st = run.stages[i]; for (const m of st.ents || []) { m.alive = false; m.hp = 0; } if (st.boss) { st.boss.alive = false; st.boss.hp = 0; } }
+    run.stageIndex = idx; run.seal();
+    const st = run.stages[idx];
+    for (const [i, p] of w.players().filter((q) => q.team === run.team).entries()) {
+      if (p.kind === 'player') { p.x = st.spot.x + 2; p.z = st.spot.z + 3; p.maxHp = 1e6; p.hp = 1e6; } else { p.x = st.spot.x + (i - 1) * 1.5; p.z = st.spot.z + 9; }
+      p.nav = null;
+    }
+  }
+  const readable = await waitFor(async () => page.evaluate(() => {
+    const labels = [...document.querySelectorAll('.tel-label')].filter((e) => e.style.display !== 'none').map((e) => e.textContent);
+    const frame = document.getElementById('boss-frame');
+    const callout = document.getElementById('callout').textContent;
+    const red = document.getElementById('danger-vignette').classList.contains('on');
+    return labels.some((l) => /Get out/.test(l)) && !frame.classList.contains('hidden') && /Dock Warden/i.test(frame.innerText) && red && /get out/i.test(callout)
+      ? `${labels.join(', ')} | ${frame.innerText.replace(/\s+/g, ' ')} | ${callout}` : null;
+  }), 40000, 'boss telegraph').then((v) => v, () => null);
+  check('boss fights: telegraphs say what to do, the boss frame shows, and standing in one warns', !!readable, readable || '');
+  if (readable) await page.screenshot({ path: join(SHOTS, 'boss-telegraph.png') });
   await page.keyboard.press('KeyP');
   await page.click('#pause-leave');
   await waitFor(onConcourse, 8000, 'hub after dungeon').then(() => check('leaving the dungeon returns to the concourse', true), () => check('leaving the dungeon returns to the concourse', false));

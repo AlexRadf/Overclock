@@ -143,3 +143,9 @@ Evidence keys: `t:file` is a test in `tests/`, `smoke:` is a check in `scripts/s
 | Request | Result | Evidence |
 |---|---|---|
 | Tune how combat feels | PASS | played as Breacher and Gunner through the browser; fixed Tab targeting for players (it never selected anything), soft-targeting, view-aware Tab to 50 m, target ring and distance, out-of-range hotbar hints, range-aware input buffer, facing on cast, charges aimed at the target, Miss on whiffs, local cooldown and cast prediction, gentler shake, Settings for shake, hit-pause and numbers; t:combat (3 new tests), t:combat-fx (8 tests); smoke: Tab targets an enemy and marks it (47/47); screenshots/combat-player.png |
+
+## User feedback, 2026-12-15 (boss mechanics)
+
+| Request | Result | Evidence |
+|---|---|---|
+| Readable boss mechanics | PASS | telegraphs fill to their edge over the wind-up and carry labels saying what to do; red screen edges, callout and tick when standing in one; personal callouts and alarm for a mark or tank buster on you; boss frame with phase ticks, cast bar, shield, untouchable, exposed and enrage; shield bubble, KILL FIRST, MARKED and TANK BUSTER tags; collapse countdowns; floor panels land flush so floor markings show; t:boss-ui (7 tests); smoke: boss telegraphs say what to do and warn (48/48); screenshots/boss-danger.png, boss-adds.png, boss-mark.png, boss-phase.png |

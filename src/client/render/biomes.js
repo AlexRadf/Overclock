@@ -304,7 +304,7 @@ function holoDressing(map, group, crowds) {
   function stepArm(room, a, dt, building) {
     if (!a.job && building && a.queue.length) {
       const p = a.queue.shift();
-      a.job = { kind: 'panel', p, t: 0, from: { ...a.grip }, to: { x: p.x, y: 0.06, z: p.z }, held: p.mesh };
+      a.job = { kind: 'panel', p, t: 0, from: { ...a.grip }, to: { x: p.x, y: -0.06, z: p.z }, held: p.mesh };
     }
     if (!a.job) {
       // Back to the parked pose.
@@ -321,8 +321,13 @@ function holoDressing(map, group, crowds) {
         const lift = j.kind === 'panel' ? Math.sin(Math.PI * k) * 5 : Math.sin(Math.PI * k) * 2;
         a.grip = { x: lerp(feed.x, j.to.x, k), y: lerp(feed.y + 0.6, j.to.y + 0.6, k) + lift, z: lerp(feed.z, j.to.z, k) };
         j.held.visible = true;
-      } else if (j.t >= REACH_T + CARRY_T + SET_T) {
-        if (j.kind === 'panel') room.placed++;
+      } else {
+        // Setting down: the last carry frame can stop short of the end (a low frame rate skips it), so the
+        // gripper settles exactly on the spot and a panel ends flush with the ground.
+        a.grip = { x: j.to.x, y: j.to.y + 0.6, z: j.to.z };
+      }
+      if (j.t >= REACH_T + CARRY_T + SET_T) {
+        if (j.kind === 'panel') { room.placed++; j.held.position.set(j.to.x, j.to.y, j.to.z); }
         else j.held.visible = false;
         a.job = null;
       }

@@ -137,3 +137,45 @@ input[type=range] { width: 200px; }
 .fx-num.miss { color: var(--oc-fx-miss); font-size: 17px; font-style: italic; }
 #hotbar .slot.far .name { color: var(--oc-fx-far); }
 #hotbar .slot.far { opacity: 0.75; }
+
+/* Boss readability: boss frame, telegraph labels, danger vignette, callouts and nameplate tags. */
+#boss-frame { position: absolute; top: 80px; left: 50%; transform: translateX(-50%); width: 460px; text-align: center; padding: 6px 10px 8px; }
+#match-hud.has-boss #target-frame { top: 186px; }
+#match-hud.safe-zone #boss-frame { display: none; }
+.boss-head { display: flex; justify-content: center; align-items: baseline; gap: 10px; }
+.boss-name { font-size: 16px; font-weight: 900; letter-spacing: 2px; text-transform: uppercase; color: var(--oc-hostile); }
+.boss-phase { font-size: 12px; color: var(--oc-muted); font-family: var(--oc-font-mono); }
+.boss-enrage { font-size: 12px; font-weight: 900; color: var(--oc-danger); animation: oc-pulse 0.6s infinite alternate; }
+.bar.boss-hp { height: 14px; }
+.bar.boss-hp i { background: linear-gradient(90deg, var(--oc-boss-hp), var(--oc-boss-hp-light)); transition: width 0.15s; }
+.bar.boss-hp.shielded i, .bar.boss-hp.immune i { background: var(--oc-boss-shielded); }
+.bar.boss-hp.exposed i { background: var(--oc-boss-exposed); }
+.bar.boss-hp .tick { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: var(--oc-boss-tick); }
+.bar.boss-hp em { position: absolute; right: 4px; top: -1px; font-size: 11px; font-style: normal; color: var(--oc-text); text-shadow: 0 1px 2px var(--oc-shadow); }
+.boss-state { display: block; margin-top: 4px; font-size: 12px; font-weight: 800; }
+.boss-state.shielded, .boss-state.immune { color: var(--oc-boss-shielded); }
+.boss-state.exposed { color: var(--oc-boss-exposed); }
+.boss-cast { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; margin-top: 5px; font-size: 12px; }
+.boss-cast .bar { grid-column: 1 / 3; margin-top: 0; height: 6px; }
+.boss-cast .bar i { background: linear-gradient(90deg, var(--oc-accent), var(--oc-danger)); }
+.boss-cast span { text-align: left; font-weight: 800; color: var(--oc-accent); text-transform: uppercase; letter-spacing: 1px; }
+.boss-cast em { font-style: normal; font-family: var(--oc-font-mono); color: var(--oc-muted); }
+.tel-label { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap; font-size: 13px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; color: var(--oc-text); background: var(--oc-scrim); padding: 2px 8px; border-left: 3px solid var(--oc-scene-boss-telegraph); }
+.tel-label.k-hazard { border-left-color: var(--oc-scene-hazard); }
+.tel-label.k-mark { border-left-color: var(--oc-scene-mark); }
+.tel-label.k-buster { border-left-color: var(--oc-scene-buster); }
+.tel-label.k-zone { border-left-color: var(--oc-scene-zone-warn); }
+.tel-label.soon { color: var(--oc-danger); }
+#danger-vignette { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.15s; box-shadow: inset 0 0 140px 30px var(--oc-danger-edge); }
+#danger-vignette.on { opacity: 1; animation: oc-pulse 0.35s infinite alternate; }
+#danger-vignette.marked { box-shadow: inset 0 0 140px 30px var(--oc-danger-mark); animation-duration: 0.7s; }
+#danger-vignette.buster { box-shadow: inset 0 0 140px 30px var(--oc-danger-buster); animation-duration: 0.7s; }
+#callout { position: absolute; top: 27%; left: 50%; transform: translateX(-50%); font-size: 24px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; color: var(--oc-danger); text-shadow: 0 0 12px var(--oc-shadow), 0 1px 2px var(--oc-shadow); white-space: nowrap; pointer-events: none; }
+#callout.marked { color: var(--oc-callout-mark); }
+#callout.buster { color: var(--oc-callout-buster); }
+.np-tag { font-size: 10px; font-weight: 900; letter-spacing: 1px; padding: 0 4px; margin: 0 auto 2px; width: max-content; background: var(--oc-scrim); }
+.np-tag.mark { color: var(--oc-callout-mark); }
+.np-tag.buster { color: var(--oc-callout-buster); }
+.np-tag.add { color: var(--oc-danger); }
+.nameplate.tag-only span, .nameplate.tag-only .np-bar { display: none; }
+@keyframes oc-pulse { from { opacity: 0.55; } to { opacity: 1; } }

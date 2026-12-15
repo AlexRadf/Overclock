@@ -71,6 +71,18 @@
   --oc-scene-zone-warn: #ff9a2e;
   --oc-scene-void: #2a0608;
   --oc-scene-telegraph: #ffffff;
+  --oc-scene-shield: #7fd8ff;
+  /* Boss readability: the danger vignette, personal callouts and the boss frame. */
+  --oc-danger-edge: rgba(255, 40, 50, 0.55);
+  --oc-danger-mark: rgba(192, 107, 255, 0.55);
+  --oc-danger-buster: rgba(255, 210, 59, 0.5);
+  --oc-callout-mark: #d9a6ff;
+  --oc-callout-buster: #ffd23b;
+  --oc-boss-hp: #e8413a;
+  --oc-boss-hp-light: #ff7b52;
+  --oc-boss-shielded: #7fd8ff;
+  --oc-boss-exposed: #ffd23b;
+  --oc-boss-tick: rgba(255, 255, 255, 0.75);
 
   /* Biomes (src/shared/biomes.js): --oc-biome-<id>-sky, fog, floor, accent (grid, hard-light edges),
      prop and prop2 (scenery), light (sun) and particle. */

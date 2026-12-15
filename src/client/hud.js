@@ -172,6 +172,40 @@ export class Hud {
     el.innerHTML = `<div class="cast-name">${esc(c.n)}</div><div class="bar cast"><i style="width:${Math.min(100, (1 - c.r / c.t) * 100)}%"></i></div>`;
   }
 
+  // The boss frame at the top centre: name, health with a tick at each phase threshold, the phase, what it is
+  // casting (a bar that fills as the wind-up runs out), shield or exposed state with the adds left, and enrage.
+  renderBoss(f) {
+    const el = $('boss-frame');
+    $('match-hud').classList.toggle('has-boss', !!f);
+    if (!f) { if (this.bossHtml) { el.classList.add('hidden'); el.innerHTML = ''; this.bossHtml = ''; } return; }
+    const ticks = f.ticks.map((t) => `<b class="tick" style="left:${(t * 100).toFixed(1)}%"></b>`).join('');
+    const state = f.state ? `<span class="boss-state ${f.state.key}">${esc(f.state.text)}${f.state.key === 'shielded' && f.adds ? ` · ${f.adds} left` : ''}</span>` : '';
+    const cast = f.cast
+      ? `<div class="boss-cast"><div class="bar"><i style="width:${(f.cast.frac * 100).toFixed(0)}%"></i></div><span>${esc(f.cast.name)}${f.cast.hint ? ` · ${esc(f.cast.hint)}` : ''}</span><em>${f.cast.rem.toFixed(1)}s</em></div>`
+      : '';
+    const html = `<div class="boss-head"><span class="boss-name">${esc(f.name)}</span>`
+      + `${f.phases > 1 ? `<span class="boss-phase">Phase ${f.phase}/${f.phases}</span>` : ''}`
+      + `${f.enraged ? '<span class="boss-enrage">ENRAGED</span>' : ''}</div>`
+      + `<div class="bar boss-hp ${f.state ? f.state.key : ''}"><i style="width:${(f.hp * 100).toFixed(1)}%"></i>${ticks}<em>${Math.ceil(f.hp * 100)}%</em></div>`
+      + state + cast;
+    if (html === this.bossHtml) return;
+    this.bossHtml = html;
+    el.innerHTML = html;
+    el.classList.remove('hidden');
+  }
+
+  // Standing in a telegraph: red screen edges and a callout saying what to do. A personal callout (marked, tank
+  // buster) shows in its own colour with a countdown.
+  setDanger(d) {
+    const v = $('danger-vignette'), c = $('callout');
+    const key = d ? `${d.kind}|${d.text}|${d.rem.toFixed(1)}` : '';
+    if (key === this.dangerKey) return;
+    this.dangerKey = key;
+    v.className = d ? `on ${d.kind}` : '';
+    c.className = d ? d.kind : 'hidden';
+    c.textContent = d ? (d.rem > 0.05 ? `${d.text} · ${d.rem.toFixed(1)}s` : d.text) : '';
+  }
+
   setDeath(seconds, visible) {
     const el = $('death-overlay');
     el.classList.toggle('hidden', !visible);

@@ -2,6 +2,15 @@
 
 Milestones follow the brief (G0, M0 to M13). Check results are from `npm run verify` on 2026-12-15 unless noted.
 
+## Readable boss mechanics (2026-12-15)
+From the next gameplay step: boss mechanics you can read and react to.
+- **Telegraphs:** each fills from the centre to its edge as its wind-up runs out (it lands when the fill reaches the outline), over a faint floor showing its full size. Boss attacks carry a floating label saying what they are and what to do: Whirl · Get out, Detonating Mark · Spread, Tank Buster · Tank. Collapsing platforms show a countdown.
+- **Danger cue:** standing in something hostile turns the screen edges red, with a callout ("Whirl: get out! · 1.2s") and a tick that speeds up as the hit gets closer. A mark or tank buster on you gets its own colour, callout and alarm.
+- **Boss frame:** name, health with a tick at each phase threshold, phase, the attack being cast with a countdown bar, shielded (with adds left), untouchable, exposed and ENRAGED.
+- **On the field:** a shield bubble on a shielded or untouchable boss, KILL FIRST over its adds, MARKED and TANK BUSTER over whoever carries one.
+- **Fixed:** floor panels set down by the assembly arms could stop up to 0.8 m short of the ground at low frame rates, which hid telegraphs, zones and the target ring under the floor. Panels now land flush.
+- **Checks:** tests/boss-ui (7 tests); smoke check for boss readability (48/48).
+
 ## Combat tuning (2026-12-15)
 From playing as a player and tuning what felt off.
 - **Fixed:** Tab targeting never selected anything for a player (the client compared teams under the wrong field name). Now it picks the enemy in view first, out to 50 m, and attacks pick a target for you when none is selected.

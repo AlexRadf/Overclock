@@ -338,7 +338,7 @@ export class World {
 
   // Projects a telegraph (visual warning). Optional onResolve runs when it expires.
   addTelegraph(t) {
-    const tel = { id: this.nextTelegraph++, x: t.x, z: t.z, r: t.r, rem: t.rem, total: t.total || t.rem, kind: t.kind || 'cast', team: t.team, owner: t.owner || null, follow: t.follow || null, squad: t.squad ?? null, onResolve: t.onResolve || null };
+    const tel = { id: this.nextTelegraph++, x: t.x, z: t.z, r: t.r, rem: t.rem, total: t.total || t.rem, kind: t.kind || 'cast', name: t.name || null, hint: t.hint || null, team: t.team, owner: t.owner || null, follow: t.follow || null, squad: t.squad ?? null, onResolve: t.onResolve || null };
     this.telegraphs.push(tel);
     return tel;
   }
@@ -550,6 +550,10 @@ export class World {
       in: e.kind === 'bot' || e.kind === 'mob' || e.kind === 'boss' ? e.intent || null : undefined,
       sk: e.stuck ? 1 : 0,
       sg: e.splitGroup || undefined,
+      ad: e.add ? 1 : undefined, // a boss add (kill it first: it shields the boss)
+      // Bosses: which one, its phase, the damage it takes (below 1 shielded by adds, 0 untouchable, above 1
+      // exposed), whether it is sealed (a later stage) and whether it has enraged, for the boss frame.
+      ...(e.kind === 'boss' ? { b: e.bossId, ph: e.phase || 1, dt: e.invulnerable ? 0 : round2(e.damageTaken ?? 1), sl: e.sealed ? 1 : 0, en: e.enraged ? 1 : 0 } : {}),
     };
   }
 
@@ -565,8 +569,8 @@ export class World {
       winner: this.winner,
       winnerName: this.winner === null || this.winner === undefined ? null : this.teamNames[this.winner],
       ents,
-      tel: this.telegraphs.map((t) => ({ id: t.id, x: round2(t.x), z: round2(t.z), r: t.r, rem: round2(t.rem), total: round2(t.total), kind: t.kind, team: t.team, f: t.follow || undefined })),
-      zones: this.zones.map((z) => ({ id: z.id, x0: z.minX, x1: z.maxX, z0: z.minZ, z1: z.maxZ, s: z.state, rem: round2(z.rem), big: z.big ? 1 : 0 })),
+      tel: this.telegraphs.map((t) => ({ id: t.id, x: round2(t.x), z: round2(t.z), r: t.r, rem: round2(t.rem), total: round2(t.total), kind: t.kind, team: t.team, f: t.follow || undefined, n: t.name || undefined, h: t.hint || undefined, o: t.owner || undefined })),
+      zones: this.zones.map((z) => ({ id: z.id, x0: z.minX, x1: z.maxX, z0: z.minZ, z1: z.maxZ, s: z.state, rem: round2(z.rem), big: z.big ? 1 : 0, l: z.label || undefined })),
       pk: this.pickups.map((p) => ({ id: p.id, x: p.x, z: p.z, a: p.active ? 1 : 0 })),
       flags: Object.fromEntries(Object.entries(this.flags).map(([k, f]) => [k, { x: round2(f.x), z: round2(f.z), c: f.carrier, h: f.atHome ? 1 : 0, d: f.dropped ? 1 : 0 }])),
       feed: this.killFeed.slice(-6),

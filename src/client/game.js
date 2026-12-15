@@ -6,6 +6,7 @@ import { BIOMES } from '../shared/biomes.js';
 import { ActorView } from './render/actors.js';
 import { CombatFx } from './render/fx.js';
 import { rankTargets, hostile } from './targeting.js';
+import { telegraphLabel, worstDanger, zoneDanger, bossFrame, pickBoss } from './bossui.js';
 import { Hud, fmtTime } from './hud.js';
 import { Input } from './input.js';
 import { Predictor } from './predict.js';
@@ -17,6 +18,9 @@ import { TEAM_NAMES, isEnemy } from '../shared/teams.js';
 import { progressText } from '../shared/progress.js';
 import { DEFAULT_BINDS } from './profile.js';
 import { themeColor, teamColor } from './theme.js';
+
+// Floor decals (telegraphs, zones, the target ring) sit just above the ground; floor panels are flush with it.
+const DECAL_Y = 0.04;
 
 const $ = (id) => document.getElementById(id);
 
@@ -55,6 +59,13 @@ export class Game {
     this.targetRing.visible = false;
     this.scene.add(this.targetRing);
     this.zoneMeshes = new Map();
+    // A shield bubble around a boss while its adds protect it (or while it is untouchable).
+    this.bubble = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), new THREE.MeshBasicMaterial({ color: themeColor('scene-shield'), transparent: true, opacity: 0.18, depthWrite: false }));
+    this.bubble.visible = false;
+    this.scene.add(this.bubble);
+    this.danger = null; // the most urgent telegraph the player is in (or a personal callout)
+    this.dangerTick = 0;
+    this.alerted = new Set(); // telegraphs already announced to the player
     this.nameplates = new Map();
     this.inMatch = false;
     this.role = null;
@@ -354,9 +365,14 @@ export class Game {
     this.busyUntil = 0;
     for (const v of this.actors.values()) v.dispose(this.scene);
     this.actors.clear();
-    for (const m of this.telegraphMeshes.values()) this.scene.remove(m);
+    for (const m of this.telegraphMeshes.values()) this.dropTelegraph(m);
     this.telegraphMeshes.clear();
-    for (const m of this.zoneMeshes.values()) this.scene.remove(m);
+    this.alerted.clear();
+    this.danger = null;
+    this.bubble.visible = false;
+    this.hud.setDanger(null);
+    this.hud.renderBoss(null);
+    for (const m of this.zoneMeshes.values()) { this.scene.remove(m); if (m.userData.label) m.userData.label.remove(); }
     this.zoneMeshes.clear();
     for (const el of this.nameplates.values()) el.remove();
     this.nameplates.clear();
@@ -517,6 +533,9 @@ export class Game {
     if (d < 32 && u.r >= 2.5) sfx.boom(Math.max(0.2, 1 - d / 32) * (u.r >= 5 ? 1 : 0.6));
   }
 
+  // A telegraph is an outline at its full size plus a disc that fills from the centre to the edge as the wind-up
+  // runs out: when the fill reaches the outline, it lands. Boss telegraphs carry a floating label saying what it
+  // is and what to do ("Whirl · Get out").
   syncTelegraphs(list) {
     const seen = new Set();
     for (const t of list || []) {
@@ -524,21 +543,99 @@ export class Game {
       let m = this.telegraphMeshes.get(t.id);
       if (!m) {
         const color = t.kind === 'cast' ? (teamColor(t.team) ?? themeColor('scene-telegraph')) : t.kind === 'hazard' ? themeColor('scene-hazard') : t.kind === 'boss' ? themeColor('scene-boss-telegraph') : t.kind === 'mark' ? themeColor('scene-mark') : t.kind === 'buster' ? themeColor('scene-buster') : themeColor('scene-telegraph');
-        const geo = new THREE.RingGeometry(Math.max(0.1, t.r - 0.25), t.r, 40);
+        const geo = new THREE.RingGeometry(Math.max(0.1, t.r - 0.25), t.r, 48);
         geo.rotateX(-Math.PI / 2);
         m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
-        m.position.set(t.x, 0.06, t.z);
+        const discGeo = new THREE.CircleGeometry(t.r, 48);
+        discGeo.rotateX(-Math.PI / 2);
+        const disc = new THREE.Mesh(discGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false }));
+        disc.position.y = -0.01;
+        m.add(disc);
+        // A faint floor under the whole area so its size reads before the fill gets there.
+        const baseGeo = new THREE.CircleGeometry(t.r, 48);
+        baseGeo.rotateX(-Math.PI / 2);
+        const base = new THREE.Mesh(baseGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false }));
+        base.position.y = -0.02;
+        m.add(base);
+        m.position.set(t.x, DECAL_Y + 0.02, t.z);
+        const text = t.kind === 'cast' ? '' : telegraphLabel(t);
+        if (text) {
+          const el = document.createElement('div');
+          el.className = `tel-label k-${t.kind}`;
+          el.textContent = text;
+          $('nameplates').appendChild(el);
+          m.userData.label = el;
+        }
+        m.userData.disc = disc;
         this.scene.add(m);
         this.telegraphMeshes.set(t.id, m);
       }
-      m.position.set(t.x, 0.06, t.z); // marks and tank busters follow their target
+      m.position.set(t.x, DECAL_Y + 0.02, t.z); // marks and tank busters follow their target
       const k = 1 - Math.max(0, t.rem) / Math.max(0.001, t.total);
-      m.material.opacity = 0.25 + 0.5 * k;
-      m.userData = { k, r: t.r, kind: t.kind };
-      m.scale.set(1 + (1 - k) * 0.02, 1, 1 + (1 - k) * 0.02);
+      m.material.opacity = 0.45 + 0.5 * k;
+      m.userData.k = k; m.userData.r = t.r; m.userData.kind = t.kind;
+      m.userData.disc.scale.set(Math.max(0.02, k), 1, Math.max(0.02, k));
+      m.userData.disc.material.opacity = 0.22 + 0.28 * k;
+      if (m.userData.label) m.userData.label.classList.toggle('soon', k > 0.7);
     }
     for (const [id, m] of this.telegraphMeshes) {
-      if (!seen.has(id)) { this.telegraphLanded(m); this.scene.remove(m); m.geometry.dispose(); m.material.dispose(); this.telegraphMeshes.delete(id); }
+      if (!seen.has(id)) { this.telegraphLanded(m); this.dropTelegraph(m); this.telegraphMeshes.delete(id); this.alerted.delete(id); }
+    }
+  }
+
+  dropTelegraph(m) {
+    this.scene.remove(m);
+    m.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+    if (m.userData.label) m.userData.label.remove();
+  }
+
+  // Telegraph labels sit over the area's centre; the screen-space position updates every frame.
+  updateTelegraphLabels() {
+    const w = window.innerWidth, h = window.innerHeight;
+    const v = new THREE.Vector3();
+    for (const m of [...this.telegraphMeshes.values(), ...this.zoneMeshes.values()]) {
+      const el = m.userData.label;
+      if (!el) continue;
+      v.set(m.position.x, 1.2, m.position.z).project(this.camera);
+      const on = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05;
+      el.style.display = on ? 'block' : 'none';
+      el.style.transform = `translate(${(v.x * 0.5 + 0.5) * w}px, ${(-v.y * 0.5 + 0.5) * h}px)`;
+    }
+  }
+
+  // Boss readability each frame: the danger cue and callouts for the player, the boss frame, and the shield
+  // bubble. Telegraph and zone timers count down locally between snapshots.
+  updateBossUi(now) {
+    const snap = this.snap;
+    const me = this.me();
+    const elapsed = (now - this.snapAt) / 1000;
+    const tels = (snap && snap.tel || []).map((t) => ({ ...t, rem: t.rem - elapsed }));
+    const live = me ? { ...me, ...(this.predictor && this.predictor.state ? { x: this.predictor.state.x, z: this.predictor.state.z } : {}) } : null;
+    const d = live ? (worstDanger(live, tels) || zoneDanger(live, snap && snap.zones)) : null;
+    this.danger = d;
+    this.hud.setDanger(d);
+    if (d) {
+      // Ticks speed up as the hit gets closer: every 0.5 s, down to every 0.15 s.
+      const gap = d.kind === 'out' ? Math.max(150, Math.min(500, d.rem * 250)) : 700;
+      if (now - this.dangerTick > gap) { this.dangerTick = now; sfx.tick(d.kind === 'out' ? 1 : 0.6); }
+    }
+    // A personal callout rings an alarm once per telegraph.
+    if (live) for (const t of tels) {
+      if (t.f === live.id && (t.kind === 'mark' || t.kind === 'buster') && !this.alerted.has(t.id)) { this.alerted.add(t.id); sfx.alert(); }
+    }
+    const focus = me || (this.isSpectator() && this.spec.followId ? this.ents.get(this.spec.followId) : null) || this.orbit.target;
+    const ents = [...this.ents.values()];
+    const boss = pickBoss(ents, focus);
+    const frame = boss ? bossFrame(boss, tels, ents) : null;
+    this.hud.renderBoss(frame);
+    const v = boss && this.actors.get(boss.id);
+    const shielded = !!(frame && frame.state && frame.state.key !== 'exposed');
+    this.bubble.visible = !!v && shielded;
+    if (this.bubble.visible) {
+      const r = (boss.rd || 1.6) * 2.1 + 0.6;
+      this.bubble.position.set(v.x, v.root.position.y + r * 0.55, v.z);
+      this.bubble.scale.setScalar(r * (1 + Math.sin(now / 220) * 0.025));
+      this.bubble.material.opacity = frame.state.key === 'immune' ? 0.26 : 0.16;
     }
   }
 
@@ -552,15 +649,25 @@ export class Game {
         const geo = new THREE.PlaneGeometry(z.x1 - z.x0, z.z1 - z.z0);
         geo.rotateX(-Math.PI / 2);
         m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: themeColor('scene-zone-warn'), transparent: true, opacity: 0.35, depthWrite: false }));
-        m.position.set((z.x0 + z.x1) / 2, 0.05, (z.z0 + z.z1) / 2);
+        m.position.set((z.x0 + z.x1) / 2, DECAL_Y, (z.z0 + z.z1) / 2);
         this.scene.add(m);
         this.zoneMeshes.set(z.id, m);
       }
       if (z.s === 'void') { m.material.color.set(themeColor('scene-void')); m.material.opacity = 0.85; }
       else m.material.opacity = 0.2 + 0.3 * Math.abs(Math.sin(performance.now() / 150));
+      // A collapsing platform says so, with a countdown.
+      if (z.s !== 'void' && z.l) {
+        if (!m.userData.label) {
+          const el = document.createElement('div');
+          el.className = 'tel-label k-zone';
+          $('nameplates').appendChild(el);
+          m.userData.label = el;
+        }
+        m.userData.label.textContent = `${z.l} collapsing · ${Math.max(0, z.rem).toFixed(0)}s`;
+      } else if (m.userData.label) { m.userData.label.remove(); m.userData.label = null; }
     }
     for (const [id, m] of this.zoneMeshes) {
-      if (!seen.has(id)) { this.scene.remove(m); m.geometry.dispose(); m.material.dispose(); this.zoneMeshes.delete(id); }
+      if (!seen.has(id)) { this.scene.remove(m); m.geometry.dispose(); m.material.dispose(); if (m.userData.label) m.userData.label.remove(); this.zoneMeshes.delete(id); }
     }
   }
 
@@ -604,7 +711,7 @@ export class Game {
     this.targetRing.visible = !!v;
     if (!v) return;
     this.targetRing.material.color.setHex(themeColor(me && hostile(me, t) ? 'scene-target-enemy' : 'scene-target-ally'));
-    this.targetRing.position.set(v.x, 0.07, v.z);
+    this.targetRing.position.set(v.x, DECAL_Y + 0.03, v.z);
     this.targetRing.scale.setScalar(((t.rd || 0.5) + 0.45) * (1 + Math.sin(now / 160) * 0.06));
   }
 
@@ -669,6 +776,11 @@ export class Game {
     const show = this.getProfile().settings.nameplates || this.spectatorShowNameplates;
     const w = window.innerWidth, h = window.innerHeight;
     const seen = new Set();
+    // Who carries a mark or a tank buster, and whether a boss is shielded (its adds are then the priority).
+    const marks = new Map();
+    for (const t of (this.snap && this.snap.tel) || []) if (t.f && (t.kind === 'mark' || t.kind === 'buster')) marks.set(t.f, t.kind);
+    let shielded = false;
+    for (const e of this.ents.values()) if (e.k === 'boss' && e.a && e.dt !== undefined && e.dt < 1) shielded = true;
     for (const e of this.ents.values()) {
       if (!e.a || e.k === 'dummy') continue;
       seen.add(e.id);
@@ -682,13 +794,16 @@ export class Game {
       const v = this.actors.get(e.id);
       const p = new THREE.Vector3(v ? v.x : e.x, (e.y || 0) + 2.1, v ? v.z : e.z).project(this.camera);
       const onScreen = p.z < 1 && Math.abs(p.x) < 1.1 && Math.abs(p.y) < 1.1;
-      el.style.display = show && onScreen ? 'block' : 'none';
+      // Callout tags show even with nameplates off: a marked player, a tank buster target, an add to kill first.
+      const mk = marks.get(e.id);
+      const tag = mk === 'mark' ? '<div class="np-tag mark">MARKED</div>' : mk === 'buster' ? '<div class="np-tag buster">TANK BUSTER</div>' : e.ad && shielded ? '<div class="np-tag add">KILL FIRST</div>' : '';
+      el.style.display = (show || tag) && onScreen ? 'block' : 'none';
       el.style.transform = `translate(${(p.x * 0.5 + 0.5) * w}px, ${(-p.y * 0.5 + 0.5) * h}px)`;
       const pct = Math.max(0, (e.hp / e.mhp) * 100);
-      el.className = `nameplate t${e.tm} ${e.id === (this.role && this.role.entityId) ? 'me' : ''}`;
+      el.className = `nameplate t${e.tm} ${e.id === (this.role && this.role.entityId) ? 'me' : ''} ${tag && !show ? 'tag-only' : ''}`;
       // Spectators see what each bot and monster is trying to do; a stuck one is flagged.
       const intent = this.isSpectator() && this.spec.intents && e.in ? `<div class="np-intent ${e.sk ? 'stuck' : ''}">${e.sk ? 'STUCK: ' : ''}${esc(e.in)}</div>` : '';
-      el.innerHTML = `<span>${esc(e.n)}</span><div class="np-bar"><i style="width:${pct}%"></i></div>${intent}`;
+      el.innerHTML = `${tag}<span>${esc(e.n)}</span><div class="np-bar"><i style="width:${pct}%"></i></div>${intent}`;
     }
     for (const [id, el] of this.nameplates) if (!seen.has(id)) { el.remove(); this.nameplates.delete(id); }
     for (const st of (this.map && this.map.stations) || []) {
@@ -802,6 +917,8 @@ export class Game {
       this.flushBuffered();
       this.updateHud();
       this.updateNameplates();
+      this.updateTelegraphLabels();
+      this.updateBossUi(now);
     } else {
       this.hub.group.rotation.y += dt * 0.02;
       this.camera.position.set(Math.sin(now * 0.00005) * 16, 9, Math.cos(now * 0.00005) * 16);

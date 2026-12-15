@@ -82,4 +82,8 @@ export const sfx = {
   death: () => beep(120, 0.3, 'sawtooth'),
   whiff: () => hiss('highpass', 2500, 0.6, 0.12, 0.25),
   ready: () => tone(900, 1200, 0.06, 'sine', 0.06),
+  // Standing in a telegraph: a short tick that the game repeats faster as the hit gets closer.
+  tick: (k = 1) => { tone(1800, 1700, 0.035, 'square', 0.07 * k); },
+  // A personal callout (marked, tank buster on you): a two-note alarm.
+  alert: () => { tone(740, 740, 0.09, 'square', 0.1); setTimeout(() => tone(990, 990, 0.12, 'square', 0.1), 110); },
 };
