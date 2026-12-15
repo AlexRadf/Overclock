@@ -1,4 +1,6 @@
-// Colyseus room. One class per kind (pvp, raid, world). The room owns the authoritative World and ticks it at TICK_RATE.
+// Colyseus room. One class per kind: pvp, raid (the PvE dungeon), race (two squads race the dungeon), world
+// (the open world) and hub (the walkable concourse). The room owns the authoritative World and ticks it at TICK_RATE.
+// Dungeon and race squads are topped up with bots; a bot-only run takes spectators and no players.
 import { Room } from '@colyseus/core';
 import { World } from '../shared/world.js';
 import { MAPS } from '../shared/maps.js';
@@ -6,13 +8,13 @@ import { createRng } from '../shared/rng.js';
 import { EventLog } from '../shared/events.js';
 import { ModeController, MODES } from '../shared/modes.js';
 import { RaidController } from '../shared/raid.js';
+import { DungeonRace } from '../shared/race.js';
 import { CLASSES, CLASS_IDS } from '../shared/classes.js';
-import { TICK_DT, TICK_RATE, PVP_SLOTS, PVP_MIN_SLOTS, RAID_MIN, RAID_MAX, WORLD_MAX } from '../shared/constants.js';
-import { TEAM_NAMES } from '../shared/teams.js';
+import { TICK_DT, TICK_RATE, PVP_SLOTS, PVP_MIN_SLOTS, RAID_FILL, RAID_MAX, WORLD_MAX, HUB_MAX } from '../shared/constants.js';
 import { resolveLoadout, VARIANTS } from '../shared/unlocks.js';
 import { botClassFor } from '../shared/ai.js';
 import { ZoneContracts } from '../shared/contracts.js';
-import { leaderboard, race, rooms, records, summary } from './registry.js';
+import { leaderboard, rooms, records, roomEvents } from './registry.js';
 
 const BOT_PREFIX = 'Bot';
 const END_HOLD_MS = 10000;
@@ -33,13 +35,24 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
       this.ended = false;
       this.modeId = null;
       this.slots = null;
+      this.squadTeams = [];
+      this.botOnly = !!options.botOnly;
+      this.showcase = options.showcase ? String(options.showcase) : null;
+      this.started = false;
 
       if (kind === 'pvp') this.setupPvp(options);
       else if (kind === 'raid') this.setupRaid(options);
+      else if (kind === 'race') this.setupRace(options);
+      else if (kind === 'hub') this.setupHub(options);
       else this.setupWorld(options);
 
+      if (this.botOnly) {
+        // Nobody plays in a bot run, so matchmaking never offers it; spectators join it by id.
+        this.setPrivate(true);
+        this.autoDispose = false;
+      }
       records.set(this.roomId, { roomId: this.roomId, kind, mode: this.modeId, startedAt: Date.now(), endedAt: null, winner: null, events: this.log.items });
-      rooms.set(this.roomId, summary(this));
+      rooms.set(this.roomId, this);
       this.setSimulationInterval(() => this.tickRoom(), 1000 / TICK_RATE);
       this.registerHandlers();
     }
@@ -54,21 +67,56 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
       for (let i = 0; i < this.slots; i++) this.addBot(i % 2);
     }
 
+    // Dungeon (PvE): one squad against the boss chain. Bots fill the squad to RAID_FILL; a player who joins
+    // takes a bot's place. The run starts when the first player is in, or at once for a bot run.
     setupRaid(options) {
       this.map = MAPS.vault;
       this.slots = RAID_MAX;
+      this.fill = squadFill(options);
       this.teamName = String(options.teamName || 'Squad Alpha').slice(0, 24);
       this.world = new World({ map: this.map, rng: this.rng, log: this.log });
-      this.raid = new RaidController({ teamName: this.teamName, leaderboard, race });
-      // Every squad in the round hears who won the race, including squads still fighting.
-      this.offRace = race.onWin((r) => {
-        if (r.round !== this.raid.raceRound) return;
-        this.log.add('race_won', this.world.time, { round: r.round, team: r.team, clearTime: Math.round(r.clearTime * 100) / 100 });
-      });
+      this.world.teamNames[2] = this.teamName;
+      this.raid = new RaidController({ team: 2, teamName: this.teamName, leaderboard });
       this.world.addController(this.raid);
       this.world.matchState = 'waiting';
-      this.maxClients = RAID_MAX + 4;
-      this.started = false;
+      this.squadTeams = [2];
+      this.maxClients = RAID_MAX + 12;
+      for (let i = 0; i < this.fill; i++) this.addBot(2);
+      if (this.botOnly) this.startRaid();
+    }
+
+    // Dungeon Race: two squads, one wing each, same boss chain. After a countdown the first full clear wins.
+    setupRace(options) {
+      this.map = MAPS.vault_race;
+      this.slots = RAID_MAX * 2;
+      this.fill = squadFill(options);
+      const a = String(options.teamName || 'Contract Party').slice(0, 24);
+      let b = String(options.rivalName || 'Rival Crew').slice(0, 24);
+      if (b === a) b = `${b} II`;
+      this.teamName = a;
+      this.world = new World({ map: this.map, rng: this.rng, log: this.log });
+      this.race = new DungeonRace({ leaderboard, squads: [2, 3].map((team, i) => ({ team, teamName: i ? b : a, bossAt: this.map.bosses[team] })) });
+      this.world.addController(this.race);
+      this.squadTeams = [2, 3];
+      this.maxClients = RAID_MAX * 2 + 12;
+      for (const team of this.squadTeams) for (let i = 0; i < this.fill; i++) this.addBot(team);
+      if (this.botOnly) this.race.arm();
+    }
+
+    // Hub: the walkable concourse. No bots, no combat, no end.
+    setupHub() {
+      this.map = MAPS.hub;
+      this.slots = HUB_MAX;
+      this.world = new World({ map: this.map, rng: this.rng, log: this.log });
+      this.maxClients = HUB_MAX + 4;
+    }
+
+    startRaid() {
+      if (this.started) return;
+      this.started = true;
+      this.world.matchState = 'live';
+      this.raid.start(this.world);
+      this.log.add('raid_start', this.world.time, { team: this.teamName, players: this.humanCount(), bots: this.botCount() });
     }
 
     setupWorld() {
@@ -93,6 +141,7 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
       this.onMessage('ability', (client, m = {}) => {
         const id = this.entityBySession.get(client.sessionId);
         if (!id) return;
+        if (this.map.safe) { client.send('ability_result', { key: m.key, ok: false, reason: 'No combat on the concourse' }); return; }
         const r = this.world.useAbility(id, String(m.key), m);
         client.send('ability_result', { key: m.key, ok: r.ok, reason: r.reason || null });
       });
@@ -100,13 +149,16 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
         const e = this.world.getEntity(this.entityBySession.get(client.sessionId));
         if (!e || !CLASSES[m.classId]) return;
         const pending = { classId: m.classId, talentId: m.talentId || null, variant: VARIANTS[m.variant] ? m.variant : 'standard' };
-        if (!e.alive) {
-          e.pendingClass = pending;
-          client.send('class_result', { ok: true, applied: 'respawn' });
-        } else {
-          e.pendingClass = pending;
-          client.send('class_result', { ok: true, applied: 'respawn' });
+        if (this.map.safe && e.alive) {
+          // Nobody dies on the concourse, so a class change there applies at once.
+          this.world.setClass(e, pending.classId, pending.talentId);
+          e.variant = pending.variant;
+          e.hp = e.maxHp;
+          client.send('class_result', { ok: true, applied: 'now' });
+          return;
         }
+        e.pendingClass = pending;
+        client.send('class_result', { ok: true, applied: 'respawn' });
       });
       this.onMessage('ping', (client, m = {}) => client.send('pong', { t: m.t }));
       this.onMessage('chat', (client, m = {}) => {
@@ -121,9 +173,12 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
       return this.world ? this.world.players().filter((e) => e.kind === 'player').length : 0;
     }
 
-    addBot(team) {
+    botCount() {
+      return this.world ? this.world.players().filter((e) => e.kind === 'bot').length : 0;
+    }
+
+    addBot(team, classId = botClassFor(this.world, team)) {
       const n = this.world.entities.size;
-      const classId = botClassFor(this.world, team);
       const bot = this.world.spawnEntity({ name: `${BOT_PREFIX}-${n}`, team, kind: 'bot', classId });
       this.world.respawn(bot);
       return bot;
@@ -148,11 +203,29 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
       return null;
     }
 
+    // Dungeon squads: the player goes to the squad with fewer players and takes the place of a bot, preferring
+    // a bot of the player's own class so the squad keeps its mix. Returns the team, or null if both are full.
+    takeSquadSlot(classId) {
+      let best = null;
+      for (const team of this.squadTeams) {
+        const members = this.world.players().filter((e) => e.team === team);
+        const humans = members.filter((e) => e.kind === 'player').length;
+        if (humans >= RAID_MAX) continue;
+        if (best === null || humans < best.humans) best = { team, humans, members };
+      }
+      if (!best) return null;
+      const bots = best.members.filter((e) => e.kind === 'bot');
+      const bot = bots.find((b) => b.classId === classId) || bots[bots.length - 1];
+      if (bot) this.world.entities.delete(bot.id);
+      return best.team;
+    }
+
     onAuth(client, options = {}) {
       if (options.spectator) return true;
+      if (this.botOnly) throw new Error('bot run: spectate only');
       if (this.ended) throw new Error('match ended');
       const humans = this.humanCount();
-      const cap = this.kind === 'pvp' ? this.slots : this.kind === 'raid' ? RAID_MAX : WORLD_MAX;
+      const cap = this.kind === 'pvp' ? this.slots : this.kind === 'raid' ? RAID_MAX : this.kind === 'race' ? RAID_MAX * 2 : this.kind === 'hub' ? HUB_MAX : WORLD_MAX;
       if (humans >= cap) throw new Error('room full');
       return true;
     }
@@ -169,22 +242,18 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
       if (this.kind === 'pvp') {
         team = this.takeBotSlot();
         if (team === null) { client.leave(4000, 'room full'); return; }
+      } else if (this.squadTeams.length) {
+        team = this.takeSquadSlot(loadout.classId);
+        if (team === null) { client.leave(4000, 'room full'); return; }
       }
       const e = this.world.spawnEntity({ name, team, kind: 'player', classId: loadout.classId, talentId: loadout.talent, variant: loadout.variant, cosmetics: loadout.cosmetics });
       e.connected = true;
       this.entityBySession.set(client.sessionId, e.id);
       this.world.respawn(e);
       this.log.add('join', this.world.time, { id: e.id, name, team });
-      if (this.kind === 'raid') this.maybeStartRaid();
-      rooms.set(this.roomId, summary(this));
-      client.send('role', { role: 'player', entityId: e.id, team, teamName: TEAM_NAMES[team] || null, room: this.roomId, kind: this.kind, mode: this.modeId });
-    }
-
-    maybeStartRaid() {
-      if (this.started || this.humanCount() < RAID_MIN) return;
-      this.started = true;
-      this.world.matchState = 'live';
-      this.log.add('raid_start', this.world.time, { team: this.teamName, players: this.humanCount() });
+      if (this.kind === 'raid') this.startRaid();
+      if (this.kind === 'race') this.race.arm();
+      client.send('role', { role: 'player', entityId: e.id, team, teamName: this.world.teamNames[team] || null, room: this.roomId, kind: this.kind, mode: this.modeId });
     }
 
     async onLeave(client, consented) {
@@ -213,7 +282,10 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
       this.world.entities.delete(e.id);
       this.log.add('leave', this.world.time, { id: e.id });
       if (this.kind === 'pvp' && !this.ended) this.addBot(e.team);
-      rooms.set(this.roomId, summary(this));
+      if (this.squadTeams.includes(e.team) && !this.ended) {
+        const size = this.world.players().filter((p) => p.team === e.team).length;
+        if (size < this.fill) this.addBot(e.team, e.classId);
+      }
     }
 
     tickRoom() {
@@ -222,7 +294,7 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
       const events = this.log.drain();
       const snap = this.world.snapshot();
       snap.ev = events;
-      snap.room = { id: this.roomId, kind: this.kind, humans: this.humanCount(), slots: this.slots };
+      snap.room = { id: this.roomId, kind: this.kind, humans: this.humanCount(), slots: this.slots, title: this.title(), botOnly: this.botOnly };
       this.broadcast('snap', snap);
       if (!this.ended && this.world.matchState !== 'live' && this.world.matchState !== 'waiting') this.finish();
     }
@@ -232,16 +304,42 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
       this.lock(); // matchmaking skips a finished room; new players get a fresh one
       const rec = records.get(this.roomId);
       if (rec) { rec.endedAt = Date.now(); rec.winner = this.world.winner; }
-      this.broadcast('match_end', { state: this.world.matchState, winner: this.world.winner, winnerName: this.world.winner === null || this.world.winner === undefined ? null : TEAM_NAMES[this.world.winner], scores: this.world.mode ? this.world.mode.teamScore : null, raid: this.raid ? this.raid.describe(this.world) : null });
+      const w = this.world;
+      this.broadcast('match_end', {
+        state: w.matchState, winner: w.winner, winnerName: w.winner === null || w.winner === undefined ? null : w.teamNames[w.winner],
+        scores: w.mode ? w.mode.teamScore : null,
+        raid: this.raid ? this.raid.describe(w) : null,
+        race: this.race ? { ...this.race.describe(), raids: this.race.raids.map((r) => r.describe(w)) } : null,
+      });
       this.endTimer = setTimeout(() => this.disconnect(), END_HOLD_MS);
     }
 
     onDispose() {
       if (this.endTimer) clearTimeout(this.endTimer);
-      if (this.offRace) this.offRace();
       const rec = records.get(this.roomId);
       if (rec && !rec.endedAt) rec.endedAt = Date.now();
       rooms.delete(this.roomId);
+      roomEvents.emit('disposed', this);
+    }
+
+    // Progress of every squad in a dungeon or race, for the spectate list and the broadcast HUD.
+    progress() {
+      if (this.raid) return [this.raid.describe(this.world)];
+      if (this.race) return this.race.raids.map((r) => r.describe(this.world));
+      return [];
+    }
+
+    title() {
+      if (this.kind === 'pvp') return MODES[this.modeId].name;
+      if (this.kind === 'raid') return `Dungeon: ${this.teamName}`;
+      if (this.kind === 'race') return `Dungeon Race: ${this.race.raids.map((r) => r.teamName).join(' vs ')}`;
+      if (this.kind === 'hub') return this.map.name;
+      return `Open World: ${this.map.name}`;
     }
   };
+}
+
+function squadFill(options) {
+  const n = options.fill === undefined ? RAID_FILL : Number(options.fill) | 0;
+  return Math.max(0, Math.min(RAID_MAX, n));
 }

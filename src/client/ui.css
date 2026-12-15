@@ -93,3 +93,19 @@ input[type=range] { width: 200px; }
 /* Quest tracker: zone contracts */
 #objective-panel .muted { color: var(--oc-muted); }
 #objective-panel .done { color: var(--oc-good); text-decoration: line-through; }
+
+/* Concourse terminals open over the walkable hub; only the station's own panel shows. */
+#screen-hub.overlay { background: var(--oc-hud-panel); }
+#screen-hub.overlay[data-station="class"] .hub-grid > section:not(#panel-class),
+#screen-hub.overlay[data-station="queue"] .hub-grid > section:not(#panel-queue),
+#screen-hub.overlay[data-station="vendor"] .hub-grid > section:not(#panel-vendor) { display: none; }
+#screen-hub.overlay[data-station] .hub-grid { grid-template-columns: min(560px, 92vw); justify-content: center; }
+.prompt { position: absolute; bottom: 150px; left: 50%; transform: translateX(-50%); padding: 6px 14px; font-weight: 800; color: var(--oc-accent); background: var(--oc-hud-panel); border: 1px solid var(--oc-panel-edge); }
+.nameplate.station-tag { color: var(--oc-accent); font-weight: 800; letter-spacing: 0.06em; }
+#match-hud.safe-zone #hotbar, #match-hud.safe-zone #target-frame, #match-hud.safe-zone #killfeed, #match-hud.safe-zone #cast-bar { display: none; }
+#spectator-hud .sb-title { font-weight: 800; margin-bottom: 4px; }
+#spectator-hud .sb-race { color: var(--oc-accent); margin: 4px 0; }
+#spectator-hud .sb-squad { color: var(--oc-muted); }
+#spectator-hud .sb-squad.focus { color: var(--oc-text); font-weight: 700; }
+.nameplate.t3 { color: var(--oc-team3); }
+.progress { display: block; color: var(--oc-muted); }

@@ -1,53 +1,79 @@
-// Raid race mode. Squads that queue for the raid while a race round is open race each other in their
-// own instances; the first squad to clear every boss wins the round. Once a round has a winner it is
-// closed, and the next squad to queue opens a new round. Clear times still go to the leaderboard.
-export class RaceTracker {
-  constructor({ now = () => Date.now() } = {}) {
-    this.now = now;
-    this.current = 0;
-    this.rounds = new Map(); // round -> { round, openedAt, teams: [], finishers: [] }
-    this.listeners = new Set();
+// Dungeon Race: two squads in one instance, each in its own wing of the vault with its own copy of the
+// boss chain. After a countdown both squads start together; the first squad to clear every boss wins
+// and the match ends. Each squad's run is an ordinary RaidController scoped to that squad's team.
+import { RaidController, RAID_BOSSES, RAID_RULES } from './raid.js';
+import { round2 } from './geometry.js';
+
+export const RACE_COUNTDOWN = 5;
+
+export class DungeonRace {
+  constructor({ squads, leaderboard = null, bosses = RAID_BOSSES, rules = RAID_RULES, countdown = RACE_COUNTDOWN } = {}) {
+    this.squadDefs = squads; // [{ team, teamName, bossAt }]
+    this.leaderboard = leaderboard;
+    this.bosses = bosses;
+    this.rules = rules;
+    this.countdownTotal = countdown;
+    this.countdown = countdown;
+    this.counting = false;
+    this.started = false;
+    this.winner = null; // { team, teamName, clearTime }
+    this.raids = [];
   }
 
-  roundInfo(round) { return this.rounds.get(round) || null; }
-
-  // A squad enters the open round, opening a new one if there is none or the open one is won.
-  enter(team) {
-    let r = this.rounds.get(this.current);
-    if (!r || r.finishers.length) {
-      this.current++;
-      r = { round: this.current, openedAt: this.now(), teams: [], finishers: [] };
-      this.rounds.set(this.current, r);
+  onAttach(w) {
+    this.w = w;
+    w.matchState = 'waiting';
+    for (const s of this.squadDefs) {
+      const raid = new RaidController({ bosses: this.bosses, rules: this.rules, team: s.team, teamName: s.teamName, bossAt: s.bossAt, leaderboard: this.leaderboard, ownsMatch: false });
+      raid.onClear = (r) => this.onSquadClear(w, r);
+      w.teamNames[s.team] = s.teamName;
+      this.raids.push(raid);
     }
-    if (!r.teams.includes(team)) r.teams.push(team);
-    return r.round;
+    for (const r of this.raids) w.addController(r);
   }
 
-  // Records a full clear. Returns { round, team, clearTime, place, winner }. The first clear wins.
-  clear(round, team, clearTime) {
-    const r = this.rounds.get(round);
-    if (!r) return null;
-    const prior = r.finishers.find((f) => f.team === team);
-    if (prior) return prior;
-    const result = { round, team, clearTime, at: this.now(), place: r.finishers.length + 1, winner: r.finishers.length ? r.finishers[0].team : team };
-    r.finishers.push(result);
-    if (result.place === 1) for (const fn of this.listeners) fn(result);
-    return result;
+  raidFor(team) { return this.raids.find((r) => r.team === team) || null; }
+
+  // Begins the countdown. The room calls this once the first contractor is in (or at once for a bot race).
+  arm() {
+    if (this.counting || this.started) return;
+    this.counting = true;
+    this.countdown = this.countdownTotal;
+    this.w.log.add('race_countdown', this.w.time, { seconds: this.countdownTotal });
   }
 
-  winnerOf(round) {
-    const r = this.rounds.get(round);
-    return r && r.finishers.length ? r.finishers[0].team : null;
+  step(w, dt) {
+    if (!this.counting) return;
+    this.countdown -= dt;
+    if (this.countdown > 0) return;
+    this.counting = false;
+    this.started = true;
+    w.matchState = 'live';
+    for (const r of this.raids) r.start(w);
+    w.log.add('race_start', w.time, { squads: this.raids.map((r) => r.teamName) });
   }
 
-  onWin(fn) {
-    this.listeners.add(fn);
-    return () => this.listeners.delete(fn);
+  onSquadClear(w, raid) {
+    if (this.winner) return;
+    this.winner = { team: raid.team, teamName: raid.teamName, clearTime: raid.clearTime };
+    w.winner = raid.team;
+    const others = this.raids.filter((r) => r !== raid).map((r) => ({ team: r.teamName, bossesDown: r.bossIndex }));
+    w.log.add('race_won', w.time, { squad: raid.team, team: raid.teamName, clearTime: round2(raid.clearTime), others });
+    w.matchState = 'ended';
   }
 
-  describe(round = this.current) {
-    const r = this.rounds.get(round);
-    if (!r) return { round, open: false, teams: [], winner: null, finishers: [] };
-    return { round, open: !r.finishers.length, teams: [...r.teams], winner: r.finishers.length ? r.finishers[0].team : null, finishers: r.finishers.map((f) => ({ team: f.team, place: f.place, clearTime: f.clearTime })) };
+  // Bots of every squad stay out of the fight until the start, then their own raid steers them.
+  objectiveFor() { return null; }
+
+  describe() {
+    return {
+      kind: 'race',
+      state: this.winner ? 'won' : this.started ? 'running' : this.counting ? 'countdown' : 'waiting',
+      countdown: this.counting ? round2(Math.max(0, this.countdown)) : 0,
+      squads: this.raids.map((r) => ({ squad: r.team, team: r.teamName })),
+      winner: this.winner ? this.winner.teamName : null,
+      winnerSquad: this.winner ? this.winner.team : null,
+      clearTime: this.winner ? round2(this.winner.clearTime) : null,
+    };
   }
 }

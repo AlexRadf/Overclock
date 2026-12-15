@@ -1,7 +1,8 @@
 // Headless smoke test. Connects two clients, plays one TDM match with bots, completes KOTH, CTF and Conquest,
 // runs a raid through its phase transitions, triggers every animation clip, and checks the version label,
-// the spectator HUD (match and raid), the full hub loop (match, raid, open world), cosmetics, the leaderboard
-// cut and keybind persistence.
+// the walkable concourse (walk to a station, press E), the full hub loop (match, dungeon, dungeon race, open
+// world through the gate), cosmetics, the spectator HUD (match, dungeon, bot run with boss progress),
+// the leaderboard cut and keybind persistence.
 // Screenshots go to screenshots/. Exit code 0 means every check passed.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -149,13 +150,31 @@ try {
   const countsOk = Object.entries(expected).every(([rig, n]) => Object.keys(clips[rig] || {}).length === n);
   check('smoke triggers each clip of each skeleton at least once', countsOk && clipList.every((c) => c.ok), `${clipList.filter((c) => c.ok).length}/${clipList.length} clips ran: ${clipList.filter((c) => !c.ok).map((c) => c.rig + '.' + c.n).join(',') || 'all'}`);
 
-  // M11: requisition gear at the vendor; its cosmetic is equipped and shows on the deployed character.
+  // The concourse: walk with W from the spawn up to the queue board, the prompt appears, E opens its terminal.
+  const onConcourse = () => page.evaluate(() => { const g = window.__overclock.game; return !!g.me() && g.map && g.map.id === 'hub'; });
   await page.click('[data-go="hub"]');
-  await page.click('[data-class="juggernaut"]');
+  await waitFor(onConcourse, 10000, 'concourse').then(() => check('Enter the Concourse joins the walkable hub', true), () => check('Enter the Concourse joins the walkable hub', false));
+  const z0 = await page.evaluate(() => window.__overclock.game.predictor.state.z);
+  await page.keyboard.down('KeyW');
+  const prompt = await waitFor(async () => page.evaluate(() => { const el = document.getElementById('station-prompt'); return el.classList.contains('hidden') ? null : el.textContent; }), 10000, 'station prompt').then((v) => v, () => null);
+  await page.keyboard.up('KeyW');
+  const z1 = await page.evaluate(() => window.__overclock.game.predictor.state.z);
+  check('WASD walks the concourse up to a station and shows its prompt', prompt && prompt.includes('Queue Board') && z0 - z1 > 10, `${prompt} after ${(z0 - z1).toFixed(1)}m`);
+  await page.screenshot({ path: join(SHOTS, 'concourse.png') });
+  await page.keyboard.press('KeyE');
+  const station = await waitFor(async () => page.evaluate(() => { const el = document.getElementById('screen-hub'); return !el.classList.contains('hidden') && el.dataset.station; }), 4000, 'terminal').then((v) => v, () => null);
+  check('E at a station opens its terminal', station === 'queue', station);
+  await page.keyboard.press('Escape');
+
+  // M11: requisition gear at the vendor; its cosmetic is equipped and shows on the deployed character.
+  await page.evaluate(() => window.__overclock.openStation('vendor'));
   await page.click('[data-unlock="gear_jug_mk2"]');
+  await page.evaluate(() => window.__overclock.openStation('class'));
+  await page.click('[data-class="juggernaut"]');
   await page.selectOption('#crest-select', 'crest_fin');
 
-  // Hub loop: hub -> queue TDM -> deploy -> match HUD -> pause -> leave -> hub
+  // Hub loop: concourse -> queue TDM -> deploy -> match HUD -> pause -> leave -> concourse
+  await page.evaluate(() => window.__overclock.openStation('queue'));
   await page.click('[data-q="0"]');
   await page.click('#deploy');
   await waitFor(async () => page.isVisible('#match-hud') && page.evaluate(() => !!window.__overclock.game.me()), 15000, 'player entity').then(() => check('deploy from the hub starts a match with a player entity', true), () => check('deploy from the hub starts a match with a player entity', false));
@@ -177,24 +196,41 @@ try {
   check('party panel lists the squad', squad.includes('SQUAD'));
   await page.keyboard.press('KeyP');
   await page.click('#pause-leave');
-  await waitFor(async () => page.isVisible('#screen-hub'), 5000, 'hub after leaving').then(() => check('leaving a match returns to the hub', true), () => check('leaving a match returns to the hub', false));
+  await waitFor(onConcourse, 8000, 'hub after leaving').then(() => check('leaving a match returns to the concourse', true), () => check('leaving a match returns to the concourse', false));
 
-  // Hub loop, raid: queue the raid -> deploy -> raid objective -> leave -> hub
+  // Hub loop, dungeon: queue the PvE dungeon -> deploy -> bots fill the squad -> leave -> concourse
+  await page.evaluate(() => window.__overclock.openStation('queue'));
   await page.click('[data-q="4"]');
   await page.fill('#squad-name', 'Browser Squad');
   await page.click('#deploy');
   const inRaid = await waitFor(async () => page.evaluate(() => {
     const g = window.__overclock.game;
-    return !!g.me() && document.getElementById('objective-panel').innerText.includes('Raid');
-  }), 15000, 'raid entry').then(() => true, () => false);
-  check('deploy from the hub enters the raid instance', inRaid);
+    const me = g.me();
+    if (!me || !document.getElementById('objective-panel').innerText.includes('Dungeon: Browser Squad')) return null;
+    return [...g.ents.values()].filter((e) => e.k === 'bot' && e.tm === me.tm).length;
+  }), 15000, 'dungeon entry').then((v) => v, () => null);
+  check('deploy from the concourse enters the dungeon, with bots filling the squad', inRaid === 3, `bots=${inRaid}`);
+  await page.screenshot({ path: join(SHOTS, 'dungeon.png') });
   await page.keyboard.press('KeyP');
   await page.click('#pause-leave');
-  await waitFor(async () => page.isVisible('#screen-hub'), 5000, 'hub after raid').then(() => check('leaving the raid returns to the hub', true), () => check('leaving the raid returns to the hub', false));
+  await waitFor(onConcourse, 8000, 'hub after dungeon').then(() => check('leaving the dungeon returns to the concourse', true), () => check('leaving the dungeon returns to the concourse', false));
 
-  // Hub loop, open world: deploy -> both monster spawns render -> quest tracker shows contracts -> leave -> hub
+  // Hub loop, dungeon race: two squads, the player's and a rival, both topped up with bots.
+  await page.evaluate(() => window.__overclock.openStation('queue'));
   await page.click('[data-q="5"]');
   await page.click('#deploy');
+  const inRace = await waitFor(async () => page.evaluate(() => {
+    const g = window.__overclock.game;
+    const text = document.getElementById('objective-panel').innerText;
+    return g.me() && g.map.id === 'vault_race' && text.includes('Dungeon Race') && text.includes('vs Rival Crew') ? text : null;
+  }), 15000, 'race entry').then((v) => v, () => null);
+  check('deploy from the concourse enters a dungeon race against a rival squad', !!inRace, inRace ? inRace.replace(/\n/g, ' | ') : '');
+  await page.keyboard.press('KeyP');
+  await page.click('#pause-leave');
+  await waitFor(onConcourse, 8000, 'hub after race');
+
+  // Hub loop, open world through the concourse gate: both monster spawns render, the tracker shows contracts.
+  await page.evaluate(() => window.__overclock.openStation('gate'));
   const zone = await waitFor(async () => page.evaluate(() => {
     const g = window.__overclock.game;
     if (!g.me()) return null;
@@ -206,7 +242,26 @@ try {
   await page.screenshot({ path: join(SHOTS, 'open-world.png') });
   await page.keyboard.press('KeyP');
   await page.click('#pause-leave');
-  await waitFor(async () => page.isVisible('#screen-hub'), 5000, 'hub after open world').then(() => check('leaving the open world returns to the hub', true), () => check('leaving the open world returns to the hub', false));
+  await waitFor(onConcourse, 8000, 'hub after open world').then(() => check('leaving the open world returns to the concourse', true), () => check('leaving the open world returns to the concourse', false));
+
+  // Broadcast booth: start a bot dungeon run and watch it; the list and the HUD show which boss the squad is on.
+  await page.evaluate(() => window.__overclock.openStation('spectate'));
+  await waitFor(async () => page.isVisible('#screen-spectate'), 5000, 'booth');
+  await page.click('#watch-bot-raid');
+  const botHud = await waitFor(async () => page.evaluate(() => {
+    const g = window.__overclock.game;
+    const text = document.getElementById('spectator-hud').innerText;
+    return g.isSpectator() && g.snap && g.snap.room.botOnly && /boss \d\/2/.test(text) && g.spec.followId ? text : null;
+  }), 15000, 'bot run spectate').then((v) => v, () => null);
+  check('spectator watches a bot dungeon run and sees which boss the squad is on', !!botHud, botHud ? botHud.split('\n').slice(0, 3).join(' | ') : '');
+  await page.screenshot({ path: join(SHOTS, 'spectator-bot-run.png') });
+  await page.keyboard.press('KeyP');
+  await page.click('#pause-leave');
+  await waitFor(onConcourse, 8000, 'hub after bot run');
+  await page.evaluate(() => window.__overclock.openStation('spectate'));
+  const listed = await waitFor(async () => page.evaluate(() => { const t = document.getElementById('room-list').innerText; return /bot run/.test(t) && /boss \d\/2/.test(t) ? t : null; }), 6000, 'room list progress').then((v) => v, () => null);
+  check('the spectate list shows each dungeon squad\'s current boss', !!listed);
+  await page.click('[data-go="main"]');
 
   // Spectator: a human-led TDM room, followed from the browser.
   const humanRoom = await new Client(url).joinOrCreate('pvp', { mode: 'koth', name: 'Watched', classId: 'gunner', stepsPerTick: 1 });
@@ -236,8 +291,9 @@ try {
   await page.goto(`${base}/?spectate=${raidSquad[0].roomId}`, { waitUntil: 'load' });
   await waitFor(async () => page.evaluate(() => window.__overclock && window.__overclock.game.isSpectator() && window.__overclock.game.ents.size >= 3), 12000, 'raid spectator').then(() => check('spectator joins a raid and sees the squad', true), () => check('spectator joins a raid and sees the squad', false));
   const raiders = await page.evaluate(() => [...window.__overclock.game.ents.values()].filter((e) => e.k === 'player').map((e) => e.id));
+  const squadSize = await page.evaluate(() => window.__overclock.game.playerList().length);
   const raidFollowed = new Set();
-  for (let i = 0; i < raiders.length; i++) {
+  for (let i = 0; i < squadSize; i++) {
     await page.keyboard.press('BracketRight');
     await page.waitForTimeout(60);
     raidFollowed.add(await page.evaluate(() => window.__overclock.game.spec.followId));

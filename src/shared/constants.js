@@ -11,5 +11,7 @@ export const PICKUP_RADIUS = 1.4;
 export const PVP_SLOTS = 8;
 export const PVP_MIN_SLOTS = 2;
 export const RAID_MIN = 3;
+export const RAID_FILL = 4; // dungeon squads are topped up with bots to this size
 export const RAID_MAX = 5;
 export const WORLD_MAX = 16;
+export const HUB_MAX = 32;

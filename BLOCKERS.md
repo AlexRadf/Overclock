@@ -6,7 +6,7 @@
 
 ## Resolved in the completion pass (2026-12-15)
 - **CTF bot play.** Previously stubbed: bots stalled on walls and rarely captured. Fixed with grid A* pathfinding (src/shared/nav.js) and CTF attacker/defender roles. Seeded matches now end on the capture limit; the test asserts captures, flag returns and capture-limit finishes.
-- **Race mode.** Previously only per-team clear times. Now the first squad to clear every boss wins the race round, every squad in the round is told, and /api/race reports it (src/shared/race.js).
+- **Race mode.** Previously only per-team clear times. Now the Dungeon Race: two squads in one instance, and the first to clear every boss wins (src/shared/race.js).
 - **Netcode budget.** The test budget had been widened to 250 ms. It is back to the brief's 150 ms; measured sight is about 65 ms and movement about 90 ms with 30 ms one-way latency.
 
 ## Open

@@ -25,6 +25,7 @@ export class World {
     this.killFeed = [];
     this.matchState = 'live';
     this.winner = null;
+    this.teamNames = { ...TEAM_NAMES }; // controllers may rename squads (dungeon races name both squads)
     this.spawnCursor = {};
     this.flags = {};
     this.pickups = (map.pickups || []).map((p, i) => ({ id: `pk${i}`, x: p.x, z: p.z, active: true, timer: 0 }));
@@ -434,7 +435,7 @@ export class World {
       time: round2(this.time),
       state: this.matchState,
       winner: this.winner,
-      winnerName: this.winner === null || this.winner === undefined ? null : TEAM_NAMES[this.winner],
+      winnerName: this.winner === null || this.winner === undefined ? null : this.teamNames[this.winner],
       ents,
       tel: this.telegraphs.map((t) => ({ id: t.id, x: round2(t.x), z: round2(t.z), r: t.r, rem: round2(t.rem), total: round2(t.total), kind: t.kind, team: t.team })),
       pk: this.pickups.map((p) => ({ id: p.id, x: p.x, z: p.z, a: p.active ? 1 : 0 })),

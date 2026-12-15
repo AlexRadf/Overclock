@@ -46,9 +46,11 @@ export function buildArena(scene, map) {
   for (const w of map.walls) {
     const len = Math.max(w.maxX - w.minX, w.maxZ - w.minZ);
     const thick = Math.min(w.maxX - w.minX, w.maxZ - w.minZ);
-    const m = buildWall(THREE, { length: len, thickness: thick, height: 3, color: themeColor('scene-wall') });
+    const h = w.h || 3;
+    // Tall pieces are landmarks (coolant towers, bulkheads) and get their own colour so they read from afar.
+    const m = buildWall(THREE, { length: len, thickness: thick, height: h, color: themeColor(h > 5 ? 'scene-landmark' : 'scene-wall') });
     if (w.maxX - w.minX >= w.maxZ - w.minZ) m.rotation.y = 0; else m.rotation.y = Math.PI / 2;
-    m.position.set((w.minX + w.maxX) / 2, 1.5, (w.minZ + w.maxZ) / 2);
+    m.position.set((w.minX + w.maxX) / 2, h / 2, (w.minZ + w.maxZ) / 2);
     m.castShadow = false;
     group.add(m);
   }
@@ -79,18 +81,40 @@ export function buildArena(scene, map) {
     m.position.set(p.x, 0.5, p.z);
     group.add(m);
   }
-  if (map.boss) {
+  const bossSpots = map.bosses ? Object.values(map.bosses) : map.boss ? [map.boss] : [];
+  for (const b of bossSpots) {
     const gate = buildGate(THREE, { width: 6, height: 4, color: themeColor('scene-gate') });
-    gate.position.set(map.boss.x, 2, -map.bounds + 1);
+    gate.position.set(b.x, 2, Math.max(-map.bounds + 1, b.z - 16));
     group.add(gate);
   }
-  for (const p of [[-8, -10], [8, 10]]) {
-    const pillar = buildPillar(THREE, { radius: 0.5, height: 4 });
-    pillar.position.set(p[0], 2, p[1]);
-    group.add(pillar);
+  if (!map.stations) {
+    for (const p of [[-8, -10], [8, 10]]) {
+      const pillar = buildPillar(THREE, { radius: 0.5, height: 4 });
+      pillar.position.set(p[0], 2, p[1]);
+      group.add(pillar);
+    }
   }
+  for (const st of map.stations || []) group.add(buildStation(st));
   scene.add(group);
   return { group, points, flags };
+}
+
+// A hub station: what stands there depends on what it does. Every station also gets a floor ring.
+function buildStation(st) {
+  const g = new THREE.Group();
+  g.name = `station:${st.id}`;
+  g.position.set(st.x, 0, st.z);
+  let piece;
+  if (st.id === 'class') { piece = buildTerminal(THREE, {}); piece.position.y = 0.7; }
+  else if (st.id === 'queue') { piece = buildSign(THREE, { width: 5, height: 2.2 }); piece.position.y = 2.4; }
+  else if (st.id === 'vendor') { piece = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 0.9, 4, 8), new THREE.MeshStandardMaterial({ color: themeColor('scene-vendor') })); piece.position.y = 1; }
+  else if (st.id === 'spectate') { piece = buildSign(THREE, { width: 3, height: 1.8 }); piece.position.y = 2; }
+  else { piece = buildPortal(THREE, { color: themeColor(st.id === 'portal' ? 'scene-station' : 'scene-gate-portal') }); piece.position.y = 1.8; }
+  g.add(piece);
+  const ring = buildPoint(THREE, { radius: 3, color: themeColor('scene-station') });
+  ring.position.y = 0.06;
+  g.add(ring);
+  return g;
 }
 
 // Hub district: the class terminal, the queue board, a vendor placeholder and the deploy portal.

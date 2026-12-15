@@ -22,16 +22,16 @@ Evidence keys: `t:file` is a test in `tests/`, `smoke:` is a check in `scripts/s
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| Hub: class and loadout terminal, queue board, vendor placeholder, deploy portal | PASS | `index.html` hub; `src/client/render/scene.js buildHub`; smoke hub loop checks |
+| Hub: class and loadout terminal, queue board, vendor placeholder, deploy portal | PASS | walkable concourse: `hub` room, map `hub` stations in `src/shared/maps.js`, `buildStation` in `src/client/render/scene.js`; t:dungeon-server hub; smoke: walk to a station, E opens it, hub loop checks |
 | Class swap in the hub or on respawn | PASS | hub class list; `class` message sets `pendingClass` applied in `World.respawn` |
 | Four classes with roles and mobility (charge, blink, none, dash), three talents each | PASS | t:classes "there are exactly four classes", "mobility ..." and "has exactly three talents" |
 | TDM, KOTH, CTF, Conquest, built in that order, each with its own check | PASS | t:modes per-mode completion; smoke: TDM, KOTH, CTF, CONQUEST each complete with a winner |
 | 2-8 players, bots fill slots, 3 s respawn | PASS | `PVP_MIN_SLOTS`/`PVP_SLOTS`, `RESPAWN_SECONDS = 3`; smoke: room filled with bots (8 slots) |
 | Match timer, kill feed, scoreboard, placeholder health pickups | PASS | HUD in `hud.js`; pickups in `maps.js` and `World`; spectator broadcast HUD smoke check |
-| Raid co-op instance for 3-5 players with a chain of bosses | PASS | `RAID_MIN = 3`, `RAID_MAX = 5`; Foreman Vex then Dock Warden; t:raid clear test |
+| Raid co-op instance for 3-5 players with a chain of bosses | PASS | Dungeon squads of up to `RAID_MAX = 5` players, filled with bots to `RAID_FILL = 4`; Foreman Vex then Dock Warden; t:raid clear and bot-squad tests; t:dungeon-server dungeon |
 | First boss: three phases at 66% and 33%, one hazard, one proc, one crit, variable damage | PASS | t:raid phase and hazard/proc/crit tests; smoke: each phase fires exactly once per attempt |
 | Wipe resets the instance | PASS | t:raid wipe test |
-| Race mode: first team to clear every boss wins; clear times per team on the leaderboard | PASS | `src/shared/race.js`; t:raid race test; t:race-server (live rooms, both squads told, `/api/race`) |
+| Race mode: first team to clear every boss wins; clear times per team on the leaderboard | PASS | Dungeon Race: `src/shared/race.js` `DungeonRace`, room kind `race`; t:raid dungeon race test; t:dungeon-server race and bot race; smoke: race entry shows the rival squad |
 | Open world: one zone, two spawns (quadruped and humanoid), aggro, leash, respawn timers | PASS | t:open-world; smoke: open world shows both monster spawns |
 | Spectator: free camera, follow any player (matches and raids), cycle hotkeys, leaderboard cut, broadcast HUD with team names, scoreboard, kill feed, nameplate toggle | PASS | smoke spectator checks; binds `cam_free`, `cam_follow_next`, `cam_cycle_*`, `leaderboard_view`, `nameplates` |
 | Authoritative server, fixed tick, client prediction, reconnect | PASS | t:netcode three tests (150 ms visibility, reconnect, client auto-reconnect) |
@@ -69,10 +69,21 @@ Evidence keys: `t:file` is a test in `tests/`, `smoke:` is a check in `scripts/s
 | M4 | Two headless clients see each other within 150 ms under simulated latency | PASS | t:netcode (30 ms one-way; ~65 ms sight, ~90 ms movement) |
 | M5 | TDM runs to completion with bots and no player input | PASS | smoke TDM check with two idle clients; t:modes |
 | M6 | KOTH, CTF, Conquest each complete in the smoke test with a winner | PASS | smoke per-mode checks |
-| M7 | Each phase transition fires exactly once; a clear is recorded | PASS | smoke raid checks; t:raid clear and race tests |
+| M7 | Each phase transition fires exactly once; a clear is recorded | PASS | smoke raid checks; t:raid clear and dungeon race tests |
 | M8 | A monster aggros, dies and respawns | PASS | t:open-world |
 | M9 | Spectator follows each live player in a match and a raid; leaderboard cuts to the top team | PASS | smoke spectator checks |
-| M10 | Full hub loop in the smoke test | PASS | smoke: match, raid and open world each deploy from the hub and return |
+| M10 | Full hub loop in the smoke test | PASS | smoke: match, dungeon, dungeon race and open world (through the gate) each deploy from the concourse and return |
 | M11 | An unlock changes a talent or variant and no stat value | PASS | t:unlocks |
 | M12 | A keybind change persists after reload | PASS | smoke keybind check |
 | M13 | README, DESIGN.md, ARCHITECTURE.md, ASSETS.md, how-to-play | PASS | files present (verify document check); README "How to play" |
+
+## User feedback, 2026-12-15
+
+| Request | Result | Evidence |
+|---|---|---|
+| An open world and a lobby you can explore | PASS | walkable concourse (`hub` room) with a gate to Sump Yard; Sump Yard gains landmarks and a transit back; smoke: concourse walk, gate to the open world |
+| Movement snaps to the centre | PASS | the hub was a menu whose camera circled the centre; it is now a walkable room. Spectators with no target follow a contractor instead of the map centre. The spawn camera faces into the map |
+| Bots to test with, and watching them do runs | PASS | bot squads clear the dungeon (t:raid bot squad); always-on bot runs and Watch buttons (t:dungeon-server showcase and bot run; smoke: watch a bot dungeon run) |
+| Dungeon as PvE, and a separate race against another group | PASS | Dungeon and Dungeon Race queues; t:dungeon-server dungeon and race |
+| Spectator shows which boss each group is on | PASS | `/api/rooms` progress; spectate list and broadcast HUD squad lines; smoke: list and HUD show the boss |
+

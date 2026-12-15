@@ -19,7 +19,7 @@
         <div class="tag">Contracts. Arenas. Raids. Shareholder value, delivered in real time.</div>
         <div class="logos"><span class="logo-ph">[LOGO PLACEHOLDER: Helix Dynamics]</span><span class="logo-ph">[LOGO PLACEHOLDER: Vantage Ordnance]</span></div>
         <div class="menu">
-          <button data-go="hub" class="primary">Enter the Hub</button>
+          <button data-go="hub" class="primary">Enter the Concourse</button>
           <button data-go="spectate">Spectate</button>
           <button data-go="settings">Settings</button>
           <button data-go="keybinds">Keybinds</button>
@@ -39,7 +39,7 @@
           <section class="panel" id="panel-queue">
             <div class="panel-title">Queue Board</div>
             <div id="queue-list"></div>
-            <label class="row">Squad name (raid) <input id="squad-name" maxlength="24" value="Squad Alpha" /></label>
+            <label class="row">Squad name (dungeon, race) <input id="squad-name" maxlength="24" value="Squad Alpha" /></label>
           </section>
           <section class="panel" id="panel-vendor">
             <div class="panel-title">Vendor (placeholder)</div>
@@ -47,17 +47,22 @@
           </section>
         </div>
         <div class="hub-foot">
-          <button id="deploy" class="primary">Deploy Portal</button>
-          <button data-go="main">Back</button>
+          <button id="deploy" class="primary">Deploy</button>
+          <button id="hub-close">Close (Esc)</button>
           <span id="hub-msg" class="msg"></span>
         </div>
       </div>
 
       <div id="screen-spectate" class="screen hidden">
         <div class="panel wide">
-          <div class="panel-title">Live rooms</div>
+          <div class="panel-title">Broadcast booth</div>
+          <div class="hub-foot">
+            <button id="watch-bot-raid" class="primary">Watch a bot dungeon run</button>
+            <button id="watch-bot-race" class="primary">Watch a bot race</button>
+          </div>
+          <div class="panel-title">Live rooms <small>(dungeons show which boss each squad is on)</small></div>
           <div id="room-list"></div>
-          <div class="hub-foot"><button id="rooms-refresh">Refresh</button><button data-go="main">Back</button></div>
+          <div class="hub-foot"><button id="rooms-refresh">Refresh</button><button data-go="hub">Concourse</button><button data-go="main">Main menu</button></div>
         </div>
       </div>
 
@@ -122,7 +127,8 @@
         <div id="spectator-hud" class="hidden"></div>
         <div id="scoreboard" class="panel scoreboard hidden"></div>
         <div id="nameplates"></div>
-        <div id="hud-hint" class="hint">Click: move or target &middot; Right-drag: orbit &middot; Wheel: zoom &middot; Tab: next target &middot; P: pause</div>
+        <div id="station-prompt" class="prompt hidden"></div>
+        <div id="hud-hint" class="hint">WASD or click: move &middot; Right-drag: orbit &middot; Wheel: zoom &middot; Tab: next target &middot; E: interact &middot; P: pause</div>
       </div>
 
       <div id="version-label"></div>

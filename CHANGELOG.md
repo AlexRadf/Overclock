@@ -2,6 +2,16 @@
 
 Milestones follow the brief (G0, M0 to M13). Check results are from `npm run verify` on 2026-12-15 unless noted.
 
+## Feedback pass (2026-12-15)
+From playtest feedback: no explorable lobby or open world, movement snapping to the centre, no bots to watch, dungeon and race mixed together, no way to see a group's progress.
+- **Walkable concourse:** the hub is now a room you walk around with other players. Stations (Class Terminal, Requisitions, Queue Board, Deploy Portal, Broadcast Booth, Gate: Sump Yard) open with E. Every session returns here. This also fixes the "snaps to centre" report: the old hub was a menu whose camera circled the centre.
+- **Open world:** Sump Yard gains coolant towers, a pipe run and crate stacks, and a transit ring back to the concourse. The spawn camera faces into the yard.
+- **Dungeon (PvE):** bots fill the squad to four and the run starts with one player. Bosses now target bots; bots tank, heal, keep range and step out of slams and coolant spills. A bot squad clears both bosses in about 70 s.
+- **Dungeon Race:** a separate mode. Two squads race in mirrored wings of one instance; after a countdown the first full clear wins. It replaces the cross-instance race rounds and `/api/race`.
+- **Bot runs to watch:** the server keeps a bot dungeon run and a bot race going (`OVERCLOCK_SHOWCASE=0` turns this off); the Broadcast Booth can start more (`POST /api/botrun`).
+- **Snooping:** the spectate list and the broadcast HUD show which boss each squad is on, the phase, the boss's health and wipes; spectators follow a contractor straight away; the PvP scoreboard no longer covers dungeon broadcasts.
+- **Checks:** tests/dungeon-server (6 tests), new tests in tests/raid (bot squad, wipe, telegraph dodging, dungeon race); smoke grows to 39 checks.
+
 ## Completion pass (2026-12-15)
 An audit against the brief (AUDIT.md) found gaps and defects; all are fixed and covered by checks.
 - **Bots and mobs:** grid A* pathfinding (`src/shared/nav.js`) replaces straight-line steering, which stalled on walls. CTF bots take attacker and defender roles. Bot squads now get one of each class per team (before, team 0 always had Juggernauts and Gunners and team 1 Medics and Breachers).

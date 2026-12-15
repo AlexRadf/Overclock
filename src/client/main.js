@@ -1,4 +1,5 @@
-// Client entry. Boot, menu flow (loading, main, hub, spectate, settings, keybinds), queueing and match or spectate sessions.
+// Client entry. Boot, menu flow (loading, main, settings, keybinds), the walkable concourse (hub) with its
+// station terminals, queueing, and match or spectate sessions.
 import './theme.css';
 import './ui.css';
 import versionInfo from '../../version.json' with { type: 'json' };
@@ -14,6 +15,7 @@ import { MODES } from '../shared/modes.js';
 import { exerciseClips } from './render/actors.js';
 
 const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const PROPAGANDA = [
   'Helix Dynamics: every second of your contract is a second of profit.',
   'Vantage Ordnance thanks you for your service. Your insurance is active.',
@@ -29,10 +31,15 @@ let net = null;
 let lastQueue = { kind: 'pvp', mode: 'tdm' };
 let selectedClass = profile.lastClass || 'juggernaut';
 let resultsTimer = null;
+let inHub = false;
+let roomsTimer = null;
 
 function showScreen(id) {
   for (const el of document.querySelectorAll('#ui > .screen')) el.classList.add('hidden');
   if (id) $(id).classList.remove('hidden');
+  if (id !== 'screen-hub') { $('screen-hub').classList.remove('overlay'); delete $('screen-hub').dataset.station; }
+  if (id !== 'screen-spectate') { clearInterval(roomsTimer); roomsTimer = null; }
+  if (game) game.uiBlocking = id === 'screen-hub';
 }
 
 function setStatus(text) { $('conn-status').textContent = text || ''; }
@@ -65,8 +72,9 @@ function renderLoadoutSelects() {
 function renderQueues() {
   const items = [
     ...Object.values(MODES).map((m) => ({ kind: 'pvp', mode: m.id, title: m.name, sub: `PvP &middot; 2&ndash;8 players, bots fill slots &middot; respawn 3s` })),
-    { kind: 'raid', title: 'Raid: Vault Chamber', sub: `Co-op &middot; 3&ndash;5 players &middot; ${RAID_BOSSES.length} bosses &middot; race for clear time` },
-    { kind: 'world', title: 'Open World: Sump Yard', sub: 'PvE zone &middot; 2 monster spawns &middot; aggro, leash, respawn' },
+    { kind: 'raid', title: 'Dungeon: Vault Chamber', sub: `PvE &middot; your squad of up to 5, bots fill to 4 &middot; ${RAID_BOSSES.length} bosses &middot; clear time on the leaderboard` },
+    { kind: 'race', title: 'Dungeon Race', sub: 'Two squads race the same bosses in mirrored wings &middot; bots fill both &middot; first full clear wins' },
+    { kind: 'world', title: 'Open World: Sump Yard', sub: 'PvE zone &middot; 2 monster spawns &middot; aggro, leash, respawn &middot; also through the concourse gate' },
   ];
   $('queue-list').innerHTML = items.map((it, i) => `<div class="item ${lastQueue.kind === it.kind && lastQueue.mode === it.mode ? 'selected' : ''}" data-q="${i}"><div>${it.title}<small>${it.sub}</small></div><span class="badge">Queue</span></div>`).join('');
   $('queue-list').dataset.items = JSON.stringify(items);
@@ -97,20 +105,71 @@ function playLoadoutChange() {
   return r;
 }
 
-async function deploy() {
-  const { kind, mode, teamName } = lastQueue;
-  $('hub-msg').textContent = 'Deploying...';
+function commonJoin() {
   const loadout = playLoadoutChange();
-  const common = { name: profile.settings.name || 'Contractor', classId: loadout.classId, talentId: loadout.talent, variant: loadout.variant, profile: { unlocked: profile.unlocked, loadouts: profile.loadouts, cosmetics: profile.cosmetics } };
+  return { name: profile.settings.name || 'Contractor', classId: loadout.classId, talentId: loadout.talent, variant: loadout.variant, profile: { unlocked: profile.unlocked, loadouts: profile.loadouts, cosmetics: profile.cosmetics } };
+}
+
+async function deploy(override = null) {
+  const { kind, mode } = override || lastQueue;
+  $('hub-msg').textContent = 'Deploying...';
+  const common = commonJoin();
+  inHub = false;
   try {
     await enterSession(async (n) => {
       if (kind === 'pvp') return n.joinOrCreate('pvp', { ...common, mode });
       if (kind === 'raid') return n.joinOrCreate('raid', { ...common, teamName: $('squad-name').value || 'Squad Alpha' });
+      if (kind === 'race') return n.joinOrCreate('race', { ...common, teamName: $('squad-name').value || 'Contract Party' });
       return n.joinOrCreate('world', common);
     }, { role: 'player', mapKind: kind });
   } catch (err) {
     $('hub-msg').textContent = `Deploy failed: ${err.message || err}`;
+    enterHub();
   }
+}
+
+// ---------- Concourse (walkable hub) ----------
+async function enterHub() {
+  inHub = true;
+  try {
+    await enterSession((n) => n.joinOrCreate('hub', commonJoin()), { role: 'player' });
+  } catch (err) {
+    // No hub room (server too old or unreachable): fall back to the terminal screen.
+    inHub = false;
+    $('loading').classList.add('hidden');
+    showScreen('screen-hub');
+    $('hub-msg').textContent = `Concourse offline: ${err.message || err}`;
+  }
+}
+
+// A station terminal opens its panel over the concourse; the portal and the gate deploy.
+function openStation(id) {
+  if (id === 'portal') {
+    if (!lastQueue || !lastQueue.kind) return openStation('queue');
+    return deploy();
+  }
+  if (id === 'gate') return deploy({ kind: 'world' });
+  if (id === 'hub') return returnToHub();
+  if (id === 'spectate') {
+    if (net) net.leave();
+    if (game) game.endSession();
+    inHub = false;
+    showScreen('screen-spectate');
+    refreshRooms();
+    return;
+  }
+  renderHub();
+  showScreen('screen-hub');
+  $('screen-hub').classList.add('overlay');
+  $('screen-hub').dataset.station = id;
+  if (id === 'queue') $('hub-msg').textContent = 'Pick a queue, then Deploy here or walk to the Deploy Portal.';
+}
+
+function closeStation() {
+  if ($('screen-hub').classList.contains('hidden')) return false;
+  if (!$('screen-hub').classList.contains('overlay')) return false;
+  showScreen(null);
+  return true;
 }
 
 // ---------- Sessions ----------
@@ -135,15 +194,20 @@ async function enterSession(join, { role }) {
 let pendingRole = null;
 let pendingMap = null;
 
+const MAP_FOR_KIND = { raid: 'vault', race: 'vault_race', world: 'sump_yard', hub: 'hub', pvp: 'arena' };
+
 function onRole(m) {
+  const mapId = MAP_FOR_KIND[m.kind] || 'arena';
   if (m.role === 'player') {
-    game.startSession({ net, role: m, mapId: m.kind === 'raid' ? 'vault' : m.kind === 'world' ? 'sump_yard' : 'arena' });
+    game.startSession({ net, role: m, mapId });
     game.setSpectatorBoard(false);
     game.setLoadout({ classId: selectedClass, talent: (profile.loadouts[selectedClass] || {}).talent || null });
   } else {
-    game.startSession({ net, role: m, mapId: m.kind === 'raid' ? 'vault' : m.kind === 'world' ? 'sump_yard' : 'arena' });
-    game.setSpectatorBoard(true);
+    game.startSession({ net, role: m, mapId });
+    // PvP broadcasts lead with the scoreboard; in a dungeon it would hide the fight (V still shows it).
+    game.setSpectatorBoard(m.kind === 'pvp');
   }
+  $('pause-leave').textContent = m.kind === 'hub' ? 'Leave to main menu' : 'Leave to concourse';
   setStatus('');
   $('hub-msg').textContent = '';
 }
@@ -152,8 +216,12 @@ function onMatchEnd(m) {
   const body = $('results-body');
   const scores = m.scores ? `${m.scores[0] ?? ''} &ndash; ${m.scores[1] ?? ''}` : '';
   let text = '';
-  if (m.raid) {
-    text = `<div>${m.raid.team}: ${m.raid.clearTime != null ? `cleared in ${m.raid.clearTime.toFixed(1)}s` : 'instance ended'}</div><div>Wipes: ${m.raid.wipes} &middot; Attempts: ${m.raid.attempt}</div>`;
+  if (m.race) {
+    const r = m.race;
+    text = `<div>${esc(r.winner ? `${r.winner} won the race in ${r.clearTime.toFixed(1)}s` : 'Race ended')}</div>`
+      + r.raids.map((x) => `<div>${esc(x.team)}: ${x.cleared ? `cleared in ${x.clearTime.toFixed(1)}s` : `boss ${x.bossNumber}/${x.totalBosses} (${x.boss})`} &middot; wipes ${x.wipes}</div>`).join('');
+  } else if (m.raid) {
+    text = `<div>${esc(m.raid.team)}: ${m.raid.clearTime != null ? `cleared in ${m.raid.clearTime.toFixed(1)}s` : 'instance ended'}</div><div>Wipes: ${m.raid.wipes} &middot; Attempts: ${m.raid.attempt}</div>`;
   } else {
     text = `<div>Winner: ${m.winnerName || 'Draw'}</div><div>Score ${scores}</div>`;
   }
@@ -167,21 +235,52 @@ function returnToHub() {
   clearTimeout(resultsTimer);
   if (net) net.leave();
   if (game) game.endSession();
-  showScreen('screen-hub');
-  renderHub();
   setStatus('');
+  enterHub();
+}
+
+function leaveToMenu() {
+  clearTimeout(resultsTimer);
+  inHub = false;
+  if (net) net.leave();
+  if (game) game.endSession();
+  showScreen('screen-main');
 }
 
 // ---------- Spectate ----------
+const KIND_LABEL = { pvp: 'PvP', raid: 'Dungeon', race: 'Dungeon Race', world: 'Open World' };
+
+function progressLine(p) {
+  if (p.cleared) return `${esc(p.team)}: cleared`;
+  return `${esc(p.team)}: boss ${p.bossNumber}/${p.totalBosses} ${esc(p.boss)} &middot; phase ${p.phase} &middot; ${Math.round((p.hpFraction || 0) * 100)}% &middot; ${p.alive}/${p.members} up${p.wipes ? ` &middot; ${p.wipes} wipe(s)` : ''}`;
+}
+
 async function refreshRooms() {
   const list = $('room-list');
-  list.innerHTML = '<div class="tag">Loading...</div>';
+  if (!list.children.length) list.innerHTML = '<div class="tag">Loading...</div>';
+  if (!roomsTimer) roomsTimer = setInterval(() => { if (!$('screen-spectate').classList.contains('hidden')) refreshRooms(); }, 2000);
   try {
     const { rooms } = await fetch('/api/rooms').then((r) => r.json());
-    if (!rooms.length) { list.innerHTML = '<div class="tag">No live rooms. Deploy first.</div>'; return; }
-    list.innerHTML = rooms.map((r) => `<div class="item"><div>${r.kind.toUpperCase()} ${r.mode ? '&middot; ' + (MODES[r.mode] ? MODES[r.mode].name : r.mode) : ''}<small>${r.humans} human(s) &middot; ${r.state}</small></div><button data-spectate="${r.roomId}">Spectate</button></div>`).join('');
+    const shown = rooms.filter((r) => r.kind !== 'hub');
+    if (!shown.length) { list.innerHTML = '<div class="tag">No live rooms. Start a bot run above, or deploy first.</div>'; return; }
+    list.innerHTML = shown.map((r) => {
+      const who = r.botOnly ? `bot run &middot; ${r.bots} bots` : `${r.humans} human(s) &middot; ${r.bots} bot(s)`;
+      const race = r.race ? `<span class="progress">${esc(r.race.state === 'countdown' ? 'Countdown' : r.race.state === 'won' ? `${r.race.winner} won` : 'Race on')}</span>` : '';
+      const prog = (r.progress || []).map((p) => `<span class="progress">${progressLine(p)}</span>`).join('');
+      return `<div class="item" data-room-kind="${r.kind}"><div>${KIND_LABEL[r.kind] || r.kind} &middot; ${esc(r.title)}<small>${who} &middot; ${r.state}</small>${race}${prog}</div><button data-spectate="${r.roomId}">Spectate</button></div>`;
+    }).join('');
   } catch (e) {
     list.innerHTML = '<div class="tag">Could not reach the server.</div>';
+  }
+}
+
+async function watchBotRun(kind) {
+  try {
+    const res = await fetch('/api/botrun', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind }) }).then((r) => r.json());
+    if (!res.roomId) throw new Error(res.error || 'no room');
+    await spectateRoom(res.roomId);
+  } catch (e) {
+    $('room-list').insertAdjacentHTML('afterbegin', `<div class="tag">Could not start a bot run: ${esc(e.message)}</div>`);
   }
 }
 
@@ -217,6 +316,7 @@ function boot() {
     onAction: (a) => {
       if (a === 'pause') { if (game.inMatch) $('pause-menu').classList.remove('hidden'); }
       if (a === 'settings-changed') persist();
+      if (a.startsWith('station:')) openStation(a.slice(8));
     },
   });
   renderSettings();
@@ -230,7 +330,7 @@ function boot() {
     const go = ev.target.closest('[data-go]');
     if (go) {
       const dest = go.dataset.go;
-      if (dest === 'hub') { showScreen('screen-hub'); renderHub(); }
+      if (dest === 'hub') returnToHub();
       else if (dest === 'spectate') { showScreen('screen-spectate'); refreshRooms(); }
       else if (dest === 'settings') { showScreen('screen-settings'); renderSettings(); }
       else if (dest === 'keybinds') { showScreen('screen-keybinds'); renderBinds(); }
@@ -240,7 +340,15 @@ function boot() {
     const back = ev.target.closest('[data-back]');
     if (back) { showScreen('screen-main'); return; }
     const cls = ev.target.closest('[data-class]');
-    if (cls) { selectedClass = cls.dataset.class; profile.lastClass = selectedClass; persist(); renderHub(); return; }
+    if (cls) {
+      selectedClass = cls.dataset.class;
+      profile.lastClass = selectedClass;
+      persist();
+      renderHub();
+      // On the concourse the new class shows at once.
+      if (inHub && net && net.room) { const r = resolveLoadout(profile, selectedClass); net.send('class', { classId: selectedClass, talentId: r.talent, variant: r.variant }); game.setLoadout({ classId: selectedClass, talent: r.talent }); }
+      return;
+    }
     const q = ev.target.closest('[data-q]');
     if (q) {
       const items = JSON.parse($('queue-list').dataset.items);
@@ -260,8 +368,11 @@ function boot() {
     if (b) { capturing = b.dataset.bind; $('bind-list').querySelector(`[data-bind="${capturing}"] .badge`).textContent = 'press a key'; return; }
   });
 
-  $('deploy').addEventListener('click', deploy);
+  $('deploy').addEventListener('click', () => deploy());
+  $('hub-close').addEventListener('click', () => { if (!closeStation()) showScreen('screen-main'); });
   $('rooms-refresh').addEventListener('click', refreshRooms);
+  $('watch-bot-raid').addEventListener('click', () => watchBotRun('raid'));
+  $('watch-bot-race').addEventListener('click', () => watchBotRun('race'));
   $('talent-select').addEventListener('change', playLoadoutChange);
   $('variant-select').addEventListener('change', playLoadoutChange);
   $('trim-select').addEventListener('change', playLoadoutChange);
@@ -269,7 +380,7 @@ function boot() {
   $('results-hub').addEventListener('click', returnToHub);
   $('death-hub').addEventListener('click', returnToHub);
   $('pause-resume').addEventListener('click', () => $('pause-menu').classList.add('hidden'));
-  $('pause-leave').addEventListener('click', () => { $('pause-menu').classList.add('hidden'); returnToHub(); });
+  $('pause-leave').addEventListener('click', () => { $('pause-menu').classList.add('hidden'); if (inHub) leaveToMenu(); else returnToHub(); });
   $('pause-keybinds').addEventListener('click', () => { $('pause-menu').classList.add('hidden'); showScreen('screen-keybinds'); renderBinds(); });
   $('pause-settings').addEventListener('click', () => { $('pause-menu').classList.add('hidden'); showScreen('screen-settings'); renderSettings(); });
   $('bind-reset').addEventListener('click', () => { profile = resetBinds(profile); persist(); renderBinds(); });
@@ -298,6 +409,7 @@ function boot() {
       renderBinds();
       return;
     }
+    if (e.code === 'Escape' && closeStation()) return;
     if (e.target && e.target.id === 'chat-input') {
       if (e.code === 'Enter') {
         const text = e.target.value.trim();
@@ -322,4 +434,4 @@ function boot() {
 
 boot();
 // Debug hook used by the smoke test (read-only handles into the running client).
-window.__overclock = { get game() { return game; }, get net() { return net; }, get profile() { return profile; }, clips: () => exerciseClips() };
+window.__overclock = { get game() { return game; }, get net() { return net; }, get profile() { return profile; }, get inHub() { return inHub; }, clips: () => exerciseClips(), openStation };

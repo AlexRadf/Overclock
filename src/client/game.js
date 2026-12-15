@@ -8,7 +8,7 @@ import { Input } from './input.js';
 import { Predictor } from './predict.js';
 import { sfx, setVolume } from './audio.js';
 import { TICK_DT } from '../shared/constants.js';
-import { MAPS } from '../shared/maps.js';
+import { MAPS, stationNear } from '../shared/maps.js';
 import { CLASSES } from '../shared/classes.js';
 import { TEAM_NAMES, isEnemy } from '../shared/teams.js';
 import { DEFAULT_BINDS } from './profile.js';
@@ -50,6 +50,8 @@ export class Game {
     this.map = null;
     this.spec = { mode: 'follow', followId: null, free: { x: 0, z: 0, y: 14, yaw: 0, pitch: 0.9 }, lbView: false, lbTop: null, lastCycle: 0 };
     this.scoreboardHeld = false;
+    this.uiBlocking = false; // a terminal overlay is open: movement keys do nothing
+    this.stationTags = new Map();
     this.net = null;
     this.bindInput();
     window.addEventListener('resize', () => this.resize());
@@ -87,7 +89,12 @@ export class Game {
   handleAction(action, e) {
     if (action === 'pause' && this.inMatch) return this.onAction('pause');
     if (action === 'chat' && this.inMatch) { $('chat-input').classList.remove('hidden'); $('chat-input').focus(); e && e.preventDefault(); return; }
-    if (!this.inMatch) return;
+    if (!this.inMatch || this.uiBlocking) return;
+    if (action === 'interact') {
+      const st = this.nearStation();
+      if (st) this.onAction(`station:${st.id}`);
+      return;
+    }
     if (action === 'target_next') return this.cycleTarget();
     if (action === 'target_clear') { this.target = null; this.moveTarget = null; return; }
     if (action === 'jump') { this.jumpQueued = true; return; }
@@ -109,6 +116,32 @@ export class Game {
     if (action === 'leaderboard_view') { s.lbView = !s.lbView; if (s.lbView) this.cutToTopTeam(); }
   }
 
+  // The station the local player stands at, if any (hub terminals, the open-world transit).
+  nearStation() {
+    const me = this.me();
+    const s = this.predictor && this.predictor.state;
+    if (!me || !me.a || !s || !this.map || !this.map.stations) return null;
+    return stationNear(this.map, s.x, s.z);
+  }
+
+  // The team whose progress the HUD shows: the player's squad, or the followed entity's.
+  focusTeam() {
+    const me = this.me();
+    if (me) return me.tm;
+    const f = this.spec.followId ? this.ents.get(this.spec.followId) : null;
+    return f ? f.tm : null;
+  }
+
+  // Controllers in the latest snapshot: the main one for this viewer, the race (if any) and every squad's raid.
+  controllers() {
+    const all = (this.snap && this.snap.ctl) || [];
+    const raids = all.filter((c) => c.kind === 'raid');
+    const race = all.find((c) => c.kind === 'race') || null;
+    const team = this.focusTeam();
+    const ctl = raids.find((c) => c.squad === team) || raids[0] || all.find((c) => c.kind !== 'race') || race || null;
+    return { ctl, race, raids, team };
+  }
+
   playerList() {
     return [...this.ents.values()].filter((e) => e.k === 'player' || e.k === 'bot').sort((a, b) => a.id.localeCompare(b.id));
   }
@@ -122,7 +155,8 @@ export class Game {
   }
 
   async cutToTopTeam() {
-    const bossId = this.snap && this.snap.ctl && this.snap.ctl[0] && this.snap.ctl[0].bossId;
+    const { ctl } = this.controllers();
+    const bossId = ctl && ctl.bossId;
     const key = bossId || 'raid_clear';
     try {
       const res = await fetch(`/api/leaderboard?key=${encodeURIComponent(key)}`).then((r) => r.json());
@@ -225,6 +259,9 @@ export class Game {
     this.inMatch = true;
     this.map = MAPS[mapId] || MAPS.arena;
     this.arena = buildArena(this.scene, this.map);
+    this.orbit.yaw = 0;
+    this.faceCenter = true; // on the first predicted position the camera turns to look into the map
+    $('match-hud').classList.toggle('safe-zone', !!this.map.safe);
     this.hub.group.visible = false;
     this.orbit.setWalls(this.map.walls);
     this.predictor = new Predictor(this.map);
@@ -235,8 +272,8 @@ export class Game {
     $('spectator-hud').classList.toggle('hidden', !this.isSpectator());
     $('death-overlay').classList.add('hidden');
     $('hotbar').classList.toggle('hidden', this.isSpectator());
-    $('party-panel').classList.toggle('hidden', this.isSpectator());
-    this.hud.announce('Overclock', 'big');
+    $('party-panel').classList.toggle('hidden', this.isSpectator() || !!this.map.safe);
+    this.hud.announce(this.map.safe ? this.map.name : 'Overclock', 'big');
     sfx.ui();
   }
 
@@ -247,6 +284,11 @@ export class Game {
     this.telegraphMeshes.clear();
     for (const el of this.nameplates.values()) el.remove();
     this.nameplates.clear();
+    for (const el of this.stationTags.values()) el.remove();
+    this.stationTags.clear();
+    $('station-prompt').classList.add('hidden');
+    $('match-hud').classList.remove('safe-zone');
+    this.uiBlocking = false;
     if (this.arena) this.scene.remove(this.arena.group);
     this.arena = null;
     this.inMatch = false;
@@ -283,6 +325,9 @@ export class Game {
   onEvent(ev) {
     const me = this.me();
     const myId = me ? me.id : null;
+    // Dungeon events carry the squad they belong to; in a race the rival squad's are reported quietly.
+    const team = this.focusTeam();
+    const mine = ev.squad === undefined || team === null || ev.squad === team;
     if (ev.type === 'kill') {
       if (ev.killer === myId) { this.hud.announce('Terminated', 'big'); sfx.kill(); }
       if (ev.victim === myId) { sfx.death(); }
@@ -291,21 +336,21 @@ export class Game {
     } else if (ev.type === 'capture') {
       if (ev.team !== undefined && me && ev.team !== me.tm) this.hud.announce('Control Lost', 'big');
     } else if (ev.type === 'phase') {
-      this.hud.announce(`Phase ${ev.phase}`, 'big');
+      if (mine) this.hud.announce(`Phase ${ev.phase}`, 'big');
     } else if (ev.type === 'boss_down') {
-      this.hud.announce('Boss Down', 'big');
+      this.hud.announce(mine ? 'Boss Down' : `${ev.team}: Boss Down`, mine ? 'big' : '');
     } else if (ev.type === 'wipe') {
-      this.hud.announce('Control Lost', 'big');
+      this.hud.announce(mine ? 'Control Lost' : `${ev.team} Wiped`, mine ? 'big' : '');
     } else if (ev.type === 'raid_clear') {
-      this.hud.announce('Sector Cleared', 'big');
+      if (mine) this.hud.announce('Sector Cleared', 'big');
+    } else if (ev.type === 'race_countdown') {
+      this.hud.announce(`Race starts in ${ev.seconds}`, 'big');
+    } else if (ev.type === 'race_start') {
+      this.hud.announce('Go!', 'big');
     } else if (ev.type === 'contract_complete') {
       this.hud.announce('Contract Fulfilled', 'big');
     } else if (ev.type === 'race_won') {
-      const ctl = this.snap && this.snap.ctl && this.snap.ctl[0];
-      const mine = ctl && ctl.kind === 'raid' && ctl.team === ev.team;
-      this.hud.announce(mine ? 'Race Won' : `${ev.team} Wins the Race`, 'big');
-    } else if (ev.type === 'match_end') {
-      // handled by the match_end message
+      this.hud.announce(me && ev.squad === me.tm ? 'Race Won' : `${ev.team} Wins the Race`, 'big');
     }
   }
 
@@ -336,7 +381,7 @@ export class Game {
     const me = this.me();
     if (!me || !this.predictor || !this.predictor.state || !this.net) return;
     let dx = 0, dz = 0;
-    const intent = this.input.moveIntent(this.orbit.yaw);
+    const intent = this.uiBlocking ? { dx: 0, dz: 0, keyboard: false } : this.input.moveIntent(this.orbit.yaw);
     if (intent.keyboard) { dx = intent.dx; dz = intent.dz; this.moveTarget = null; }
     else if (this.moveTarget) {
       const s = this.predictor.state;
@@ -395,7 +440,12 @@ export class Game {
         this.camera.rotation.x = -f.pitch * 0.4;
         return;
       }
-      const target = s.followId ? this.ents.get(s.followId) : null;
+      let target = s.followId ? this.ents.get(s.followId) : null;
+      if (!target) {
+        // Nothing followed yet: pick the first contractor, so a spectator always lands on the action.
+        const first = this.playerList().find((e) => e.a) || this.playerList()[0];
+        if (first) { s.followId = first.id; target = first; }
+      }
       if (target) {
         const v = this.actors.get(target.id);
         const pos = v ? { x: v.x, z: v.z } : { x: target.x, z: target.z };
@@ -406,6 +456,11 @@ export class Game {
       return;
     }
     const pred = this.predictor && this.predictor.state;
+    if (pred && this.faceCenter) {
+      // Stand behind the player, looking toward the middle of the map (the yard, the arena, the concourse).
+      if (Math.hypot(pred.x, pred.z) > 1) this.orbit.yaw = Math.atan2(pred.x, pred.z);
+      this.faceCenter = false;
+    }
     if (pred) this.orbit.update(pred.x, pred.z, dt);
   }
 
@@ -433,6 +488,20 @@ export class Game {
       el.innerHTML = `<span>${e.n}</span><div class="np-bar"><i style="width:${pct}%"></i></div>`;
     }
     for (const [id, el] of this.nameplates) if (!seen.has(id)) { el.remove(); this.nameplates.delete(id); }
+    for (const st of (this.map && this.map.stations) || []) {
+      let el = this.stationTags.get(st.id);
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'nameplate station-tag';
+        el.textContent = st.label;
+        $('nameplates').appendChild(el);
+        this.stationTags.set(st.id, el);
+      }
+      const p = new THREE.Vector3(st.x, 3.6, st.z).project(this.camera);
+      const onScreen = p.z < 1 && Math.abs(p.x) < 1.1 && Math.abs(p.y) < 1.1;
+      el.style.display = onScreen ? 'block' : 'none';
+      el.style.transform = `translate(${(p.x * 0.5 + 0.5) * w}px, ${(-p.y * 0.5 + 0.5) * h}px)`;
+    }
   }
 
   updateHud() {
@@ -446,41 +515,46 @@ export class Game {
       const loadout = this.loadout || { classId: me ? me.c : 'gunner', talent: null };
       if (me) this.hud.setHotbar(me.c, loadout.talent || null, prof.binds);
       this.hud.updateHotbar(this.cdLocal);
-      const ctl = this.snap.ctl && this.snap.ctl[0];
-      $('match-info').innerHTML = ctl && ctl.kind === 'mode'
-        ? `<b>${ctl.modeName}</b> <span>${fmtTime(ctl.matchTime)}</span>`
-        : ctl && ctl.kind === 'raid' ? `<b>Raid</b> <span>${fmtTime(ctl.raidTime)}</span>` : `<b>Sump Yard</b>`;
-      this.hud.renderObjective(this.snap, this.role);
+      const view = this.controllers();
+      const { ctl, race } = view;
+      $('match-info').innerHTML = matchInfo(this.map, ctl, race);
+      this.hud.renderObjective(this.snap, view, this.map);
+      const st = this.nearStation();
+      $('station-prompt').classList.toggle('hidden', !st || this.uiBlocking);
+      if (st) $('station-prompt').textContent = `Press ${keyLabelOf(prof.binds.interact)}: ${st.label}`;
       if (me) {
         this.hud.setCast(me.cast && me.a ? me.cast : null);
         const t = this.target ? this.ents.get(this.target) : null;
         this.hud.renderTarget(t, me.tm);
-        const squad = [...this.ents.values()].filter((e) => (e.k === 'player' || e.k === 'bot') && e.tm === me.tm && (this.snap.room.kind !== 'pvp' || e.k === 'player' || e.tm === me.tm));
-        this.hud.renderParty(this.snap.room.kind === 'pvp' ? squad.filter((e) => e.k === 'player' || e.tm === me.tm) : squad.filter((e) => e.k === 'player'), me.id);
+        // Squad: everyone on the player's team, bots included (dungeon squads are topped up with bots).
+        const squad = [...this.ents.values()].filter((e) => (e.k === 'player' || e.k === 'bot') && e.tm === me.tm);
+        this.hud.renderParty(squad, me.id);
         $('death-overlay').classList.toggle('hidden', !!me.a);
         if (!me.a) this.hud.setDeath(me.rs, true);
       }
       $('scoreboard').innerHTML = this.hud.renderScoreboard([...this.ents.values()], ctl, TEAM_NAMES);
       $('scoreboard').classList.toggle('hidden', !(this.scoreboardHeld || this.isSpectator() && this.spectatorBoard));
-      if (this.isSpectator()) this.updateSpectatorHud(ctl);
+      if (this.isSpectator()) this.updateSpectatorHud(view);
     }
   }
 
-  updateSpectatorHud(ctl) {
+  updateSpectatorHud({ ctl, race, raids, team }) {
     const s = this.spec;
     const follow = s.followId ? this.ents.get(s.followId) : null;
     const sb = $('spectator-hud');
-    const top = (this.snap.ctl && this.snap.ctl[0]) || {};
-    const scoreLine = ctl && ctl.kind === 'mode'
-      ? `${TEAM_NAMES[0]} ${Math.floor(ctl.scores[0])} &ndash; ${Math.floor(ctl.scores[1])} ${TEAM_NAMES[1]}`
-      : ctl && ctl.kind === 'raid' ? `${ctl.team} &middot; ${ctl.boss || ''} ${ctl.hpFraction ? Math.round(ctl.hpFraction * 100) + '%' : ''}` : '';
+    let scoreLine = '';
+    if (ctl && ctl.kind === 'mode') scoreLine = `${TEAM_NAMES[0]} ${Math.floor(ctl.scores[0])} &ndash; ${Math.floor(ctl.scores[1])} ${TEAM_NAMES[1]}`;
+    // Snoop: every squad's run, the followed squad marked.
+    const squads = raids.map((r) => `<div class="sb-squad ${r.squad === team ? 'focus' : ''}">${r.squad === team ? '&#9654; ' : ''}${squadLine(r)}</div>`).join('');
+    const raceLine = race ? `<div class="sb-race">${raceStatus(race)}</div>` : '';
     const lb = s.lbView && s.lbTop
-      ? `<div class="lb"><div class="panel-title">Top teams &middot; ${s.lbTop.key}</div>${s.lbTop.top.map((t, i) => `<div>${i + 1}. ${t.team} &middot; ${fmtTime(t.time)}</div>`).join('') || '<div>No clears yet</div>'}</div>`
+      ? `<div class="lb"><div class="panel-title">Top teams &middot; ${esc(s.lbTop.key)}</div>${s.lbTop.top.map((t, i) => `<div>${i + 1}. ${esc(t.team)} &middot; ${fmtTime(t.time)}</div>`).join('') || '<div>No clears yet</div>'}</div>`
       : '';
-    sb.innerHTML = `<div class="sb-top">${scoreLine}</div>
-      <div class="sb-follow">${s.mode === 'free' ? 'Free camera (` to follow)' : follow ? `Following ${follow.n} (F: next, [ ]: cycle, L: leaderboard)` : 'No target'}</div>
+    const title = this.snap.room && this.snap.room.title ? `<div class="sb-title">${esc(this.snap.room.title)}${this.snap.room.botOnly ? ' &middot; bot run' : ''}</div>` : '';
+    sb.innerHTML = `${title}<div class="sb-top">${scoreLine}</div>${raceLine}${squads}
+      <div class="sb-follow">${s.mode === 'free' ? 'Free camera (` to follow)' : follow ? `Following ${esc(follow.n)} (F: next, [ ]: cycle, L: leaderboard)` : 'No target'}</div>
       ${lb}
-      <div class="sb-feed">${(this.snap.feed || []).slice(-6).map((k) => `<div>${k.killer} [${k.weapon}] ${k.victim}</div>`).join('')}</div>
+      <div class="sb-feed">${(this.snap.feed || []).slice(-6).map((k) => `<div>${esc(k.killer)} [${esc(k.weapon)}] ${esc(k.victim)}</div>`).join('')}</div>
       `;
   }
 
@@ -513,6 +587,35 @@ export class Game {
   setLoadout(l) { this.loadout = l; }
   setSpectatorBoard(v) { this.spectatorBoard = v; }
   setSpectatorShowNameplates(v) { this.spectatorShowNameplates = v; }
+}
+
+// One line of a squad's dungeon run: which boss it is on, the phase and the boss's health.
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+export function squadLine(r) {
+  if (r.cleared) return `${esc(r.team)}: cleared in ${fmtTime(r.clearTime)}`;
+  const wipes = r.wipes ? ` &middot; ${r.wipes} wipe${r.wipes > 1 ? 's' : ''}` : '';
+  return `${esc(r.team)}: boss ${r.bossNumber}/${r.totalBosses} ${esc(r.boss)} &middot; phase ${r.phase} &middot; ${Math.round((r.hpFraction || 0) * 100)}%${wipes}`;
+}
+
+export function raceStatus(race) {
+  if (race.state === 'countdown') return `Race starts in ${Math.ceil(race.countdown)}`;
+  if (race.state === 'won') return `${esc(race.winner)} wins the race (${fmtTime(race.clearTime)})`;
+  if (race.state === 'running') return 'Race on: first full clear wins';
+  return 'Waiting for contractors';
+}
+
+function matchInfo(map, ctl, race) {
+  if (map && map.safe) return `<b>${esc(map.name)}</b> <span>safe zone</span>`;
+  if (race) return `<b>Dungeon Race</b> <span>${race.state === 'countdown' ? `starts in ${Math.ceil(race.countdown)}` : fmtTime(ctl && ctl.raidTime)}</span>`;
+  if (ctl && ctl.kind === 'mode') return `<b>${ctl.modeName}</b> <span>${fmtTime(ctl.matchTime)}</span>`;
+  if (ctl && ctl.kind === 'raid') return `<b>Dungeon</b> <span>${fmtTime(ctl.raidTime)}</span>`;
+  return `<b>${map ? map.name : ''}</b>`;
+}
+
+function keyLabelOf(code) {
+  if (!code) return '?';
+  return code.startsWith('Key') ? code.slice(3) : code.startsWith('Digit') ? code.slice(5) : code;
 }
 
 export { DEFAULT_BINDS };

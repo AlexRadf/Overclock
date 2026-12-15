@@ -16,13 +16,22 @@ Every check in the brief, ticked only after it was run. Last full run: `npm run 
 - [x] M6: Conquest completes in the smoke test with a winner declared
 - [x] M7: each phase transition fires exactly once per attempt (smoke raid run and tests/raid)
 - [x] M7: a clear is recorded per team on the leaderboard (tests/raid)
-- [x] M7: race mode, the first squad to clear every boss wins and the other squads are told (tests/raid, tests/race-server)
+- [x] M7: race mode, the Dungeon Race: two squads in one instance, the first full clear wins (tests/raid, tests/dungeon-server)
 - [x] M8: a monster aggros, dies and respawns; leash returns it home (tests/open-world)
 - [x] M9: a spectator follows each live player in a match (8/8) and in a raid (3/3)
 - [x] M9: the leaderboard view cuts to the top team on the current boss
-- [x] M10: the full hub loop runs in the smoke test (match, raid and open world each deploy and return)
+- [x] M10: the full hub loop runs in the smoke test (match, dungeon, dungeon race and open world each deploy from the walkable concourse and return)
 - [x] M11: an unlock changes a talent or variant, adds a cosmetic, and changes no stat value (tests/unlocks, smoke cosmetic check)
 - [x] M12: a keybind change persists after reload (smoke)
 - [x] M12: colours and fonts live in one theme file (tests/theme)
 - [x] M13: README with how to play, DESIGN.md, ARCHITECTURE.md and ASSETS.md exist (verify document check)
 - [x] AUDIT.md lists every requirement with no FAIL entries (verify audit check)
+
+## Feedback pass (2026-12-15)
+- [x] Walkable concourse hub with stations (E to interact) and a gate to the open world (smoke: concourse checks)
+- [x] Sump Yard landmarks and a transit back to the concourse
+- [x] Bot squads clear the dungeon on their own (tests/raid)
+- [x] Dungeon (PvE) and Dungeon Race are separate modes (tests/dungeon-server)
+- [x] Always-on bot runs and on-demand bot runs for spectators (tests/dungeon-server, smoke)
+- [x] Spectate list and broadcast HUD show which boss each squad is on (smoke)
+

@@ -14,8 +14,8 @@ export function themeColor(name) {
   return value;
 }
 
-// Team colours: 0 Helix Dynamics, 1 Vantage Ordnance, 2 contract party. Map data keys teams as strings.
+// Team colours: 0 Helix Dynamics, 1 Vantage Ordnance, 2 and 3 the dungeon squads. Map data keys teams as strings.
 export function teamColor(team) {
   const t = team === null || team === undefined || team === '' ? NaN : Number(team);
-  return t === 0 || t === 1 || t === 2 ? themeColor(`team${t}`) : null;
+  return t === 0 || t === 1 || t === 2 || t === 3 ? themeColor(`team${t}`) : null;
 }

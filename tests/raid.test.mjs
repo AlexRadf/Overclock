@@ -5,11 +5,16 @@ import assert from 'node:assert/strict';
 import { makeWorld, steps, countEvents } from './helpers.mjs';
 import { RaidController, RAID_RULES } from '../src/shared/raid.js';
 import { Leaderboard } from '../src/shared/leaderboard.js';
-import { RaceTracker } from '../src/shared/race.js';
+import { DungeonRace } from '../src/shared/race.js';
+import { MAPS } from '../src/shared/maps.js';
+import { botClassFor } from '../src/shared/ai.js';
+import { World } from '../src/shared/world.js';
+import { createRng } from '../src/shared/rng.js';
+import { EventLog } from '../src/shared/events.js';
 
-function raidWorld({ rules = {}, seed = 13, hp = 100000, teamName = 'Test Squad', race = null, lb = new Leaderboard() } = {}) {
+function raidWorld({ rules = {}, seed = 13, hp = 100000, teamName = 'Test Squad', lb = new Leaderboard() } = {}) {
   const w = makeWorld('vault', seed);
-  const raid = new RaidController({ teamName, leaderboard: lb, rules: { ...RAID_RULES, ...rules }, race });
+  const raid = new RaidController({ teamName, leaderboard: lb, rules: { ...RAID_RULES, ...rules } });
   w.addController(raid);
   const party = [];
   for (let i = 0; i < 3; i++) {
@@ -95,36 +100,89 @@ test('the leaderboard keeps the best time per team and sorts by time', () => {
   assert.deepEqual(top.map((t) => [t.team, t.time]), [['A', 30], ['B', 40]]);
 });
 
-// Kills every boss in the chain, spacing the kills so each squad has a distinct clear time.
-function clearAll(w, raid, party, ticksPerBoss) {
-  for (const p of party) p.invulnerable = true;
-  while (w.matchState === 'live') {
-    steps(w, ticksPerBoss);
-    w.damage(party[0], raid.boss, 1e9, { id: 'test', name: 'test' });
+function botWorld(mapId, seed) {
+  return new World({ map: MAPS[mapId], rng: createRng(seed), log: new EventLog() });
+}
+
+function addBots(w, team, n) {
+  for (let i = 0; i < n; i++) {
+    const b = w.spawnEntity({ name: `Bot-${team}-${i}`, team, kind: 'bot', classId: botClassFor(w, team) });
+    w.respawn(b);
   }
 }
 
-test('race mode: the first squad to clear every boss wins; later squads place behind it', () => {
-  let clock = 0;
-  const race = new RaceTracker({ now: () => clock });
-  const lb = new Leaderboard();
-  const fast = raidWorld({ teamName: 'Fast Squad', race, lb });
-  const slow = raidWorld({ teamName: 'Slow Squad', race, lb });
-  assert.equal(fast.raid.raceRound, slow.raid.raceRound, 'both squads race in the same round');
-  const wins = [];
-  race.onWin((r) => wins.push(r));
-  clock = 100; clearAll(fast.w, fast.raid, fast.party, 40);
-  clock = 200; clearAll(slow.w, slow.raid, slow.party, 60);
-  assert.equal(wins.length, 1, 'exactly one race win is announced');
-  assert.equal(wins[0].team, 'Fast Squad');
-  assert.equal(race.winnerOf(fast.raid.raceRound), 'Fast Squad');
-  const fin = (w) => w.log.items.find((e) => e.type === 'race_finish');
-  assert.equal(fin(fast.w).place, 1);
-  assert.equal(fin(slow.w).place, 2);
-  assert.equal(fin(slow.w).winner, 'Fast Squad');
-  assert.deepEqual(lb.top('raid_clear').map((t) => t.team), ['Fast Squad', 'Slow Squad'], 'clear times are recorded per team');
-  // The round is won and closed, so the next squad to queue opens a new round.
-  const next = raidWorld({ teamName: 'Late Squad', race, lb });
-  assert.equal(next.raid.raceRound, fast.raid.raceRound + 1);
-  assert.equal(race.describe().open, true);
+test('bosses target bots: a squad of four bots clears the whole chain on its own', () => {
+  for (const seed of [1, 2, 3]) {
+    const w = botWorld('vault', seed);
+    const raid = new RaidController({ team: 2, teamName: 'Bot Squad' });
+    w.addController(raid);
+    addBots(w, 2, 4);
+    raid.start(w);
+    for (let i = 0; i < 20 * 300 && w.matchState === 'live'; i++) w.step();
+    assert.equal(w.matchState, 'cleared', `seed ${seed}: bot squad cleared`);
+    const log = w.log.items;
+    assert.ok(log.some((e) => e.type === 'hit' && e.weapon === 'cleave' && w.entities.get(e.dst)?.kind === 'bot'), 'the boss hits bots');
+    assert.equal(log.filter((e) => e.type === 'phase' && e.attempt === raid.attempt).length >= 2, true, 'phases fire against bots');
+    assert.ok(raid.clearTime < 240, `seed ${seed}: clear in under four minutes (${raid.clearTime.toFixed(0)}s)`);
+    const d = raid.describe(w);
+    assert.equal(d.bots, 4);
+    assert.equal(d.bossesDown, 2);
+  }
+});
+
+test('a squad of dead bots is a wipe', () => {
+  const w = botWorld('vault', 4);
+  const raid = new RaidController({ team: 2 });
+  w.addController(raid);
+  addBots(w, 2, 3);
+  w.step();
+  for (const b of w.players()) w.kill(null, b, { id: 'test', name: 'test' });
+  w.step();
+  assert.equal(raid.wipes, 1);
+  assert.ok(w.players().every((b) => b.alive), 'bots redeployed');
+});
+
+test('bots step out of boss telegraphs', () => {
+  const w = botWorld('vault', 5);
+  const raid = new RaidController({ team: 2, rules: { ...RAID_RULES } });
+  w.addController(raid);
+  addBots(w, 2, 4);
+  raid.start(w);
+  for (let i = 0; i < 20 * 60; i++) w.step();
+  const spills = w.log.items.filter((e) => e.type === 'hazard');
+  assert.ok(spills.length >= 3, 'several coolant spills resolved');
+  const hit = spills.reduce((a, e) => a + e.hit, 0);
+  assert.ok(hit <= 1, `bots dodge coolant spills (${hit} hits over ${spills.length} spills)`);
+});
+
+test('dungeon race: two bot squads in one instance; the first full clear wins and ends the match', () => {
+  const winners = new Set();
+  for (const seed of [1, 2]) {
+    const w = botWorld('vault_race', seed);
+    const map = MAPS.vault_race;
+    const lb = new Leaderboard();
+    const race = new DungeonRace({ leaderboard: lb, squads: [{ team: 2, teamName: 'Red Crew', bossAt: map.bosses[2] }, { team: 3, teamName: 'Blue Crew', bossAt: map.bosses[3] }] });
+    w.addController(race);
+    addBots(w, 2, 4);
+    addBots(w, 3, 4);
+    assert.equal(w.matchState, 'waiting');
+    race.arm();
+    for (let i = 0; i < 20 * 4; i++) w.step();
+    assert.equal(w.matchState, 'waiting', 'still counting down');
+    assert.ok(w.players().every((b) => Math.hypot(b.x - map.spawns[b.team][0].x, b.z - map.spawns[b.team][0].z) < 15), 'bots hold at their spawn during the countdown');
+    for (let i = 0; i < 20 * 300 && w.matchState !== 'ended'; i++) w.step();
+    const d = race.describe();
+    assert.equal(w.matchState, 'ended');
+    assert.equal(d.state, 'won');
+    assert.ok(['Red Crew', 'Blue Crew'].includes(d.winner));
+    assert.equal(w.snapshot().winnerName, d.winner, 'the snapshot names the winning squad');
+    const won = w.log.items.filter((e) => e.type === 'race_won');
+    assert.equal(won.length, 1, 'exactly one race win');
+    const loser = race.raids.find((r) => r.teamName !== d.winner);
+    assert.equal(loser.cleared, false, 'the other squad had not finished');
+    assert.ok(!w.log.items.some((e) => e.type === 'hit' && w.entities.get(e.src)?.team >= 2 && w.entities.get(e.dst)?.team >= 2), 'squads never hit each other');
+    assert.equal(lb.top('raid_clear')[0].team, d.winner, 'the winning clear goes on the leaderboard');
+    winners.add(d.winner);
+  }
+  assert.ok(winners.size >= 1);
 });

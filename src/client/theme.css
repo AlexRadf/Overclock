@@ -12,6 +12,7 @@
   --oc-team0: #4aa3ff;
   --oc-team1: #ff6b4a;
   --oc-team2: #5cffc0;
+  --oc-team3: #d77bff;
 
   /* Interface detail colours */
   --oc-shadow: #000;
@@ -49,6 +50,9 @@
   --oc-scene-hub-floor: #202a36;
   --oc-scene-ring: #00d1ff;
   --oc-scene-wall: #3b4656;
+  --oc-scene-landmark: #4f3f63;
+  --oc-scene-station: #00d1ff;
+  --oc-scene-gate-portal: #5cffc0;
   --oc-scene-point: #888888;
   --oc-scene-spawn: #2b3a4a;
   --oc-scene-pickup: #5cffc0;

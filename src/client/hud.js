@@ -75,24 +75,35 @@ export class Hud {
     }).join('');
   }
 
-  renderObjective(snap, role) {
-    const ctl = (snap.ctl || [])[0] || {};
+  // view: { ctl, race, raids, team } from Game.controllers(). map: the current map (for the hub's stations).
+  renderObjective(snap, view = {}, map = null) {
+    const ctl = view.ctl || {};
+    const race = view.race || null;
     let lines = [];
-    if (ctl.kind === 'mode') {
+    if (map && map.safe) {
+      lines.push(`<b>${esc(map.name)}</b>`);
+      lines.push('<span class="muted">Walk up to a station and press E</span>');
+      for (const st of map.stations || []) lines.push(esc(st.label));
+    } else if (ctl.kind === 'mode') {
       lines.push(`<b>${esc(ctl.modeName)}</b>`);
       lines.push(`${esc(TEAM_NAMES[0])} ${Math.floor(ctl.scores[0])} &ndash; ${Math.floor(ctl.scores[1])} ${esc(TEAM_NAMES[1])}`);
       if (ctl.points && ctl.points.length) lines.push(ctl.points.map((p) => `${p.id}: ${p.owner === null ? 'neutral' : TEAM_NAMES[p.owner]}`).join(' | '));
       if (snap.flags && Object.keys(snap.flags).length) lines.push(Object.entries(snap.flags).map(([t, f]) => `Flag ${TEAM_NAMES[t]}: ${f.c ? 'carried' : f.d ? 'dropped' : 'home'}`).join(' | '));
       lines.push(`Time ${fmtTime(ctl.matchTime)} / ${fmtTime(ctl.timeLimit)}`);
     } else if (ctl.kind === 'raid') {
-      lines.push(`<b>Raid: ${esc(ctl.team)}</b>`);
-      lines.push(`Boss ${esc(ctl.boss || 'none')} ${ctl.phase ? `&middot; Phase ${ctl.phase}` : ''}`);
-      lines.push(`HP ${Math.round((ctl.hpFraction || 0) * 100)}% &middot; Bosses ${ctl.bossesDown}/${ctl.totalBosses}`);
+      lines.push(`<b>${race ? 'Dungeon Race' : 'Dungeon'}: ${esc(ctl.team)}</b>`);
+      if (ctl.cleared) lines.push(`Cleared in ${fmtTime(ctl.clearTime)}`);
+      else {
+        lines.push(`Boss ${ctl.bossNumber}/${ctl.totalBosses}: ${esc(ctl.boss || 'none')} ${ctl.phase ? `&middot; Phase ${ctl.phase}` : ''}`);
+        lines.push(`HP ${Math.round((ctl.hpFraction || 0) * 100)}% &middot; Bosses down ${ctl.bossesDown}/${ctl.totalBosses}`);
+      }
       lines.push(`Attempt ${ctl.attempt} &middot; Wipes ${ctl.wipes} &middot; ${fmtTime(ctl.raidTime)}`);
-      if (ctl.race) {
-        const r = ctl.race;
-        const status = r.winner ? (r.winner === ctl.team ? 'won by your squad' : `won by ${esc(r.winner)}`) : 'first full clear wins';
-        lines.push(`Race round ${r.round}: ${status}${r.place ? ` &middot; you placed ${r.place}` : ''}`);
+      if (race) {
+        lines.push(`<span class="muted">${esc(raceText(race))}</span>`);
+        for (const r of view.raids || []) {
+          if (r.squad === ctl.squad) continue;
+          lines.push(`vs ${esc(r.team)}: ${r.cleared ? 'cleared' : `boss ${r.bossNumber}/${r.totalBosses} &middot; ${Math.round((r.hpFraction || 0) * 100)}%`}`);
+        }
       }
     } else if (ctl.kind === 'zone') {
       lines.push(`<b>${esc(ctl.zone)}</b>`);
@@ -143,6 +154,13 @@ export class Hud {
     el.classList.toggle('hidden', !visible);
     if (visible) el.querySelector('.respawn').textContent = `Redeploying in ${Math.max(0, seconds).toFixed(1)}s`;
   }
+}
+
+function raceText(race) {
+  if (race.state === 'countdown') return `Race starts in ${Math.ceil(race.countdown)}`;
+  if (race.state === 'won') return `${race.winner} won the race`;
+  if (race.state === 'running') return 'First full clear wins';
+  return 'Waiting for contractors';
 }
 
 export function fmtTime(s) {
