@@ -9,6 +9,7 @@ import { WebSocketTransport } from '@colyseus/ws-transport';
 import { createRoomClass } from './room.js';
 import { leaderboard, rooms, records, publicRooms } from './registry.js';
 import { Showcase, startBotRun } from './showcase.js';
+import { observeRooms, observePage } from './observe.js';
 import { RAID_BOSSES } from '../shared/raid.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -25,11 +26,14 @@ export async function createGameServer({ port = 2567, distDir = join(ROOT, 'dist
     res.json({ keys: leaderboard.keys(), bosses: RAID_BOSSES.map((b) => b.id) });
   });
   app.get('/api/rooms', (_req, res) => res.json({ rooms: publicRooms() }));
+  // Live observer: every bot, mob and player in every room, with what each is doing and whether it is stuck.
+  app.get('/api/observe', (_req, res) => res.json({ rooms: observeRooms() }));
+  app.get('/observe', (_req, res) => res.type('html').send(observePage(observeRooms())));
   // Starts a bot-only dungeon run or race for spectators: POST /api/botrun { kind: 'raid' | 'race' }.
   app.post('/api/botrun', async (req, res) => {
     try {
       const body = req.body || {};
-      const roomId = await startBotRun(String(body.kind || 'raid'), { stepsPerTick: fastForward ? Number(body.stepsPerTick) || undefined : undefined });
+      const roomId = await startBotRun(String(body.kind || 'raid'), { mode: body.mode ? String(body.mode) : undefined, stepsPerTick: fastForward ? Number(body.stepsPerTick) || undefined : undefined });
       res.json({ roomId });
     } catch (err) {
       res.status(400).json({ error: err.message });

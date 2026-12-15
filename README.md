@@ -27,7 +27,10 @@ Checks:
 npm test           # unit and integration tests (tests/*.test.mjs)
 npm run smoke      # headless server and browser smoke test; screenshots to screenshots/
 npm run verify     # build + tests + smoke + required documents; exits 0 only if all pass
+npm run playtest   # gameplay playtest with bots across seeds; report to playtest/report.md
 ```
+
+**Playtest.** `npm run playtest` plays bot matches headlessly: all four PvP modes (8 bots), the Dungeon, the Dungeon Race and the open world, over several seeds (`--seeds N`, default 4; `--quick` for one; `--label "text"` names the run). It reports what works and what does not, graded bug, balance, pacing, ai and note, with per-class damage, healing, deaths and ability use, and where bots got stuck. Each run is appended to `playtest/history.jsonl`, and the report compares it with the previous run, so you can see whether a change made things better or worse (`--no-history` skips this).
 
 ## How to play
 
@@ -65,6 +68,10 @@ Esc closes a terminal. You can also swap class from the death screen; it applies
 **Open world.** Sump Yard, through the concourse gate or the queue board, has a strider pack and a grunt camp among coolant towers, a pipe run and crate stacks. The transit ring by the spawn takes you back to the concourse (E). Monsters aggro when you come close, leash home if you drag them too far, and respawn after 20 seconds. The tracker on the right shows the zone contracts.
 
 **Spectating.** From the main menu choose Spectate, or use the Broadcast Booth on the concourse. The server always keeps one bot dungeon run and one bot race going, and starts the next when one ends; Watch a bot dungeon run and Watch a bot race start a fresh one for you. The room list shows, for every dungeon squad, which boss it is on, the phase, the boss's health and wipes. Once in, the camera follows a contractor; ` toggles the free camera, F follows the next player, [ and ] cycle players, L cuts to the top team on the current boss, N toggles nameplates, V shows the scoreboard. The broadcast HUD shows every squad's progress (the followed squad is marked), the race status and the kill feed.
+
+**Watching how the bots think.** The server keeps a bot dungeon run, a bot race, a bot PvP match (rotating TDM, KOTH, CTF and Conquest) and a bot open-world zone going at all times; the Broadcast Booth has a Watch button for each. While spectating, the director camera (C) cuts on its own to wherever the action is, holding each shot for at least 6 seconds; any manual camera key turns it off. B toggles bot intents: each bot, monster and boss shows what it is doing under its nameplate ("Healing Rook", "Backing off Foreman Vex", "Carrying the flag home", "Phase 2 · cleave in 1.2s"), and a bot that has not moved for 3 seconds while trying to shows STUCK in red. The card under the HUD shows the followed contractor's class, health, K/D and intent.
+
+**Live observer.** http://localhost:2567/observe is a plain page, refreshed every 2 seconds, listing every room on the server with every contractor's team, class, health, K/D, position and current intent, plus the recent stuck log. The same data is JSON at `/api/observe`.
 
 Set `OVERCLOCK_SHOWCASE=0` to run the server without the always-on bot runs.
 

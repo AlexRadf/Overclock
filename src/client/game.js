@@ -48,7 +48,8 @@ export class Game {
     this.chatLines = [];
     this.arena = null;
     this.map = null;
-    this.spec = { mode: 'follow', followId: null, free: { x: 0, z: 0, y: 14, yaw: 0, pitch: 0.9 }, lbView: false, lbTop: null, lastCycle: 0 };
+    this.spec = { mode: 'follow', followId: null, free: { x: 0, z: 0, y: 14, yaw: 0, pitch: 0.9 }, lbView: false, lbTop: null, lastCycle: 0, director: true, cutAt: 0, intents: true };
+    this.heat = new Map(); // entity id -> recent action score, for the auto-director
     this.scoreboardHeld = false;
     this.uiBlocking = false; // a terminal overlay is open: movement keys do nothing
     this.stationTags = new Map();
@@ -109,6 +110,10 @@ export class Game {
 
   handleSpectatorAction(action) {
     const s = this.spec;
+    if (action === 'cam_director') { s.director = !s.director; if (s.director) { s.mode = 'follow'; s.cutAt = 0; } return; }
+    if (action === 'debug_overlay') { s.intents = !s.intents; return; }
+    // Taking the camera by hand turns the director off.
+    if (['cam_free', 'cam_follow_next', 'cam_cycle_next', 'cam_cycle_prev', 'leaderboard_view'].includes(action)) s.director = false;
     if (action === 'cam_free') { s.mode = s.mode === 'free' ? 'follow' : 'free'; if (s.mode === 'free') { s.free.x = this.camera.position.x; s.free.z = this.camera.position.z; s.free.y = this.camera.position.y + 2; s.lbView = false; } }
     if (action === 'cam_follow_next') { s.mode = 'follow'; s.lbView = false; this.cycleFollow(1); }
     if (action === 'cam_cycle_next') { s.mode = 'follow'; s.lbView = false; this.cycleFollow(1); }
@@ -175,7 +180,7 @@ export class Game {
     if (!this.inMatch) return;
     const hit = this.pickActor(m);
     if (hit) {
-      if (this.isSpectator()) { this.spec.followId = hit; this.spec.mode = 'follow'; return; }
+      if (this.isSpectator()) { this.spec.followId = hit; this.spec.mode = 'follow'; this.spec.director = false; return; }
       const e = this.ents.get(hit);
       if (e && hit !== this.role.entityId) this.target = hit;
       return;
@@ -268,6 +273,9 @@ export class Game {
     this.spec.mode = 'follow';
     this.spec.followId = null;
     this.spec.lbView = false;
+    this.spec.director = true;
+    this.spec.cutAt = 0;
+    this.heat.clear();
     this.hud.show(true);
     $('spectator-hud').classList.toggle('hidden', !this.isSpectator());
     $('death-overlay').classList.add('hidden');
@@ -315,6 +323,7 @@ export class Game {
     const me = this.me();
     if (me && this.predictor) this.predictor.reconcile(me);
     this.syncTelegraphs(snap.tel);
+    for (const [id, h] of this.heat) { const n = h * 0.97; if (n < 0.05 || !this.ents.has(id)) this.heat.delete(id); else this.heat.set(id, n); }
     for (const ev of snap.ev || []) this.onEvent(ev);
     if (me) {
       if (this.target && !this.ents.has(this.target)) this.target = null;
@@ -322,7 +331,35 @@ export class Game {
     this.hud.renderKillfeed(snap.feed || []);
   }
 
+  // Auto-director: every hit, kill, cast and flag event warms up the entities involved; the heat decays.
+  warm(ev) {
+    const add = (id, n) => { if (id) this.heat.set(id, (this.heat.get(id) || 0) + n); };
+    if (ev.type === 'hit') { add(ev.src, 1 + ev.amount / 100); add(ev.dst, 0.5 + ev.amount / 150); }
+    else if (ev.type === 'kill') { add(ev.killer, 8); }
+    else if (ev.type === 'cast') add(ev.src, 0.5);
+    else if (ev.type === 'flag_pickup' || ev.type === 'capture') add(ev.src || ev.id || ev.carrier, 10);
+    else if (ev.type === 'heal') add(ev.src, ev.amount / 150);
+  }
+
+  // Picks who the director camera should be on: the hottest living contractor. It holds a shot for at least
+  // 6 seconds, and cuts early only when the followed contractor dies.
+  direct(now) {
+    const s = this.spec;
+    if (!s.director || s.mode !== 'follow') return;
+    const cur = s.followId ? this.ents.get(s.followId) : null;
+    if (cur && cur.a && now - s.cutAt < 6000) return;
+    let best = null, bh = -1;
+    for (const e of this.playerList()) {
+      if (!e.a) continue;
+      const h = this.heat.get(e.id) || 0;
+      if (h > bh) { best = e; bh = h; }
+    }
+    if (best && best.id !== s.followId) s.followId = best.id;
+    s.cutAt = now;
+  }
+
   onEvent(ev) {
+    this.warm(ev);
     const me = this.me();
     const myId = me ? me.id : null;
     // Dungeon events carry the squad they belong to; in a race the rival squad's are reported quietly.
@@ -424,6 +461,7 @@ export class Game {
   updateCamera(dt) {
     if (this.isSpectator()) {
       const s = this.spec;
+      this.direct(performance.now());
       if (s.mode === 'free') {
         const f = s.free;
         const sp = 18 * dt;
@@ -485,7 +523,9 @@ export class Game {
       el.style.transform = `translate(${(p.x * 0.5 + 0.5) * w}px, ${(-p.y * 0.5 + 0.5) * h}px)`;
       const pct = Math.max(0, (e.hp / e.mhp) * 100);
       el.className = `nameplate t${e.tm} ${e.id === (this.role && this.role.entityId) ? 'me' : ''}`;
-      el.innerHTML = `<span>${e.n}</span><div class="np-bar"><i style="width:${pct}%"></i></div>`;
+      // Spectators see what each bot and monster is trying to do; a stuck one is flagged.
+      const intent = this.isSpectator() && this.spec.intents && e.in ? `<div class="np-intent ${e.sk ? 'stuck' : ''}">${e.sk ? 'STUCK: ' : ''}${esc(e.in)}</div>` : '';
+      el.innerHTML = `<span>${esc(e.n)}</span><div class="np-bar"><i style="width:${pct}%"></i></div>${intent}`;
     }
     for (const [id, el] of this.nameplates) if (!seen.has(id)) { el.remove(); this.nameplates.delete(id); }
     for (const st of (this.map && this.map.stations) || []) {
@@ -552,7 +592,9 @@ export class Game {
       : '';
     const title = this.snap.room && this.snap.room.title ? `<div class="sb-title">${esc(this.snap.room.title)}${this.snap.room.botOnly ? ' &middot; bot run' : ''}</div>` : '';
     sb.innerHTML = `${title}<div class="sb-top">${scoreLine}</div>${raceLine}${squads}
-      <div class="sb-follow">${s.mode === 'free' ? 'Free camera (` to follow)' : follow ? `Following ${esc(follow.n)} (F: next, [ ]: cycle, L: leaderboard)` : 'No target'}</div>
+      <div class="sb-follow">${s.mode === 'free' ? 'Free camera (` to follow)' : follow ? `${s.director ? 'Director on' : 'Following'}: ${esc(follow.n)}` : 'No target'}</div>
+      ${follow && s.mode !== 'free' ? `<div class="sb-who">${esc(follow.c ? CLASSES[follow.c].name : follow.k)} &middot; ${follow.hp}/${follow.mhp} HP &middot; K/D ${follow.kills}/${follow.deaths}${follow.in ? `<br>${follow.sk ? '<b class="stuck">STUCK</b> ' : ''}${esc(follow.in)}` : ''}</div>` : ''}
+      <div class="sb-keys">C director ${s.director ? 'on' : 'off'} &middot; B bot intents ${s.intents ? 'on' : 'off'} &middot; F / [ ] follow &middot; \` free cam &middot; L leaderboard &middot; V scoreboard</div>
       ${lb}
       <div class="sb-feed">${(this.snap.feed || []).slice(-6).map((k) => `<div>${esc(k.killer)} [${esc(k.weapon)}] ${esc(k.victim)}</div>`).join('')}</div>
       `;

@@ -254,6 +254,12 @@ try {
     return g.isSpectator() && g.snap && g.snap.room.botOnly && /boss \d\/2/.test(text) && g.spec.followId ? text : null;
   }), 15000, 'bot run spectate').then((v) => v, () => null);
   check('spectator watches a bot dungeon run and sees which boss the squad is on', !!botHud, botHud ? botHud.split('\n').slice(0, 3).join(' | ') : '');
+  const watch = await waitFor(async () => page.evaluate(() => {
+    const g = window.__overclock.game;
+    const labels = [...document.querySelectorAll('.np-intent')].filter((el) => el.offsetParent !== null && el.textContent.length > 3).length;
+    return g.spec.director && labels >= 2 ? labels : null;
+  }), 8000, 'intent labels').then((v) => v, () => null);
+  check('spectating bots shows what each bot is doing, with the auto-director camera on', !!watch, `${watch} intent labels`);
   await page.screenshot({ path: join(SHOTS, 'spectator-bot-run.png') });
   await page.keyboard.press('KeyP');
   await page.click('#pause-leave');
@@ -261,6 +267,10 @@ try {
   await page.evaluate(() => window.__overclock.openStation('spectate'));
   const listed = await waitFor(async () => page.evaluate(() => { const t = document.getElementById('room-list').innerText; return /bot run/.test(t) && /boss \d\/2/.test(t) ? t : null; }), 6000, 'room list progress').then((v) => v, () => null);
   check('the spectate list shows each dungeon squad\'s current boss', !!listed);
+  const observer = await fetch(`${base}/observe`).then((r) => r.text());
+  const obsJson = await fetch(`${base}/api/observe`).then((r) => r.json());
+  const observed = obsJson.rooms.flatMap((r) => r.entities).filter((e) => e.kind === 'bot');
+  check('the live observer lists every room with what each bot is doing', observer.includes('Overclock live observer') && observed.length > 0 && observed.every((e) => e.intent), `${obsJson.rooms.length} rooms, ${observed.length} bots`);
   await page.click('[data-go="main"]');
 
   // Spectator: a human-led TDM room, followed from the browser.

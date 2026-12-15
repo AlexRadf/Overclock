@@ -110,11 +110,35 @@ test('hub: players walk the concourse and abilities are refused', async () => {
   await c.leave();
 });
 
-test('showcase keeps a bot dungeon run and a bot race going', async () => {
+test('bot PvP match and bot open world: private, populated, and on the live observer', async () => {
+  const pvpRun = await botRun('pvp', { mode: 'ctf' });
+  const worldRun = await botRun('world');
+  const pvpRoom = matchMaker.getLocalRoomById(pvpRun.roomId);
+  const worldRoom = matchMaker.getLocalRoomById(worldRun.roomId);
+  assert.equal(pvpRoom.modeId, 'ctf');
+  assert.equal(pvpRoom.botCount(), 8);
+  assert.equal(worldRoom.botCount(), 3, 'bot contractors in the open world');
+  const c = quiet(await new Client(url).joinOrCreate('world', { name: 'Explorer' }));
+  assert.notEqual(c.roomId, worldRun.roomId, 'players never land in a bot-run zone');
+  await c.leave();
+  await wait(1500);
+  const obs = await fetch(`${http}/api/observe`).then((r) => r.json());
+  const w = obs.rooms.find((r) => r.roomId === worldRun.roomId);
+  assert.ok(w, 'bot world on the observer');
+  const bots = w.entities.filter((e) => e.kind === 'bot');
+  assert.equal(bots.length, 3);
+  assert.ok(bots.every((b) => typeof b.intent === 'string' && b.intent.length > 3), `every bot says what it is doing: ${bots.map((b) => b.intent).join(' | ')}`);
+  assert.ok(w.entities.some((e) => e.kind === 'mob' && e.intent), 'monsters say what they are doing too');
+  const page = await fetch(`${http}/observe`).then((r) => r.text());
+  assert.match(page, /Overclock live observer/);
+  assert.ok(page.includes('bot contractors'));
+});
+
+test('showcase keeps a bot dungeon run, a bot race, a bot PvP match and a bot open world going', async () => {
   const s2 = await createGameServer({ port: 0, fastForward: true, showcase: true });
   try {
     const api = () => fetch(`http://localhost:${s2.port}/api/rooms`).then((r) => r.json()).then((j) => j.rooms);
-    await until(async () => { const r = await api(); return r.some((x) => x.showcase === 'raid') && r.some((x) => x.showcase === 'race'); }, 5000, 'showcase rooms');
+    await until(async () => { const r = await api(); return ['raid', 'race', 'pvp', 'world'].every((k) => r.some((x) => x.showcase === k)); }, 5000, 'showcase rooms');
   } finally {
     await s2.close();
   }

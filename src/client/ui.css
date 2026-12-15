@@ -109,3 +109,11 @@ input[type=range] { width: 200px; }
 #spectator-hud .sb-squad.focus { color: var(--oc-text); font-weight: 700; }
 .nameplate.t3 { color: var(--oc-team3); }
 .progress { display: block; color: var(--oc-muted); }
+
+/* Spectator observer: bot intents under nameplates, the followed contractor's card, the key legend. */
+.np-intent { font-size: 10px; color: var(--oc-muted); font-weight: 400; max-width: 220px; white-space: normal; text-align: center; }
+.np-intent.stuck, #spectator-hud .stuck { color: var(--oc-hostile); font-weight: 800; }
+#spectator-hud .sb-who { margin: 2px 0 6px; }
+#spectator-hud .sb-keys { color: var(--oc-muted); font-size: 11px; margin-bottom: 6px; }
+.progress.stuck { color: var(--oc-hostile); }
+#screen-spectate .hub-foot a { color: var(--oc-accent); align-self: center; }

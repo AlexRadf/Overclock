@@ -1,0 +1,68 @@
+{
+  "at": "2026-12-15T18:13:51.984Z",
+  "seeds": 6,
+  "commit": "142d8a8",
+  "label": "after playtest fixes",
+  "pvp": {
+    "tdm": {
+      "avgTime": 156,
+      "team0WinRate": 0.6666666666666666,
+      "timeoutRate": 0,
+      "stuck": 0,
+      "kills": 47.8
+    },
+    "koth": {
+      "avgTime": 279.4,
+      "team0WinRate": 0.3333333333333333,
+      "timeoutRate": 0,
+      "stuck": 0,
+      "kills": 85.8
+    },
+    "ctf": {
+      "avgTime": 403.8,
+      "team0WinRate": 0.3333333333333333,
+      "timeoutRate": 0,
+      "stuck": 0,
+      "kills": 117.2
+    },
+    "conquest": {
+      "avgTime": 124.3,
+      "team0WinRate": 0.8333333333333334,
+      "timeoutRate": 0,
+      "stuck": 0,
+      "kills": 36.7
+    }
+  },
+  "dungeon": {
+    "clearRate": 1,
+    "avgClear": 94.4,
+    "wipes": 0,
+    "deaths": 0.7,
+    "spillHitRate": 0,
+    "rangedCleaved": 0,
+    "stuck": 0
+  },
+  "race": {
+    "westWinRate": 0.5,
+    "avgWin": 81.8,
+    "crossHits": 0
+  },
+  "world": {
+    "mobKills": 78.5,
+    "botDeaths": 0,
+    "stuck": 0
+  },
+  "findings": [
+    "pacing:Dungeon:A bot squad clears both bosses in 94.4s on average: the bosses may be too easy to watch a long fight.",
+    "note:Dungeon:No bot squad ever wiped, so the wipe-and-reset path is not exercised by bot runs.",
+    "note:Dungeon:Medic bots never needed their mobility (blink).",
+    "note:Open world:Bot kills do not count toward zone contracts (only players do), so bot-only zones never complete a contract."
+  ],
+  "counts": {
+    "bug": 0,
+    "balance": 0,
+    "pacing": 1,
+    "ai": 0,
+    "note": 3
+  }
+}

@@ -35,3 +35,9 @@ Every check in the brief, ticked only after it was run. Last full run: `npm run 
 - [x] Always-on bot runs and on-demand bot runs for spectators (tests/dungeon-server, smoke)
 - [x] Spectate list and broadcast HUD show which boss each squad is on (smoke)
 
+## Playtest and observer pass (2026-12-15)
+- [x] `npm run playtest` reports findings with history and trend (run with 6 seeds: 0 bug, 0 balance, 0 AI findings)
+- [x] Fixes: unstoppable bosses, shield cap, CTF recovery, bot ranged/melee tactics (tests/raid, tests/modes)
+- [x] Bot PvP and bot open-world rooms always running; bots report intents (tests/dungeon-server)
+- [x] Director camera, intent nameplates and the `/observe` page (smoke)
+

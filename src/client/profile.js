@@ -8,7 +8,7 @@ export const DEFAULT_BINDS = {
   ability_4: 'Digit4', ability_5: 'Digit5', ability_6: 'Digit6',
   ability_mobility: 'KeyQ', scoreboard: 'KeyV', nameplates: 'KeyN',
   cam_free: 'Backquote', cam_follow_next: 'KeyF', cam_cycle_next: 'BracketRight', cam_cycle_prev: 'BracketLeft',
-  leaderboard_view: 'KeyL', chat: 'Enter', pause: 'KeyP',
+  leaderboard_view: 'KeyL', cam_director: 'KeyC', debug_overlay: 'KeyB', chat: 'Enter', pause: 'KeyP',
 };
 
 export const BIND_LABELS = {
@@ -18,7 +18,8 @@ export const BIND_LABELS = {
   ability_5: 'Hotbar 5 (empty in v0.1)', ability_6: 'Hotbar 6 (ultimate)', ability_mobility: 'Mobility (Q)',
   scoreboard: 'Scoreboard', nameplates: 'Toggle nameplates', cam_free: 'Spectator: free camera',
   cam_follow_next: 'Spectator: follow next player', cam_cycle_next: 'Spectator: cycle next', cam_cycle_prev: 'Spectator: cycle previous',
-  leaderboard_view: 'Spectator: leaderboard view', chat: 'Chat', pause: 'Pause menu',
+  leaderboard_view: 'Spectator: leaderboard view', cam_director: 'Spectator: auto-director camera', debug_overlay: 'Spectator: show what bots are doing',
+  chat: 'Chat', pause: 'Pause menu',
 };
 
 function defaults() {

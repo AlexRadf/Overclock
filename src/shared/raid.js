@@ -56,6 +56,7 @@ export class RaidController {
     const map = this.bossAt || w.map.boss || { x: 0, z: -6 };
     const e = w.spawnEntity({ name: def.name, team: TEAM_BOSS, kind: 'boss', x: map.x, z: map.z, hp: def.hp, radius: 1.6 });
     e.bossId = def.id;
+    e.unstoppable = true;
     e.phase = 1;
     e.phaseFired = { 2: false, 3: false };
     e.attackTimer = def.interval;
@@ -101,6 +102,8 @@ export class RaidController {
       boss.hazardTimer = def.hazardInterval * (boss.phase === 3 ? 0.75 : 1);
       this.hazard(w, boss);
     }
+    const slamNext = def.slam && boss.phase >= 2 ? ` · slam on attack ${3 - (boss.attacks % 3)}` : '';
+    boss.intent = `Phase ${boss.phase} · cleave in ${Math.max(0, boss.attackTimer).toFixed(1)}s · coolant in ${Math.max(0, boss.hazardTimer).toFixed(1)}s${slamNext}`;
   }
 
   setPhase(w, phase, frac) {
@@ -121,6 +124,7 @@ export class RaidController {
         w.addTelegraph({
           x: near.x, z: near.z, r: 4, rem: 2, total: 2, kind: 'boss', team: TEAM_BOSS, owner: boss.id,
           onResolve: () => {
+            if (!this.casterLive(boss)) return;
             for (const p of this.players(w)) {
               if (p.alive && dist(p.x, p.z, near.x, near.z) <= 4 + p.radius) this.hit(w, boss, p, dmg, 'Piston Slam');
             }
@@ -129,6 +133,10 @@ export class RaidController {
       }
     }
   }
+
+  // A telegraph lands only if the boss that cast it is still the live boss: one that died
+  // (possibly the last boss of the chain) or was replaced by a wipe reset leaves it to fizzle.
+  casterLive(boss) { return !!boss && boss.alive && boss === this.boss && !!this.bossDef; }
 
   hit(w, boss, p, base, weapon) {
     let dmg = base;
@@ -155,6 +163,7 @@ export class RaidController {
     w.addTelegraph({
       x, z, r: this.rules.hazardRadius, rem: this.rules.hazardWindup, total: this.rules.hazardWindup, kind: 'hazard', team: TEAM_BOSS, owner: boss.id,
       onResolve: () => {
+        if (!this.casterLive(boss)) return;
         let hit = 0;
         for (const p of this.players(w)) {
           if (p.alive && dist(p.x, p.z, x, z) <= this.rules.hazardRadius + p.radius) {

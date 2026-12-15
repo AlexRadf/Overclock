@@ -8,6 +8,13 @@ import { clamp, dist, resolveWalls, segmentWallT, round2 } from './geometry.js';
 import { isEnemy, TEAM_NAMES } from './teams.js';
 import { botThink, mobThink } from './ai.js';
 
+// Most shield an entity can hold. Without a cap, Iron Guard stacked every 12s and a Juggernaut holding
+// still (a CTF carrier at home) became unkillable.
+export const shieldCap = (e) => Math.round(e.maxHp * 0.5);
+
+const STUCK_WINDOW = 3;
+const STUCK_DIST = 0.75;
+
 export class World {
   constructor({ map, rng, log }) {
     this.map = map;
@@ -111,6 +118,7 @@ export class World {
 
     if (def.kind === 'charge' || def.kind === 'dash' || def.kind === 'blink') {
       e.cooldowns[key] = def.cooldown;
+      this.log.add('cast', this.time, { src: e.id, ability: def.id, key });
       this.performMobility(e, def);
       return { ok: true };
     }
@@ -134,6 +142,7 @@ export class World {
       }
     }
     e.cooldowns[key] = def.cooldown;
+    this.log.add('cast', this.time, { src: e.id, ability: def.id, key });
     const windup = def.windup || 0;
     const targetId = tgt ? tgt.id : null;
     if (windup > 0) {
@@ -168,7 +177,8 @@ export class World {
       }
     } else if (def.kind === 'self') {
       if (def.heal) this.heal(c, c, def.heal, def);
-      if (def.shield) c.shield += def.shield;
+      // Shields refresh rather than stack, and never exceed half of max health (see shieldCap).
+      if (def.shield) c.shield = Math.min(shieldCap(c), Math.max(c.shield, def.shield));
       if (def.buff) { c.buffMult = def.buff.mult; c.buffTimer = def.buff.duration; }
     } else if (def.kind === 'aoe' || def.kind === 'ground') {
       for (const o of [...this.entities.values()]) {
@@ -205,7 +215,9 @@ export class World {
     }
   }
 
+  // Bosses are unstoppable: they cannot be knocked back or stunned (they would otherwise be shoved into the backline).
   shove(t, fx, fz, amount) {
+    if (t.unstoppable) return;
     let vx = t.x - fx, vz = t.z - fz;
     const d = Math.hypot(vx, vz) || 1;
     vx /= d; vz /= d;
@@ -215,7 +227,7 @@ export class World {
     t.x = p.x; t.z = p.z;
   }
 
-  stunEnt(t, seconds) { t.stun = Math.max(t.stun, seconds); }
+  stunEnt(t, seconds) { if (!t.unstoppable) t.stun = Math.max(t.stun, seconds); }
 
   damage(src, t, amount, def = { id: 'hit', name: 'Hit' }, extra = {}) {
     if (!t || !t.alive || t.invulnerable || t.returning) return 0;
@@ -243,7 +255,7 @@ export class World {
     const used = Math.min(room, amount);
     t.hp += used;
     const over = amount - used;
-    if (over > 0 && def.overhealShield) t.shield += over * def.overhealShield;
+    if (over > 0 && def.overhealShield) t.shield = Math.max(t.shield, Math.min(shieldCap(t), t.shield + over * def.overhealShield));
     if (used > 0 || over > 0) this.log.add('heal', this.time, { src: src ? src.id : null, dst: t.id, amount: used, weapon: def.id || 'heal' });
     return used;
   }
@@ -282,6 +294,9 @@ export class World {
     e.returning = false;
     e.target = null;
     e.nav = null;
+    e.stuckFrom = null;
+    e.stuck = false;
+    e.retreating = false;
     e.queue.length = 0;
     if (e.kind === 'mob') { e.x = e.home.x; e.z = e.home.z; return; }
     if (e.pendingClass) {
@@ -332,6 +347,23 @@ export class World {
     return null;
   }
 
+  // Stuck detection for bots and mobs: one that has tried to move for STUCK_WINDOW seconds but covered
+  // less than STUCK_DIST metres is flagged (e.stuck) and a 'stuck' event is logged once per episode.
+  trackStuck(e, inp, dt) {
+    if (!inp.dx && !inp.dz) { e.stuckFrom = null; e.stuck = false; return; }
+    if (!e.stuckFrom) { e.stuckFrom = { x: e.x, z: e.z, t: 0 }; return; }
+    e.stuckFrom.t += dt;
+    if (e.stuckFrom.t < STUCK_WINDOW) return;
+    const moved = dist(e.x, e.z, e.stuckFrom.x, e.stuckFrom.z);
+    if (moved < STUCK_DIST) {
+      if (!e.stuck) this.log.add('stuck', this.time, { id: e.id, kind: e.kind, name: e.name, x: round2(e.x), z: round2(e.z), intent: e.intent || null });
+      e.stuck = true;
+    } else {
+      e.stuck = false;
+    }
+    e.stuckFrom = { x: e.x, z: e.z, t: 0 };
+  }
+
   // How far a bot will divert from its objective to fight. Modes may narrow it (CTF runners).
   engageRangeFor(e) {
     for (const c of this.controllers) if (c.engageRangeFor) return c.engageRangeFor(this, e);
@@ -357,9 +389,9 @@ export class World {
         continue;
       }
       if (e.kind === 'bot') {
-        if (live) stepMotion(e, botThink(this, e), dt, this.map);
+        if (live) { const inp = botThink(this, e); stepMotion(e, inp, dt, this.map); this.trackStuck(e, inp, dt); }
       } else if (e.kind === 'mob') {
-        if (live) stepMotion(e, mobThink(this, e, dt), dt, this.map);
+        if (live) { const inp = mobThink(this, e, dt); stepMotion(e, inp, dt, this.map); this.trackStuck(e, inp, dt); }
       } else if (e.kind === 'player') {
         let inp = { dx: 0, dz: 0, jump: false };
         if (e.connected) {
@@ -422,6 +454,8 @@ export class World {
       kills: e.kills, deaths: e.deaths, score: Math.round(e.score), ack: e.ackSeq, rs: round2(e.respawnTimer),
       cr: e.carrying, bf: e.buffMult > 1 ? 1 : 0, ct: e.connected ? 1 : 0,
       cos: e.cosmetics,
+      in: e.kind === 'bot' || e.kind === 'mob' || e.kind === 'boss' ? e.intent || null : undefined,
+      sk: e.stuck ? 1 : 0,
     };
   }
 

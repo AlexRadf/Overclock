@@ -87,3 +87,12 @@ Evidence keys: `t:file` is a test in `tests/`, `smoke:` is a check in `scripts/s
 | Dungeon as PvE, and a separate race against another group | PASS | Dungeon and Dungeon Race queues; t:dungeon-server dungeon and race |
 | Spectator shows which boss each group is on | PASS | `/api/rooms` progress; spectate list and broadcast HUD squad lines; smoke: list and HUD show the boss |
 
+## User feedback, 2026-12-15 (playtest and observing)
+
+| Request | Result | Evidence |
+|---|---|---|
+| Gameplay tests showing what works, what does not, and bugs | PASS | `npm run playtest`; playtest/report.md (6 seeds: 0 bug, 0 balance, 0 AI findings; fixes covered by t:raid and t:modes) |
+| See where things are going over time | PASS | playtest/history.jsonl and the trend table in playtest/report.md |
+| Constantly observe NPCs and players and how they work | PASS | intents and stuck flags in snapshots; `/observe` and `/api/observe` (t:dungeon-server; smoke observer check) |
+| Things running to spectate | PASS | showcase keeps bot dungeon, race, PvP and open-world rooms going (t:dungeon-server showcase); director camera and intent nameplates (smoke) |
+

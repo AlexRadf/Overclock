@@ -188,18 +188,22 @@ export class ModeController {
       const own = w.flags[e.team];
       const enemyFlag = w.flags[e.team === 0 ? 1 : 0];
       const home = { x: w.map.flags[e.team].x, z: w.map.flags[e.team].z };
-      if (e.carrying !== null && e.carrying !== undefined) return home;
-      // Defenders (odd ids) recover their own flag: chase its carrier or touch it where it was dropped.
-      if (own && !own.atHome && isDefender(w, e)) {
+      if (e.carrying !== null && e.carrying !== undefined) return { ...home, label: 'Carrying the flag home' };
+      // Defenders recover their own flag: chase its carrier or touch it where it was dropped. Once our own
+      // carrier is home and waiting (a capture needs our flag home), attackers join the recovery too;
+      // otherwise both carriers sit at home and the match stalls until the time limit.
+      const ourCarrier = enemyFlag && enemyFlag.carrier ? w.entities.get(enemyFlag.carrier) : null;
+      const carrierWaiting = ourCarrier && dist(ourCarrier.x, ourCarrier.z, home.x, home.z) < 6;
+      if (own && !own.atHome && (isDefender(w, e) || carrierWaiting)) {
         const c = own.carrier && w.entities.get(own.carrier);
-        return c ? { x: c.x, z: c.z } : { x: own.x, z: own.z };
+        return c ? { x: c.x, z: c.z, label: `Chasing flag carrier ${c.name}` } : { x: own.x, z: own.z, label: 'Returning our dropped flag' };
       }
       // Attackers go for the enemy flag, or escort the teammate who carries it.
       if (enemyFlag && enemyFlag.carrier) {
         const c = w.entities.get(enemyFlag.carrier);
-        if (c) return { x: c.x, z: c.z };
+        if (c) return { x: c.x, z: c.z, label: `Escorting carrier ${c.name}` };
       }
-      return enemyFlag ? { x: enemyFlag.x, z: enemyFlag.z } : null;
+      return enemyFlag ? { x: enemyFlag.x, z: enemyFlag.z, label: 'Going for the enemy flag' } : null;
     }
     return null;
   }
@@ -208,6 +212,9 @@ export class ModeController {
   engageRangeFor(w, e) {
     if (this.modeId !== 'ctf') return 16;
     if (e.carrying !== null && e.carrying !== undefined) return 3;
+    // While an enemy carries our flag, bots going after him push through the midfield instead of brawling there.
+    const own = w.flags[e.team];
+    if (own && own.carrier) return 6;
     return isDefender(w, e) ? 16 : 6;
   }
 

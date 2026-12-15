@@ -2,6 +2,13 @@
 
 Milestones follow the brief (G0, M0 to M13). Check results are from `npm run verify` on 2026-12-15 unless noted.
 
+## Playtest and observer pass (2026-12-15)
+From feedback asking for gameplay tests that show what works and what does not, and for things to watch running.
+- **Playtest:** `npm run playtest` plays bot matches in every mode over several seeds and reports bugs, balance, pacing and AI findings, with a history and a trend table. Baseline (before fixes): 2 AI and 1 balance finding, CTF matches ending on the time limit 33% of the time, 44 boss cleaves on ranged bots, 7 stuck episodes. After: 0 bug, 0 balance, 0 AI findings; 1 pacing note.
+- **Fixes found by the playtest:** bosses could be shoved into the backline (now unstoppable); shields stacked without limit (capped at half max health); CTF stalemates with both carriers waiting at home (attackers now join the recovery); ranged bots and the medic used blink to close in and got cleaved; Breachers died 2x as often as other classes (melee bots now pull back to heal); mobility casts were not logged; a boss telegraph still winding up when the last boss died crashed the server tick (found by an intermittent test failure; such telegraphs now fizzle).
+- **Watching:** always-on bot PvP and bot open-world rooms join the bot dungeon and race; Booth buttons for each. Director camera (C), bot intents on nameplates (B), stuck markers, a followed-contractor card, and the live observer page `/observe` (`/api/observe`).
+- **Checks:** new tests for unstoppable bosses, cleaves on ranged bots, shield caps, stricter CTF (seeds 1 to 6 all end on the capture limit), private bot PvP and world rooms with intents on `/api/observe`; smoke checks for intent labels, the director and the observer.
+
 ## Feedback pass (2026-12-15)
 From playtest feedback: no explorable lobby or open world, movement snapping to the centre, no bots to watch, dungeon and race mixed together, no way to see a group's progress.
 - **Walkable concourse:** the hub is now a room you walk around with other players. Stations (Class Terminal, Requisitions, Queue Board, Deploy Portal, Broadcast Booth, Gate: Sump Yard) open with E. Every session returns here. This also fixes the "snaps to centre" report: the old hub was a menu whose camera circled the centre.

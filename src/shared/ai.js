@@ -1,4 +1,5 @@
 // Bot and open-world mob decision making. Pure functions of world state. They request actions through the world API.
+// Each think also sets e.intent, a short label of what the bot or mob is trying to do, for spectators and playtests.
 import { dist } from './geometry.js';
 import { CLASSES, CLASS_IDS } from './classes.js';
 import { isEnemy, isSquadTeam } from './teams.js';
@@ -19,7 +20,7 @@ export function botThink(w, e) {
       if (dist(e.x, e.z, a.x, a.z) > 20) continue;
       if (!ally || a.hp / a.maxHp < ally.hp / ally.maxHp) ally = a;
     }
-    if (ally && w.canUse(e, '1')) w.useAbility(e.id, '1', { targetId: ally.id });
+    if (ally && w.canUse(e, '1') && w.useAbility(e.id, '1', { targetId: ally.id }).ok) e.healing = ally.name;
   }
 
   const enemy = w.nearestEnemy(e, 30);
@@ -38,23 +39,48 @@ export function botThink(w, e) {
       else if (def.kind === 'self' && key === '3' && d <= 8) ok = w.useAbility(e.id, key, {}).ok;
       if (ok) break;
     }
-    if (e.abilities.Q && d > 6 && d < 12 && w.canUse(e, 'Q') && w.rng() < 0.05) w.useAbility(e.id, 'Q', {});
+    // Mobility: melee bots use it to close in. Ranged bots never dive; the medic blinks away when caught.
+    if (e.abilities.Q && w.canUse(e, 'Q')) {
+      if (MELEE.has(e.classId) && d > 6 && d < 12 && w.rng() < 0.05) w.useAbility(e.id, 'Q', {});
+      else if (!MELEE.has(e.classId) && d < 3.5 && e.hp < e.maxHp * 0.6) {
+        e.yaw = Math.atan2(e.x - enemy.x, e.z - enemy.z);
+        w.useAbility(e.id, 'Q', {});
+      }
+    }
   }
 
   // Step out of any hostile telegraph first (boss slams, coolant spills, enemy ground casts).
   const away = dodgeTelegraphs(w, e);
-  if (away) return away;
+  if (away) { e.intent = 'Dodging a telegraph'; return away; }
 
   // Modes decide how far a bot strays from its objective to fight (CTF carriers barely do).
   const engageRange = w.engageRangeFor(e);
   let dest = enemy && dist(e.x, e.z, enemy.x, enemy.z) < engageRange ? enemy : w.objectiveFor(e);
   if (!dest) dest = enemy || w.nearestEnemy(e, Infinity);
-  if (!dest) return out;
+  if (!dest) { e.intent = 'Idle: nothing to do'; return out; }
+  e.intent = intentFor(e, dest, enemy);
   // Melee bots close to just outside a boss's body; ranged bots hold at 10m, out of cleave reach.
   const foe = dest === enemy ? enemy : dest.kind === 'boss' ? dest : null;
   const meleeReach = foe && foe.kind === 'boss' ? 1 + foe.radius : 2.2;
   const stopAt = foe ? (MELEE.has(e.classId) ? meleeReach : 10) : dest === w.nearestEnemy(e, Infinity) ? 4 : 0.8;
-  if (dist(e.x, e.z, dest.x, dest.z) > stopAt) return steerTo(w, e, dest);
+  const dd = dist(e.x, e.z, dest.x, dest.z);
+  // Melee damage dealers (not the tank) pull back from a boss when low and return once healed.
+  if (e.classId !== 'juggernaut' && MELEE.has(e.classId)) {
+    if (e.hp < e.maxHp * 0.35) e.retreating = true;
+    else if (e.hp > e.maxHp * 0.75) e.retreating = false;
+  }
+  const pullBack = foe && foe.kind === 'boss' && e.retreating;
+  if (pullBack && dd >= 9) { e.intent = `Waiting for heals, out of ${foe.name}'s reach`; return out; }
+  // Ranged bots back out of a boss's cleave reach rather than standing in it.
+  if (foe && foe.kind === 'boss' && ((!MELEE.has(e.classId) && dd < 7) || (pullBack && dd < 10))) {
+    e.intent = pullBack ? `Pulling back from ${foe.name} to heal` : `Backing off ${foe.name}`;
+    // Path to an open spot 10m out on the bot's side of the boss, so it never backs into a wall.
+    const ux = (e.x - foe.x) / (dd || 1), uz = (e.z - foe.z) / (dd || 1);
+    const b = w.bounds - 1;
+    const spot = { x: Math.max(-b, Math.min(b, foe.x + ux * 10)), z: Math.max(-b, Math.min(b, foe.z + uz * 10)) };
+    return steerTo(w, e, spot);
+  }
+  if (dd > stopAt) return steerTo(w, e, dest);
   return out;
 }
 
@@ -77,9 +103,22 @@ export function dodgeTelegraphs(w, e) {
   return { dx: vx, dz: vz, jump: false };
 }
 
+// What a bot is doing, in words. dest is where it is going (an entity, a capture point or a position).
+function intentFor(e, dest, enemy) {
+  let what;
+  if (dest === enemy || (dest.kind && dest.kind !== 'bot' && dest.kind !== 'player' && dest.id)) what = `Fighting ${dest.name || dest.archetypeName || 'enemy'}`;
+  else if (dest.label) what = dest.label;
+  else if (dest.id && dest.r) what = `Taking point ${dest.id}`;
+  else if (dest.kind === 'bot' || dest.kind === 'player') what = dest.team === e.team ? `Escorting ${dest.name}` : `Hunting ${dest.name}`;
+  else what = 'Moving to objective';
+  if (e.healing) { what = `Healing ${e.healing}; ${what}`; e.healing = null; }
+  return what;
+}
+
 export function mobThink(w, e, dt) {
   const out = { dx: 0, dz: 0, jump: false };
   e.attackCd = Math.max(0, e.attackCd - dt);
+  e.intent = e.returning ? 'Leashing home' : 'Idle at camp';
   if (e.returning) {
     if (dist(e.x, e.z, e.home.x, e.home.z) < 0.8) {
       e.returning = false;
@@ -101,6 +140,7 @@ export function mobThink(w, e, dt) {
     if (best) { t = best; e.target = best.id; }
   }
   if (!t) return out;
+  e.intent = `Chasing ${t.name}`;
   if (dist(e.home.x, e.home.z, t.x, t.z) > e.leash) {
     e.target = null;
     e.returning = true;
@@ -108,6 +148,7 @@ export function mobThink(w, e, dt) {
   }
   const d = dist(e.x, e.z, t.x, t.z);
   if (d <= e.attackRange + t.radius) {
+    e.intent = `Attacking ${t.name}`;
     if (e.attackCd <= 0) {
       e.attackCd = e.attackInterval;
       w.damage(e, t, e.attack, { id: 'claw', name: e.archetypeName });

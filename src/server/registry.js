@@ -20,6 +20,7 @@ export function summary(room) {
     state: room.world ? room.world.matchState : 'none', ended: !!room.ended,
     botOnly: !!room.botOnly, showcase: room.showcase || null, progress,
     race: room.race ? room.race.describe() : null,
+    stuckNow: room.world ? [...room.world.entities.values()].filter((e) => e.stuck && e.alive).length : 0,
   };
 }
 

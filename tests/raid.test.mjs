@@ -90,6 +90,23 @@ test('clearing every boss records a clear time for the team', () => {
   assert.equal(top[0].members.length, 3);
 });
 
+test('a slam or coolant spill still winding up when the last boss dies fizzles instead of crashing the tick', () => {
+  const { w, raid, party } = raidWorld();
+  for (const p of party) p.invulnerable = true;
+  steps(w, 40);
+  w.damage(party[0], raid.boss, 1e9, { id: 'test', name: 'test' });
+  steps(w, 40);
+  const boss = raid.boss;
+  raid.hazard(w, boss);
+  boss.phase = 3; boss.attacks = 2; raid.attack(w, boss, raid.bossDef);
+  assert.ok(w.telegraphs.some((t) => t.owner === boss.id), 'a telegraph is winding up');
+  w.damage(party[0], boss, 1e9, { id: 'test', name: 'test' });
+  assert.equal(w.matchState, 'cleared');
+  const hazards = countEvents(w, 'hazard');
+  assert.doesNotThrow(() => steps(w, 60));
+  assert.equal(countEvents(w, 'hazard'), hazards, 'the dead boss\'s spill does not land');
+});
+
 test('the leaderboard keeps the best time per team and sorts by time', () => {
   const lb = new Leaderboard();
   lb.record({ key: 'k', team: 'A', time: 50 });
@@ -128,6 +145,35 @@ test('bosses target bots: a squad of four bots clears the whole chain on its own
     assert.equal(d.bots, 4);
     assert.equal(d.bossesDown, 2);
   }
+});
+
+test('bosses cannot be shoved or stunned, so they stay put on their spot', () => {
+  const w = botWorld('vault', 6);
+  const raid = new RaidController({ team: 2 });
+  w.addController(raid);
+  const jug = w.spawnEntity({ name: 'J', team: 2, kind: 'player', classId: 'juggernaut', x: 0, z: -3 });
+  const { x, z } = raid.boss;
+  w.shove(raid.boss, jug.x, jug.z, 4);
+  w.stunEnt(raid.boss, 2);
+  assert.deepEqual([raid.boss.x, raid.boss.z], [x, z], 'not moved');
+  assert.equal(raid.boss.stun, 0, 'not stunned');
+  const mob = w.spawnEntity({ name: 'm', team: -1, kind: 'mob', archetype: 'grunt', x: 5, z: 5 });
+  w.shove(mob, 5, 3, 2);
+  assert.ok(mob.z > 5, 'ordinary enemies are still shoved');
+});
+
+test('ranged and healer bots stay out of the boss cleave', () => {
+  let cleaved = 0;
+  for (const seed of [1, 2, 3]) {
+    const w = botWorld('vault', seed);
+    const raid = new RaidController({ team: 2 });
+    w.addController(raid);
+    addBots(w, 2, 4);
+    raid.start(w);
+    for (let i = 0; i < 20 * 300 && !raid.cleared; i++) w.step();
+    cleaved += w.log.items.filter((e) => e.type === 'hit' && e.weapon === 'cleave' && ['medic', 'gunner'].includes(w.entities.get(e.dst)?.classId)).length;
+  }
+  assert.ok(cleaved <= 2, `ranged bots cleaved ${cleaved} times over three runs`);
 });
 
 test('a squad of dead bots is a wipe', () => {

@@ -267,7 +267,8 @@ async function refreshRooms() {
       const who = r.botOnly ? `bot run &middot; ${r.bots} bots` : `${r.humans} human(s) &middot; ${r.bots} bot(s)`;
       const race = r.race ? `<span class="progress">${esc(r.race.state === 'countdown' ? 'Countdown' : r.race.state === 'won' ? `${r.race.winner} won` : 'Race on')}</span>` : '';
       const prog = (r.progress || []).map((p) => `<span class="progress">${progressLine(p)}</span>`).join('');
-      return `<div class="item" data-room-kind="${r.kind}"><div>${KIND_LABEL[r.kind] || r.kind} &middot; ${esc(r.title)}<small>${who} &middot; ${r.state}</small>${race}${prog}</div><button data-spectate="${r.roomId}">Spectate</button></div>`;
+      const stuck = r.stuckNow ? `<span class="progress stuck">${r.stuckNow} stuck right now</span>` : '';
+      return `<div class="item" data-room-kind="${r.kind}"><div>${KIND_LABEL[r.kind] || r.kind} &middot; ${esc(r.title)}<small>${who} &middot; ${r.state}</small>${race}${prog}${stuck}</div><button data-spectate="${r.roomId}">Spectate</button></div>`;
     }).join('');
   } catch (e) {
     list.innerHTML = '<div class="tag">Could not reach the server.</div>';
@@ -373,6 +374,8 @@ function boot() {
   $('rooms-refresh').addEventListener('click', refreshRooms);
   $('watch-bot-raid').addEventListener('click', () => watchBotRun('raid'));
   $('watch-bot-race').addEventListener('click', () => watchBotRun('race'));
+  $('watch-bot-pvp').addEventListener('click', () => watchBotRun('pvp'));
+  $('watch-bot-world').addEventListener('click', () => watchBotRun('world'));
   $('talent-select').addEventListener('change', playLoadoutChange);
   $('variant-select').addEventListener('change', playLoadoutChange);
   $('trim-select').addEventListener('change', playLoadoutChange);

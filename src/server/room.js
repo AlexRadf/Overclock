@@ -119,7 +119,7 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
       this.log.add('raid_start', this.world.time, { team: this.teamName, players: this.humanCount(), bots: this.botCount() });
     }
 
-    setupWorld() {
+    setupWorld(options = {}) {
       this.map = MAPS.sump_yard;
       this.slots = WORLD_MAX;
       this.world = new World({ map: this.map, rng: this.rng, log: this.log });
@@ -131,6 +131,8 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
           this.world.spawnEntity({ name: s.archetype, team: -1, kind: 'mob', archetype: s.archetype, x: s.x + Math.cos(a) * 2.5, z: s.z + Math.sin(a) * 2.5 });
         }
       }
+      // A bot-run zone gets bot contractors hunting the monster camps, so there is something to watch.
+      if (this.botOnly) for (let i = 0; i < Math.max(1, Math.min(6, Number(options.bots) || 3)); i++) this.addBot(2);
     }
 
     registerHandlers() {
@@ -330,11 +332,11 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
     }
 
     title() {
-      if (this.kind === 'pvp') return MODES[this.modeId].name;
+      if (this.kind === 'pvp') return `${MODES[this.modeId].name}${this.botOnly ? ': bot match' : ''}`;
       if (this.kind === 'raid') return `Dungeon: ${this.teamName}`;
       if (this.kind === 'race') return `Dungeon Race: ${this.race.raids.map((r) => r.teamName).join(' vs ')}`;
       if (this.kind === 'hub') return this.map.name;
-      return `Open World: ${this.map.name}`;
+      return `Open World: ${this.map.name}${this.botOnly ? ' (bot contractors)' : ''}`;
     }
   };
 }
