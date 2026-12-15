@@ -20,7 +20,7 @@ export const RAID_RULES = {
 };
 
 export class RaidController {
-  constructor({ bosses = RAID_BOSSES, teamName = 'Contract Party', leaderboard = null, rules = RAID_RULES } = {}) {
+  constructor({ bosses = RAID_BOSSES, teamName = 'Contract Party', leaderboard = null, rules = RAID_RULES, race = null } = {}) {
     this.bosses = bosses;
     this.teamName = teamName;
     this.leaderboard = leaderboard;
@@ -33,6 +33,10 @@ export class RaidController {
     this.clearTime = null;
     this.w = null;
     this.phaseLog = [];
+    // Race mode: the squad enters the open race round; the first squad to clear every boss wins it.
+    this.race = race;
+    this.raceRound = race ? race.enter(teamName) : null;
+    this.raceResult = null;
   }
 
   get bossDef() { return this.bosses[this.bossIndex]; }
@@ -170,6 +174,10 @@ export class RaidController {
     w.matchState = 'cleared';
     this.recordTime('raid_clear', this.clearTime, w);
     w.log.add('raid_clear', w.time, { attempt: this.attempt, clearTime: Math.round(this.clearTime * 100) / 100, team: this.teamName });
+    if (this.race) {
+      this.raceResult = this.race.clear(this.raceRound, this.teamName, this.clearTime);
+      w.log.add('race_finish', w.time, { round: this.raceRound, team: this.teamName, place: this.raceResult.place, winner: this.raceResult.winner });
+    }
   }
 
   recordTime(key, time, w) {
@@ -201,6 +209,7 @@ export class RaidController {
       attempt: this.attempt, wipes: this.wipes,
       clearTime: this.clearTime,
       raidTime: Math.round((w.time - this.attemptStart) * 100) / 100,
+      race: this.race ? { round: this.raceRound, winner: this.race.winnerOf(this.raceRound), place: this.raceResult ? this.raceResult.place : null } : null,
     };
   }
 }

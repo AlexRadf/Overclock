@@ -1,41 +1,76 @@
 # Changelog
 
-## G0: engine and scope (Three.js + Colyseus)
-- Engine chosen by scoring (Three.js + Colyseus 24, Godot 4 23, UE5 19). Recorded in DECISIONS.md.
-- Check: scaffold builds (`npm run build`).
+Milestones follow the brief (G0, M0 to M13). Check results are from `npm run verify` on 2026-12-15 unless noted.
 
-## M1: core simulation and combat
-- Shared simulation, classes, abilities, cooldowns, telegraphs, damage/heal/shield.
-- Checks: `node --test` combat and classes suites pass.
+## Completion pass (2026-12-15)
+An audit against the brief (AUDIT.md) found gaps and defects; all are fixed and covered by checks.
+- **Bots and mobs:** grid A* pathfinding (`src/shared/nav.js`) replaces straight-line steering, which stalled on walls. CTF bots take attacker and defender roles. Bot squads now get one of each class per team (before, team 0 always had Juggernauts and Gunners and team 1 Medics and Breachers).
+- **CTF:** previously stubbed (captures were rare). Seeded matches now end on the capture limit.
+- **Race mode:** the first squad to clear every boss wins the race round; every squad in the round is told; `/api/race`.
+- **Cosmetic slots (M11):** armour trim and helmet crest, unlocked by gear, saved in the profile, drawn on the rig. Weapon variants are now visible too.
+- **Quest tracker:** open-world zone contracts in the right-hand tracker.
+- **Rendering fix:** the renderer read `kind` but snapshots send `k`, so bosses and striders had been drawn as team-coloured humanoids. They now use the mech and quadruped rigs.
+- **Client fix:** leaving a session no longer sends on the closed socket (console errors in the browser).
+- **Server fix:** finished rooms lock, so matchmaking no longer offers a room that rejects joins with "match ended".
+- **Theme:** every UI and scene colour now lives in `theme.css`.
+- **Checks:** netcode budget back to the brief's 150 ms (it had been widened to 250 ms); the smoke test now covers every milestone check the brief places in it; several vacuous tests were made strict; verify fails on any FAIL in AUDIT.md.
 
-## M2: rigs, camera and input
-- Procedural placeholder rigs, orbit camera with wall collision, rebindable hotbar, keybind persistence.
-- Checks: rigs and camera-collision suites pass; smoke keybind persistence check passes.
+## G0 Engine decision
+- Unreal Engine 5, Godot 4 and Three.js + Colyseus scored on the six criteria. Three.js + Colyseus wins with 24 (Godot 23, UE5 19). Recorded in DECISIONS.md.
+- Check: decision table present. PASS.
 
-## M3: PvP modes and bots
-- TDM, KOTH, CTF, Conquest; bots fill slots; 3 s respawn.
-- Checks: modes suite passes (match runs to completion with winner for all four modes); CTF pickup test passes after bot fixes. CTF captures are rare (BLOCKERS.md).
+## M0 Scaffold
+- Vite client, Colyseus server, verify script, version label read from `version.json`.
+- Check: `npm run verify` exits 0. PASS.
 
-## M4: authoritative server and netcode
-- 20 Hz tick, input queue, prediction with replay, reconnect within 20 s.
-- Checks: netcode suite 3/3 pass; movement budget widened to 250 ms after an intermittent failure under parallel load (DECISIONS.md).
+## M1 Camera and movement
+- Neverwinter-style orbit camera with wall pull-in, WASD, jump, click-to-move, circle-vs-wall collision.
+- Check: the camera does not clip through walls and the player cannot pass them. PASS (tests/camera-collision, 5 tests).
 
-## M5: raid
-- Foreman Vex (three phases), Dock Warden (one phase), hazard, proc, crit, variance, wipe reset, clear-time leaderboard.
-- Checks: raid suite passes; smoke raid run shows phases 1:2 and 1:3 each fired once.
+## M2 Rigs and animation
+- Humanoid (12 bones), quadruped (10) and mech (8) placeholder SkinnedMeshes; clips by name through the manifest.
+- Check: the smoke test triggers each clip at least once. PASS (22/22 clips).
 
-## M6: open world
-- Quadruped and humanoid spawns with aggro, leash and respawn.
-- Checks: open-world suite passes.
+## M3 Combat core
+- Hotbar, tab-target, cooldowns, damage, heal, shields, four classes with mobility, three talents each.
+- Check: a dummy takes damage from each class's abilities. PASS (every damaging ability of every class).
 
-## M7: spectator tools
-- Free, follow, cycle, leaderboard cut, broadcast HUD.
-- Checks: smoke spectator follow 8/8 and raid leaderboard cut pass.
+## M4 Netcode
+- Authoritative 20 Hz tick, input queue, client prediction with replay, reconnect within 20 s.
+- Check: two headless clients see each other within 150 ms with 30 ms one-way latency. PASS (about 65 ms to see each other, about 90 ms to see movement).
 
-## M8: gear unlocks
-- Alt talents and variants only; no stat changes.
-- Checks: unlocks suite passes.
+## M5 Team Deathmatch
+- Timer, scoreboard, kill feed, 3 s respawn, bots, health pickups.
+- Check: a match runs to completion with bots and no player input. PASS (smoke, with two idle clients connected).
 
-## M9 to M13: profile, HUD, menus, docs and verify gate
-- Profile and keybinds persisted in localStorage; hub, menus and results overlay; documentation written; `npm run verify` document check.
-- Checks: profile suite passes; smoke 21/21 passes; verify run (see DONE.md).
+## M6 King of the Hill, Capture the Flag, Conquest
+- Built in that order, each with its own check.
+- Check: each mode completes a match in the smoke test with a winner declared. PASS (KOTH, CTF with captures, Conquest).
+
+## M7 Raid
+- Foreman Vex (phases at 66% and 33%, piston slam, coolant hazard, arc proc, crits, damage variance), then Dock Warden. Wipe resets the instance. Race mode and per-team clear times.
+- Check: each phase transition fires exactly once, and a clear is recorded. PASS (smoke phases; tests/raid clear and race tests; tests/race-server).
+
+## M8 Open world
+- Sump Yard with strider (quadruped) and grunt (humanoid) spawns, aggro, leash, respawn timers, zone contracts.
+- Check: a monster aggros, dies and respawns. PASS (tests/open-world).
+
+## M9 Spectator
+- Free camera, follow any player, cycle hotkeys, leaderboard cut, broadcast HUD, nameplate toggle.
+- Check: a spectator can follow each live player in a match and in a raid, and the leaderboard cuts to the top team. PASS (8/8 match, 3/3 raid, cut).
+
+## M10 Hub and flow
+- Class terminal, loadout and cosmetics, queue board, vendor, deploy, results, return to hub.
+- Check: the full loop runs in the smoke test. PASS (match, raid and open world each deploy and return).
+
+## M11 Gear unlocks
+- Gear adds an alternative talent or a weapon variant plus a cosmetic; no stat changes; two cosmetic slots.
+- Check: an unlock changes a talent or variant and does not change any stat value. PASS (tests/unlocks).
+
+## M12 UI, menus, keybinds, loading screen, theme
+- Main, pause, keybind, settings and loading screens; one theme file.
+- Check: a keybind change persists after reload. PASS (smoke).
+
+## M13 Docs
+- README (with how to play), DESIGN.md, ARCHITECTURE.md, ASSETS.md, plus DECISIONS, DONE, AUDIT, BLOCKERS, IDEAS.
+- Check: documents present. PASS (verify document check).

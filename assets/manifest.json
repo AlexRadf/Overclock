@@ -2,46 +2,364 @@
   "version": 1,
   "note": "Every slot lists its final path. status 'placeholder' means the code uses a generated stand-in. Swap in a real file and set status 'final' (see ASSETS.md).",
   "slots": [
-    { "id": "rig.humanoid", "type": "rig", "bones": 12, "status": "placeholder", "path": "assets/rigs/humanoid.glb" },
-    { "id": "rig.quadruped", "type": "rig", "bones": 10, "status": "placeholder", "path": "assets/rigs/quadruped.glb" },
-    { "id": "rig.mech", "type": "rig", "bones": 8, "status": "placeholder", "path": "assets/rigs/mech.glb" },
-    { "id": "anim.humanoid.idle", "type": "anim", "rig": "humanoid", "clip": "idle", "status": "placeholder", "path": "assets/anim/humanoid/idle.glb" },
-    { "id": "anim.humanoid.walk", "type": "anim", "rig": "humanoid", "clip": "walk", "status": "placeholder", "path": "assets/anim/humanoid/walk.glb" },
-    { "id": "anim.humanoid.run", "type": "anim", "rig": "humanoid", "clip": "run", "status": "placeholder", "path": "assets/anim/humanoid/run.glb" },
-    { "id": "anim.humanoid.attack", "type": "anim", "rig": "humanoid", "clip": "attack", "status": "placeholder", "path": "assets/anim/humanoid/attack.glb" },
-    { "id": "anim.humanoid.cast", "type": "anim", "rig": "humanoid", "clip": "cast", "status": "placeholder", "path": "assets/anim/humanoid/cast.glb" },
-    { "id": "anim.humanoid.hit", "type": "anim", "rig": "humanoid", "clip": "hit", "status": "placeholder", "path": "assets/anim/humanoid/hit.glb" },
-    { "id": "anim.humanoid.die", "type": "anim", "rig": "humanoid", "clip": "die", "status": "placeholder", "path": "assets/anim/humanoid/die.glb" },
-    { "id": "anim.humanoid.mobility", "type": "anim", "rig": "humanoid", "clip": "mobility", "status": "placeholder", "path": "assets/anim/humanoid/mobility.glb" },
-    { "id": "anim.quadruped.idle", "type": "anim", "rig": "quadruped", "clip": "idle", "status": "placeholder", "path": "assets/anim/quadruped/idle.glb" },
-    { "id": "anim.quadruped.walk", "type": "anim", "rig": "quadruped", "clip": "walk", "status": "placeholder", "path": "assets/anim/quadruped/walk.glb" },
-    { "id": "anim.quadruped.run", "type": "anim", "rig": "quadruped", "clip": "run", "status": "placeholder", "path": "assets/anim/quadruped/run.glb" },
-    { "id": "anim.quadruped.attack", "type": "anim", "rig": "quadruped", "clip": "attack", "status": "placeholder", "path": "assets/anim/quadruped/attack.glb" },
-    { "id": "anim.quadruped.cast", "type": "anim", "rig": "quadruped", "clip": "cast", "status": "placeholder", "path": "assets/anim/quadruped/cast.glb" },
-    { "id": "anim.quadruped.hit", "type": "anim", "rig": "quadruped", "clip": "hit", "status": "placeholder", "path": "assets/anim/quadruped/hit.glb" },
-    { "id": "anim.quadruped.die", "type": "anim", "rig": "quadruped", "clip": "die", "status": "placeholder", "path": "assets/anim/quadruped/die.glb" },
-    { "id": "anim.mech.idle", "type": "anim", "rig": "mech", "clip": "idle", "status": "placeholder", "path": "assets/anim/mech/idle.glb" },
-    { "id": "anim.mech.walk", "type": "anim", "rig": "mech", "clip": "walk", "status": "placeholder", "path": "assets/anim/mech/walk.glb" },
-    { "id": "anim.mech.run", "type": "anim", "rig": "mech", "clip": "run", "status": "placeholder", "path": "assets/anim/mech/run.glb" },
-    { "id": "anim.mech.attack", "type": "anim", "rig": "mech", "clip": "attack", "status": "placeholder", "path": "assets/anim/mech/attack.glb" },
-    { "id": "anim.mech.cast", "type": "anim", "rig": "mech", "clip": "cast", "status": "placeholder", "path": "assets/anim/mech/cast.glb" },
-    { "id": "anim.mech.hit", "type": "anim", "rig": "mech", "clip": "hit", "status": "placeholder", "path": "assets/anim/mech/hit.glb" },
-    { "id": "anim.mech.die", "type": "anim", "rig": "mech", "clip": "die", "status": "placeholder", "path": "assets/anim/mech/die.glb" },
-    { "id": "model.kit.wall_straight", "type": "model", "status": "placeholder", "code": "src/art/kit/wall_straight.js", "path": "assets/models/kit/wall_straight.glb" },
-    { "id": "model.kit.floor_tile", "type": "model", "status": "placeholder", "code": "src/art/kit/floor_tile.js", "path": "assets/models/kit/floor_tile.glb" },
-    { "id": "model.kit.pillar", "type": "model", "status": "placeholder", "code": "src/art/kit/pillar.js", "path": "assets/models/kit/pillar.glb" },
-    { "id": "model.kit.arena_ring", "type": "model", "status": "placeholder", "code": "src/art/kit/arena_ring.js", "path": "assets/models/kit/arena_ring.glb" },
-    { "id": "model.kit.control_point", "type": "model", "status": "placeholder", "code": "src/art/kit/control_point.js", "path": "assets/models/kit/control_point.glb" },
-    { "id": "model.kit.flag_base", "type": "model", "status": "placeholder", "code": "src/art/kit/flag_base.js", "path": "assets/models/kit/flag_base.glb" },
-    { "id": "model.kit.sign_panel", "type": "model", "status": "placeholder", "code": "src/art/kit/sign_panel.js", "path": "assets/models/kit/sign_panel.glb" },
-    { "id": "model.kit.terminal", "type": "model", "status": "placeholder", "code": "src/art/kit/terminal.js", "path": "assets/models/kit/terminal.glb" },
-    { "id": "model.kit.portal", "type": "model", "status": "placeholder", "code": "src/art/kit/portal.js", "path": "assets/models/kit/portal.glb" },
-    { "id": "model.kit.spawn_pad", "type": "model", "status": "placeholder", "code": "src/art/kit/spawn_pad.js", "path": "assets/models/kit/spawn_pad.glb" },
-    { "id": "model.kit.dungeon_gate", "type": "model", "status": "placeholder", "code": "src/art/kit/dungeon_gate.js", "path": "assets/models/kit/dungeon_gate.glb" },
-    { "id": "texture.logo.helix", "type": "texture", "status": "placeholder", "path": "assets/textures/logo_helix.png" },
-    { "id": "texture.logo.vantage", "type": "texture", "status": "placeholder", "path": "assets/textures/logo_vantage.png" },
-    { "id": "sound.beep.hit", "type": "sound", "status": "placeholder", "path": "assets/sounds/beep_hit.ogg" },
-    { "id": "sound.beep.kill", "type": "sound", "status": "placeholder", "path": "assets/sounds/beep_kill.ogg" },
-    { "id": "sound.beep.ui", "type": "sound", "status": "placeholder", "path": "assets/sounds/beep_ui.ogg" }
+    {
+      "id": "rig.humanoid",
+      "type": "rig",
+      "bones": 12,
+      "status": "placeholder",
+      "path": "assets/rigs/humanoid.glb"
+    },
+    {
+      "id": "rig.quadruped",
+      "type": "rig",
+      "bones": 10,
+      "status": "placeholder",
+      "path": "assets/rigs/quadruped.glb"
+    },
+    {
+      "id": "rig.mech",
+      "type": "rig",
+      "bones": 8,
+      "status": "placeholder",
+      "path": "assets/rigs/mech.glb"
+    },
+    {
+      "id": "anim.humanoid.idle",
+      "type": "anim",
+      "rig": "humanoid",
+      "clip": "idle",
+      "status": "placeholder",
+      "path": "assets/anim/humanoid/idle.glb"
+    },
+    {
+      "id": "anim.humanoid.walk",
+      "type": "anim",
+      "rig": "humanoid",
+      "clip": "walk",
+      "status": "placeholder",
+      "path": "assets/anim/humanoid/walk.glb"
+    },
+    {
+      "id": "anim.humanoid.run",
+      "type": "anim",
+      "rig": "humanoid",
+      "clip": "run",
+      "status": "placeholder",
+      "path": "assets/anim/humanoid/run.glb"
+    },
+    {
+      "id": "anim.humanoid.attack",
+      "type": "anim",
+      "rig": "humanoid",
+      "clip": "attack",
+      "status": "placeholder",
+      "path": "assets/anim/humanoid/attack.glb"
+    },
+    {
+      "id": "anim.humanoid.cast",
+      "type": "anim",
+      "rig": "humanoid",
+      "clip": "cast",
+      "status": "placeholder",
+      "path": "assets/anim/humanoid/cast.glb"
+    },
+    {
+      "id": "anim.humanoid.hit",
+      "type": "anim",
+      "rig": "humanoid",
+      "clip": "hit",
+      "status": "placeholder",
+      "path": "assets/anim/humanoid/hit.glb"
+    },
+    {
+      "id": "anim.humanoid.die",
+      "type": "anim",
+      "rig": "humanoid",
+      "clip": "die",
+      "status": "placeholder",
+      "path": "assets/anim/humanoid/die.glb"
+    },
+    {
+      "id": "anim.humanoid.mobility",
+      "type": "anim",
+      "rig": "humanoid",
+      "clip": "mobility",
+      "status": "placeholder",
+      "path": "assets/anim/humanoid/mobility.glb"
+    },
+    {
+      "id": "anim.quadruped.idle",
+      "type": "anim",
+      "rig": "quadruped",
+      "clip": "idle",
+      "status": "placeholder",
+      "path": "assets/anim/quadruped/idle.glb"
+    },
+    {
+      "id": "anim.quadruped.walk",
+      "type": "anim",
+      "rig": "quadruped",
+      "clip": "walk",
+      "status": "placeholder",
+      "path": "assets/anim/quadruped/walk.glb"
+    },
+    {
+      "id": "anim.quadruped.run",
+      "type": "anim",
+      "rig": "quadruped",
+      "clip": "run",
+      "status": "placeholder",
+      "path": "assets/anim/quadruped/run.glb"
+    },
+    {
+      "id": "anim.quadruped.attack",
+      "type": "anim",
+      "rig": "quadruped",
+      "clip": "attack",
+      "status": "placeholder",
+      "path": "assets/anim/quadruped/attack.glb"
+    },
+    {
+      "id": "anim.quadruped.cast",
+      "type": "anim",
+      "rig": "quadruped",
+      "clip": "cast",
+      "status": "placeholder",
+      "path": "assets/anim/quadruped/cast.glb"
+    },
+    {
+      "id": "anim.quadruped.hit",
+      "type": "anim",
+      "rig": "quadruped",
+      "clip": "hit",
+      "status": "placeholder",
+      "path": "assets/anim/quadruped/hit.glb"
+    },
+    {
+      "id": "anim.quadruped.die",
+      "type": "anim",
+      "rig": "quadruped",
+      "clip": "die",
+      "status": "placeholder",
+      "path": "assets/anim/quadruped/die.glb"
+    },
+    {
+      "id": "anim.mech.idle",
+      "type": "anim",
+      "rig": "mech",
+      "clip": "idle",
+      "status": "placeholder",
+      "path": "assets/anim/mech/idle.glb"
+    },
+    {
+      "id": "anim.mech.walk",
+      "type": "anim",
+      "rig": "mech",
+      "clip": "walk",
+      "status": "placeholder",
+      "path": "assets/anim/mech/walk.glb"
+    },
+    {
+      "id": "anim.mech.run",
+      "type": "anim",
+      "rig": "mech",
+      "clip": "run",
+      "status": "placeholder",
+      "path": "assets/anim/mech/run.glb"
+    },
+    {
+      "id": "anim.mech.attack",
+      "type": "anim",
+      "rig": "mech",
+      "clip": "attack",
+      "status": "placeholder",
+      "path": "assets/anim/mech/attack.glb"
+    },
+    {
+      "id": "anim.mech.cast",
+      "type": "anim",
+      "rig": "mech",
+      "clip": "cast",
+      "status": "placeholder",
+      "path": "assets/anim/mech/cast.glb"
+    },
+    {
+      "id": "anim.mech.hit",
+      "type": "anim",
+      "rig": "mech",
+      "clip": "hit",
+      "status": "placeholder",
+      "path": "assets/anim/mech/hit.glb"
+    },
+    {
+      "id": "anim.mech.die",
+      "type": "anim",
+      "rig": "mech",
+      "clip": "die",
+      "status": "placeholder",
+      "path": "assets/anim/mech/die.glb"
+    },
+    {
+      "id": "model.kit.wall_straight",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/art/kit/wall_straight.js",
+      "path": "assets/models/kit/wall_straight.glb"
+    },
+    {
+      "id": "model.kit.floor_tile",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/art/kit/floor_tile.js",
+      "path": "assets/models/kit/floor_tile.glb"
+    },
+    {
+      "id": "model.kit.pillar",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/art/kit/pillar.js",
+      "path": "assets/models/kit/pillar.glb"
+    },
+    {
+      "id": "model.kit.arena_ring",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/art/kit/arena_ring.js",
+      "path": "assets/models/kit/arena_ring.glb"
+    },
+    {
+      "id": "model.kit.control_point",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/art/kit/control_point.js",
+      "path": "assets/models/kit/control_point.glb"
+    },
+    {
+      "id": "model.kit.flag_base",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/art/kit/flag_base.js",
+      "path": "assets/models/kit/flag_base.glb"
+    },
+    {
+      "id": "model.kit.sign_panel",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/art/kit/sign_panel.js",
+      "path": "assets/models/kit/sign_panel.glb"
+    },
+    {
+      "id": "model.kit.terminal",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/art/kit/terminal.js",
+      "path": "assets/models/kit/terminal.glb"
+    },
+    {
+      "id": "model.kit.portal",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/art/kit/portal.js",
+      "path": "assets/models/kit/portal.glb"
+    },
+    {
+      "id": "model.kit.spawn_pad",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/art/kit/spawn_pad.js",
+      "path": "assets/models/kit/spawn_pad.glb"
+    },
+    {
+      "id": "model.kit.dungeon_gate",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/art/kit/dungeon_gate.js",
+      "path": "assets/models/kit/dungeon_gate.glb"
+    },
+    {
+      "id": "texture.logo.helix",
+      "type": "texture",
+      "status": "placeholder",
+      "path": "assets/textures/logo_helix.png"
+    },
+    {
+      "id": "texture.logo.vantage",
+      "type": "texture",
+      "status": "placeholder",
+      "path": "assets/textures/logo_vantage.png"
+    },
+    {
+      "id": "sound.beep.hit",
+      "type": "sound",
+      "status": "placeholder",
+      "path": "assets/sounds/beep_hit.ogg"
+    },
+    {
+      "id": "sound.beep.kill",
+      "type": "sound",
+      "status": "placeholder",
+      "path": "assets/sounds/beep_kill.ogg"
+    },
+    {
+      "id": "sound.beep.ui",
+      "type": "sound",
+      "status": "placeholder",
+      "path": "assets/sounds/beep_ui.ogg"
+    },
+    {
+      "id": "model.weapon.standard",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/client/render/actors.js",
+      "path": "assets/models/weapons/standard.glb"
+    },
+    {
+      "id": "model.weapon.prism",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/client/render/actors.js",
+      "path": "assets/models/weapons/prism.glb"
+    },
+    {
+      "id": "model.weapon.sawblade",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/client/render/actors.js",
+      "path": "assets/models/weapons/sawblade.glb"
+    },
+    {
+      "id": "model.cosmetic.trim_triage",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/client/render/actors.js",
+      "path": "assets/models/cosmetics/trim_triage.glb"
+    },
+    {
+      "id": "model.cosmetic.trim_prism",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/client/render/actors.js",
+      "path": "assets/models/cosmetics/trim_prism.glb"
+    },
+    {
+      "id": "model.cosmetic.crest_fin",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/client/render/actors.js",
+      "path": "assets/models/cosmetics/crest_fin.glb"
+    },
+    {
+      "id": "model.cosmetic.crest_antenna",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/client/render/actors.js",
+      "path": "assets/models/cosmetics/crest_antenna.glb"
+    },
+    {
+      "id": "sound.beep.death",
+      "type": "sound",
+      "status": "placeholder",
+      "path": "assets/sounds/beep_death.ogg"
+    }
   ]
 }

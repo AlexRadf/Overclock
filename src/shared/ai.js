@@ -1,17 +1,11 @@
 // Bot and open-world mob decision making. Pure functions of world state. They request actions through the world API.
 import { dist } from './geometry.js';
-import { CLASSES } from './classes.js';
+import { CLASSES, CLASS_IDS } from './classes.js';
 import { isEnemy } from './teams.js';
+import { steerTo } from './nav.js';
 
 const MELEE = new Set(['juggernaut', 'breacher']);
 const isPlayer = (e) => e.kind === 'player' || e.kind === 'bot';
-
-function dirTo(from, to) {
-  const dx = to.x - from.x, dz = to.z - from.z;
-  const d = Math.hypot(dx, dz);
-  if (d < 1e-6) return { dx: 0, dz: 0, jump: false };
-  return { dx: dx / d, dz: dz / d, jump: false };
-}
 
 export function botThink(w, e) {
   const out = { dx: 0, dz: 0, jump: false };
@@ -47,30 +41,13 @@ export function botThink(w, e) {
     if (e.abilities.Q && d > 6 && d < 12 && w.canUse(e, 'Q') && w.rng() < 0.05) w.useAbility(e.id, 'Q', {});
   }
 
-  // A flag carrier runs for home; it only fights enemies that are already close.
-  const carrying = e.carrying !== null && e.carrying !== undefined;
-  const engageRange = carrying ? 3 : 16;
+  // Modes decide how far a bot strays from its objective to fight (CTF carriers barely do).
+  const engageRange = w.engageRangeFor(e);
   let dest = enemy && dist(e.x, e.z, enemy.x, enemy.z) < engageRange ? enemy : w.objectiveFor(e);
   if (!dest) dest = enemy || w.nearestEnemy(e, Infinity);
   if (!dest) return out;
   const stopAt = dest === enemy ? (MELEE.has(e.classId) ? 2.2 : 10) : dest === w.nearestEnemy(e, Infinity) ? 4 : 0.8;
-  if (dist(e.x, e.z, dest.x, dest.z) > stopAt) {
-    // Bots steer straight with no pathfinding. If they make no progress for a
-    // second, sidestep perpendicular to the goal for a short burst.
-    const p = e.botProbe || (e.botProbe = { x: e.x, z: e.z, t: 0, side: 1, sideT: 0 });
-    p.t += 0.05;
-    if (p.sideT > 0) {
-      p.sideT -= 0.05;
-      const d = dist(e.x, e.z, dest.x, dest.z) || 1;
-      const px = -(dest.z - e.z) / d * p.side, pz = (dest.x - e.x) / d * p.side;
-      return { dx: px, dz: pz, jump: false };
-    }
-    if (p.t >= 1) {
-      if (dist(e.x, e.z, p.x, p.z) < 0.5) { p.sideT = 0.8; p.side = -p.side; }
-      p.x = e.x; p.z = e.z; p.t = 0;
-    }
-    return dirTo(e, dest);
-  }
+  if (dist(e.x, e.z, dest.x, dest.z) > stopAt) return steerTo(w, e, dest);
   return out;
 }
 
@@ -84,7 +61,7 @@ export function mobThink(w, e, dt) {
       e.target = null;
       return out;
     }
-    return dirTo(e, e.home);
+    return steerTo(w, e, e.home);
   }
   let t = e.target ? w.entities.get(e.target) : null;
   if (t && !t.alive) t = null;
@@ -111,5 +88,13 @@ export function mobThink(w, e, dt) {
     }
     return out;
   }
-  return dirTo(e, t);
+  return steerTo(w, e, t);
+}
+
+// Class for the next bot on a team: cycles through every class within that team, so a
+// full team of four bots fields one of each.
+export function botClassFor(w, team) {
+  let n = 0;
+  for (const e of w.entities.values()) if ((e.kind === 'bot' || e.kind === 'player') && e.team === team) n++;
+  return CLASS_IDS[n % CLASS_IDS.length];
 }

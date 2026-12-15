@@ -12,7 +12,7 @@ import { build as buildPillar } from '../../art/kit/pillar.js';
 import { build as buildPortal } from '../../art/kit/portal.js';
 import { build as buildTerminal } from '../../art/kit/terminal.js';
 import { build as buildSign } from '../../art/kit/sign_panel.js';
-import { TEAM_COLORS } from './actors.js';
+import { themeColor, teamColor } from '../theme.js';
 
 export function createRenderer(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -24,10 +24,10 @@ export function createRenderer(canvas) {
 
 export function createScene() {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0b1016);
-  scene.fog = new THREE.Fog(0x0b1016, 60, 160);
-  scene.add(new THREE.HemisphereLight(0xbfd8ff, 0x1a1420, 0.9));
-  const key = new THREE.DirectionalLight(0xffffff, 0.9);
+  scene.background = new THREE.Color(themeColor('scene-bg'));
+  scene.fog = new THREE.Fog(themeColor('scene-bg'), 60, 160);
+  scene.add(new THREE.HemisphereLight(themeColor('scene-sky'), themeColor('scene-ground-light'), 0.9));
+  const key = new THREE.DirectionalLight(themeColor('scene-sun'), 0.9);
   key.position.set(20, 40, 10);
   scene.add(key);
   return scene;
@@ -37,16 +37,16 @@ export function createScene() {
 export function buildArena(scene, map) {
   const group = new THREE.Group();
   group.name = `map:${map.id}`;
-  const floor = buildFloor(THREE, { size: map.bounds * 2, color: 0x1d2630 });
+  const floor = buildFloor(THREE, { size: map.bounds * 2, color: themeColor('scene-floor') });
   floor.position.y = 0;
   group.add(floor);
-  const ring = buildRing(THREE, { radius: map.bounds, color: 0x00d1ff });
+  const ring = buildRing(THREE, { radius: map.bounds, color: themeColor('scene-ring') });
   ring.position.y = 0.05;
   group.add(ring);
   for (const w of map.walls) {
     const len = Math.max(w.maxX - w.minX, w.maxZ - w.minZ);
     const thick = Math.min(w.maxX - w.minX, w.maxZ - w.minZ);
-    const m = buildWall(THREE, { length: len, thickness: thick, height: 3, color: 0x3b4656 });
+    const m = buildWall(THREE, { length: len, thickness: thick, height: 3, color: themeColor('scene-wall') });
     if (w.maxX - w.minX >= w.maxZ - w.minZ) m.rotation.y = 0; else m.rotation.y = Math.PI / 2;
     m.position.set((w.minX + w.maxX) / 2, 1.5, (w.minZ + w.maxZ) / 2);
     m.castShadow = false;
@@ -54,33 +54,33 @@ export function buildArena(scene, map) {
   }
   const points = new Map();
   for (const p of map.points || []) {
-    const m = buildPoint(THREE, { radius: p.r, color: 0x888888 });
+    const m = buildPoint(THREE, { radius: p.r, color: themeColor('scene-point') });
     m.position.set(p.x, 0.08, p.z);
     group.add(m);
     points.set(p.id, m);
   }
   const flags = {};
   for (const [team, f] of Object.entries(map.flags || {})) {
-    const m = buildFlag(THREE, { color: TEAM_COLORS[team] });
+    const m = buildFlag(THREE, { color: teamColor(team) });
     m.position.set(f.x, 0.15, f.z);
     group.add(m);
     flags[team] = m;
   }
   for (const [team, pts] of Object.entries(map.spawns || {})) {
     for (const p of pts) {
-      const m = buildSpawn(THREE, { color: TEAM_COLORS[team] ?? 0x2b3a4a });
+      const m = buildSpawn(THREE, { color: teamColor(team) ?? themeColor('scene-spawn') });
       m.position.set(p.x, 0.05, p.z);
       group.add(m);
     }
   }
   for (const p of map.pickups || []) {
     const g = new THREE.BoxGeometry(0.6, 0.6, 0.6);
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x5cffc0, emissive: 0x0a4a33 }));
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: themeColor('scene-pickup'), emissive: themeColor('scene-pickup-glow') }));
     m.position.set(p.x, 0.5, p.z);
     group.add(m);
   }
   if (map.boss) {
-    const gate = buildGate(THREE, { width: 6, height: 4, color: 0x402020 });
+    const gate = buildGate(THREE, { width: 6, height: 4, color: themeColor('scene-gate') });
     gate.position.set(map.boss.x, 2, -map.bounds + 1);
     group.add(gate);
   }
@@ -97,7 +97,7 @@ export function buildArena(scene, map) {
 export function buildHub(scene) {
   const group = new THREE.Group();
   group.name = 'hub';
-  const floor = buildFloor(THREE, { size: 60, color: 0x202a36 });
+  const floor = buildFloor(THREE, { size: 60, color: themeColor('scene-hub-floor') });
   group.add(floor);
   const terminal = buildTerminal(THREE, {});
   terminal.position.set(-8, 0.7, -6);
@@ -105,7 +105,7 @@ export function buildHub(scene) {
   const board = buildSign(THREE, { width: 5, height: 2.2 });
   board.position.set(0, 2.4, -12);
   group.add(board);
-  const vendor = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 0.9, 4, 8), new THREE.MeshStandardMaterial({ color: 0xffd166 }));
+  const vendor = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 0.9, 4, 8), new THREE.MeshStandardMaterial({ color: themeColor('scene-vendor') }));
   vendor.position.set(8, 1, -6);
   group.add(vendor);
   const portal = buildPortal(THREE, {});

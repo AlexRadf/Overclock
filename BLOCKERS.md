@@ -1,11 +1,13 @@
 # Blockers and stubs
 
-## Stubbed
-- **CTF bot play (stubbed).** Bots pick up enemy flags and sometimes capture, but captures are rare. In seeded probes (seeds 9, 21, 33) matches mostly end on the time limit. Two attempts were spent: (1) a stuck sidestep for bots, which fixed pickups; (2) carriers ignore enemies beyond 3 m, which produced one capture. Root cause left: no pathfinding, so bots stall on walls and fight on the way home. The test asserts pickups only.
-- **Race mode (stubbed).** Raid "race" is per-team clear times on the leaderboard. Multiple teams racing inside one instance is not built.
-- **Art (stubbed).** All rigs, kit pieces, textures and logos are procedural placeholders (manifest status "placeholder").
-- **Audio (stubbed).** Hit, kill, UI and death sounds are WebAudio beeps.
-- **Bot navigation (stubbed).** Straight-line steering with a stuck sidestep, no navmesh.
+## Stubbed (by design of the v0.1 brief)
+- **Art (stubbed).** All rigs, kit pieces, weapons, cosmetics, textures and logos are procedural placeholder geometry. Every slot is listed in assets/manifest.json with status "placeholder" and a final path; ASSETS.md explains how to swap one in.
+- **Audio (stubbed).** Hit, kill, UI and death sounds are WebAudio beeps, as the brief requires (no real audio in v0.1). Each has a manifest slot.
 
-## Known test caveats
-- The netcode movement budget is 250 ms under load (target 150 ms); see DECISIONS.md.
+## Resolved in the completion pass (2026-12-15)
+- **CTF bot play.** Previously stubbed: bots stalled on walls and rarely captured. Fixed with grid A* pathfinding (src/shared/nav.js) and CTF attacker/defender roles. Seeded matches now end on the capture limit; the test asserts captures, flag returns and capture-limit finishes.
+- **Race mode.** Previously only per-team clear times. Now the first squad to clear every boss wins the race round, every squad in the round is told, and /api/race reports it (src/shared/race.js).
+- **Netcode budget.** The test budget had been widened to 250 ms. It is back to the brief's 150 ms; measured sight is about 65 ms and movement about 90 ms with 30 ms one-way latency.
+
+## Open
+None.

@@ -5,11 +5,11 @@ import assert from 'node:assert/strict';
 import { makeWorld, steps, countEvents } from './helpers.mjs';
 import { RaidController, RAID_RULES } from '../src/shared/raid.js';
 import { Leaderboard } from '../src/shared/leaderboard.js';
+import { RaceTracker } from '../src/shared/race.js';
 
-function raidWorld({ rules = {}, seed = 13, hp = 100000 } = {}) {
+function raidWorld({ rules = {}, seed = 13, hp = 100000, teamName = 'Test Squad', race = null, lb = new Leaderboard() } = {}) {
   const w = makeWorld('vault', seed);
-  const lb = new Leaderboard();
-  const raid = new RaidController({ teamName: 'Test Squad', leaderboard: lb, rules: { ...RAID_RULES, ...rules } });
+  const raid = new RaidController({ teamName, leaderboard: lb, rules: { ...RAID_RULES, ...rules }, race });
   w.addController(raid);
   const party = [];
   for (let i = 0; i < 3; i++) {
@@ -93,4 +93,38 @@ test('the leaderboard keeps the best time per team and sorts by time', () => {
   lb.record({ key: 'k', team: 'A', time: 99 });
   const top = lb.top('k');
   assert.deepEqual(top.map((t) => [t.team, t.time]), [['A', 30], ['B', 40]]);
+});
+
+// Kills every boss in the chain, spacing the kills so each squad has a distinct clear time.
+function clearAll(w, raid, party, ticksPerBoss) {
+  for (const p of party) p.invulnerable = true;
+  while (w.matchState === 'live') {
+    steps(w, ticksPerBoss);
+    w.damage(party[0], raid.boss, 1e9, { id: 'test', name: 'test' });
+  }
+}
+
+test('race mode: the first squad to clear every boss wins; later squads place behind it', () => {
+  let clock = 0;
+  const race = new RaceTracker({ now: () => clock });
+  const lb = new Leaderboard();
+  const fast = raidWorld({ teamName: 'Fast Squad', race, lb });
+  const slow = raidWorld({ teamName: 'Slow Squad', race, lb });
+  assert.equal(fast.raid.raceRound, slow.raid.raceRound, 'both squads race in the same round');
+  const wins = [];
+  race.onWin((r) => wins.push(r));
+  clock = 100; clearAll(fast.w, fast.raid, fast.party, 40);
+  clock = 200; clearAll(slow.w, slow.raid, slow.party, 60);
+  assert.equal(wins.length, 1, 'exactly one race win is announced');
+  assert.equal(wins[0].team, 'Fast Squad');
+  assert.equal(race.winnerOf(fast.raid.raceRound), 'Fast Squad');
+  const fin = (w) => w.log.items.find((e) => e.type === 'race_finish');
+  assert.equal(fin(fast.w).place, 1);
+  assert.equal(fin(slow.w).place, 2);
+  assert.equal(fin(slow.w).winner, 'Fast Squad');
+  assert.deepEqual(lb.top('raid_clear').map((t) => t.team), ['Fast Squad', 'Slow Squad'], 'clear times are recorded per team');
+  // The round is won and closed, so the next squad to queue opens a new round.
+  const next = raidWorld({ teamName: 'Late Squad', race, lb });
+  assert.equal(next.raid.raceRound, fast.raid.raceRound + 1);
+  assert.equal(race.describe().open, true);
 });

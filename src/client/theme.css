@@ -12,6 +12,58 @@
   --oc-team0: #4aa3ff;
   --oc-team1: #ff6b4a;
   --oc-team2: #5cffc0;
+
+  /* Interface detail colours */
+  --oc-shadow: #000;
+  --oc-bar-bg: #0a1118;
+  --oc-hostile: #ff7a7a;
+  --oc-scrim: rgba(0, 0, 0, 0.6);
+  --oc-rare: #c3a6ff;
+  --oc-screen-top: rgba(11, 16, 22, 0.55);
+  --oc-screen-bottom: rgba(11, 16, 22, 0.9);
+  --oc-accent-glow: rgba(255, 179, 92, 0.35);
+  --oc-button: #17222e;
+  --oc-primary-from: #3a2a14;
+  --oc-primary-to: #5b3f1b;
+  --oc-primary-text: #fff3e2;
+  --oc-button-active: #2a2a14;
+  --oc-input: #0f1821;
+  --oc-item-edge: #1f2e3d;
+  --oc-bar-edge: #22303e;
+  --oc-good-light: #9dffd9;
+  --oc-accent-light: #ffe0b5;
+  --oc-announce: #fff;
+  --oc-announce-glow: rgba(0, 209, 255, 0.6);
+  --oc-slot: rgba(16, 24, 34, 0.95);
+  --oc-death: rgba(40, 0, 6, 0.45);
+  --oc-scoreboard: rgba(8, 12, 18, 0.94);
+  --oc-rule: #1d2a38;
+  --oc-hud-panel: rgba(8, 12, 18, 0.75);
+
+  /* 3D scene colours, read by src/client/theme.js */
+  --oc-scene-bg: #0b1016;
+  --oc-scene-sky: #bfd8ff;
+  --oc-scene-ground-light: #1a1420;
+  --oc-scene-sun: #ffffff;
+  --oc-scene-floor: #1d2630;
+  --oc-scene-hub-floor: #202a36;
+  --oc-scene-ring: #00d1ff;
+  --oc-scene-wall: #3b4656;
+  --oc-scene-point: #888888;
+  --oc-scene-spawn: #2b3a4a;
+  --oc-scene-pickup: #5cffc0;
+  --oc-scene-pickup-glow: #0a4a33;
+  --oc-scene-gate: #402020;
+  --oc-scene-vendor: #ffd166;
+  --oc-scene-rig: #9fb4c7;
+  --oc-scene-neutral: #cccccc;
+  --oc-scene-mob: #9b6bff;
+  --oc-scene-boss: #ff3b3b;
+  --oc-scene-dummy: #888888;
+  --oc-scene-hazard: #ff3b3b;
+  --oc-scene-boss-telegraph: #ff8a3b;
+  --oc-scene-telegraph: #ffffff;
+
   --oc-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --oc-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }

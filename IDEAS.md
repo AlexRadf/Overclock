@@ -1,7 +1,8 @@
 # Ideas (outside v0.1 scope)
 
-- Pathfinding (navmesh) for bots and mobs, replacing straight-line steering plus the stuck sidestep.
-- Multi-team race mode within one raid instance.
-- Real art, animation and audio; the manifest slots are ready.
-- Bot tuning per class and skill-based difficulty.
-- Persistent progression beyond local gear unlocks.
+- Real art, animation and audio; every slot is already listed in assets/manifest.json.
+- Smarter bots: class-aware positioning, focus fire, skill-based difficulty.
+- Navmesh with dynamic obstacles if maps grow beyond axis-aligned walls (the v0.1 grid A* covers the current maps).
+- Several squads racing inside one shared raid instance, as a spectator showcase.
+- Persistent progression beyond local storage (needs accounts, which v0.1 excludes).
+- Replay viewer built on the recorded event logs.

@@ -12,8 +12,8 @@ import { MAPS } from '../shared/maps.js';
 import { CLASSES } from '../shared/classes.js';
 import { TEAM_NAMES, isEnemy } from '../shared/teams.js';
 import { DEFAULT_BINDS } from './profile.js';
+import { themeColor, teamColor } from './theme.js';
 
-const TELEGRAPH_COLORS = { cast: null, hazard: 0xff3b3b, boss: 0xff8a3b };
 const $ = (id) => document.getElementById(id);
 
 export class Game {
@@ -298,6 +298,12 @@ export class Game {
       this.hud.announce('Control Lost', 'big');
     } else if (ev.type === 'raid_clear') {
       this.hud.announce('Sector Cleared', 'big');
+    } else if (ev.type === 'contract_complete') {
+      this.hud.announce('Contract Fulfilled', 'big');
+    } else if (ev.type === 'race_won') {
+      const ctl = this.snap && this.snap.ctl && this.snap.ctl[0];
+      const mine = ctl && ctl.kind === 'raid' && ctl.team === ev.team;
+      this.hud.announce(mine ? 'Race Won' : `${ev.team} Wins the Race`, 'big');
     } else if (ev.type === 'match_end') {
       // handled by the match_end message
     }
@@ -309,7 +315,7 @@ export class Game {
       seen.add(t.id);
       let m = this.telegraphMeshes.get(t.id);
       if (!m) {
-        const color = t.kind === 'cast' ? (TEAM_COLORS_CAST[t.team] ?? 0xffffff) : TELEGRAPH_COLORS[t.kind] ?? 0xffffff;
+        const color = t.kind === 'cast' ? (teamColor(t.team) ?? themeColor('scene-telegraph')) : t.kind === 'hazard' ? themeColor('scene-hazard') : t.kind === 'boss' ? themeColor('scene-boss-telegraph') : themeColor('scene-telegraph');
         const geo = new THREE.RingGeometry(Math.max(0.1, t.r - 0.25), t.r, 40);
         geo.rotateX(-Math.PI / 2);
         m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
@@ -509,5 +515,4 @@ export class Game {
   setSpectatorShowNameplates(v) { this.spectatorShowNameplates = v; }
 }
 
-const TEAM_COLORS_CAST = { 0: 0x4aa3ff, 1: 0xff6b4a, 2: 0x5cffc0 };
 export { DEFAULT_BINDS };

@@ -1,5 +1,7 @@
-// Headless smoke test. Connects two clients, plays one TDM match with bots, runs a raid through its phase transitions,
-// and checks the version label, the spectator HUD, the full hub loop, the leaderboard cut and keybind persistence.
+// Headless smoke test. Connects two clients, plays one TDM match with bots, completes KOTH, CTF and Conquest,
+// runs a raid through its phase transitions, triggers every animation clip, and checks the version label,
+// the spectator HUD (match and raid), the full hub loop (match, raid, open world), cosmetics, the leaderboard
+// cut and keybind persistence.
 // Screenshots go to screenshots/. Exit code 0 means every check passed.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -41,16 +43,40 @@ check('version file reads v0.1.0', ver.version === '0.1.0', ver.version);
 // ---------- 2. Two clients connect; TDM match with bots runs to completion with no player input ----------
 {
   const spectator = await new Client(url).joinOrCreate('pvp', { mode: 'tdm', stepsPerTick: 200, slots: 8, spectator: true });
+  const roomId = spectator.roomId;
+  // Two player clients join the same match and send no input; bots fill the other six slots.
+  const p1 = await new Client(url).joinById(roomId, { name: 'SmokeA', classId: 'gunner' });
+  const p2 = await new Client(url).joinById(roomId, { name: 'SmokeB', classId: 'medic' });
+  const seen = { a: null, b: null };
+  p1.onMessage('snap', (m) => { seen.a = m; });
+  p2.onMessage('snap', (m) => { seen.b = m; });
+  p1.onMessage('match_end', () => {});
+  p2.onMessage('match_end', () => {});
   let end = null;
-  let snaps = 0;
   let firstEnts = 0;
-  spectator.onMessage('snap', (m) => { snaps++; firstEnts = Math.max(firstEnts, m.ents.length); });
+  spectator.onMessage('snap', (m) => { firstEnts = Math.max(firstEnts, m.ents.length); });
   spectator.onMessage('match_end', (m) => { end = m; });
+  const both = await waitFor(() => seen.a && seen.b && seen.a.ents.some((e) => e.n === 'SmokeB') && seen.b.ents.some((e) => e.n === 'SmokeA'), 4000, 'clients see each other').then(() => true, () => false);
+  check('two clients connect to one match and see each other', both);
   check('pvp room is filled with bots (8 slots)', await waitFor(() => firstEnts >= 8, 4000, 'snapshots').then(() => true, () => false), `entities=${firstEnts}`);
   const done = await waitFor(() => end, 60000, 'TDM match end').then(() => true, () => false);
   check('TDM match with bots and no player input runs to completion', done && (end.winner === 0 || end.winner === 1), end ? `winner ${end.winnerName}, scores ${JSON.stringify(end.scores)}` : 'no match_end');
-  const rec = records.get(spectator.roomId);
-  check('match record holds a timestamped event log', rec && rec.events.length > 50, `events=${rec ? rec.events.length : 0}`);
+  const rec = records.get(roomId);
+  check('match record holds a timestamped event log', rec && rec.events.length > 50 && rec.events.every((e) => typeof e.t === 'number'), `events=${rec ? rec.events.length : 0}`);
+  spectator.leave(); p1.leave(); p2.leave();
+}
+
+// ---------- 2b. King of the Hill, Capture the Flag and Conquest each complete with a winner declared ----------
+for (const mode of ['koth', 'ctf', 'conquest']) {
+  const spectator = await new Client(url).joinOrCreate('pvp', { mode, stepsPerTick: 400, slots: 8, spectator: true, seed: 5 });
+  let end = null;
+  spectator.onMessage('snap', () => {});
+  spectator.onMessage('match_end', (m) => { end = m; });
+  const done = await waitFor(() => end, 90000, `${mode} match end`).then(() => true, () => false);
+  const ev = records.get(spectator.roomId)?.events || [];
+  const extra = mode === 'ctf' ? `, captures ${ev.filter((e) => e.type === 'capture').length}` : '';
+  check(`${mode.toUpperCase()} match with bots completes and declares a winner`, done && (end.winner === 0 || end.winner === 1), end ? `winner ${end.winnerName}, scores ${JSON.stringify(end.scores)}${extra}` : 'no match_end');
+  if (mode === 'ctf') check('CTF bots capture flags during the match', ev.some((e) => e.type === 'capture'));
   spectator.leave();
 }
 
@@ -116,12 +142,31 @@ try {
   check('version label top-right reads v0.1.0', label.trim() === 'v0.1.0', label.trim());
   await page.screenshot({ path: join(SHOTS, 'menu.png') });
 
-  // Hub loop: hub -> queue TDM -> deploy -> match HUD -> pause -> leave -> hub
+  // M2: every clip of every skeleton is triggered by name (looked up through assets/manifest.json).
+  const clips = await page.evaluate(() => window.__overclock.clips());
+  const clipList = Object.entries(clips).flatMap(([rig, c]) => Object.entries(c).map(([n, ok]) => ({ rig, n, ok })));
+  const expected = { humanoid: 8, quadruped: 7, mech: 7 };
+  const countsOk = Object.entries(expected).every(([rig, n]) => Object.keys(clips[rig] || {}).length === n);
+  check('smoke triggers each clip of each skeleton at least once', countsOk && clipList.every((c) => c.ok), `${clipList.filter((c) => c.ok).length}/${clipList.length} clips ran: ${clipList.filter((c) => !c.ok).map((c) => c.rig + '.' + c.n).join(',') || 'all'}`);
+
+  // M11: requisition gear at the vendor; its cosmetic is equipped and shows on the deployed character.
   await page.click('[data-go="hub"]');
+  await page.click('[data-class="juggernaut"]');
+  await page.click('[data-unlock="gear_jug_mk2"]');
+  await page.selectOption('#crest-select', 'crest_fin');
+
+  // Hub loop: hub -> queue TDM -> deploy -> match HUD -> pause -> leave -> hub
   await page.click('[data-q="0"]');
   await page.click('#deploy');
   await waitFor(async () => page.isVisible('#match-hud') && page.evaluate(() => !!window.__overclock.game.me()), 15000, 'player entity').then(() => check('deploy from the hub starts a match with a player entity', true), () => check('deploy from the hub starts a match with a player entity', false));
   await page.waitForTimeout(800);
+  const look = await page.evaluate(() => {
+    const g = window.__overclock.game;
+    const me = g.me();
+    const view = g.actors.get(me.id);
+    return { cos: me.cos, parts: view ? view.attachments.map((m) => m.name) : [] };
+  });
+  check('an unlocked cosmetic is equipped and visible on the character', look.cos && look.cos.crest === 'crest_fin' && look.parts.includes('crest:crest_fin') && look.parts.includes('weapon:standard'), JSON.stringify(look.parts));
   const hotbar = await page.evaluate(() => document.querySelectorAll('#hotbar .slot').length);
   check('hotbar shows six slots plus mobility (Q)', hotbar === 7, `slots=${hotbar}`);
   await page.keyboard.press('Tab');
@@ -133,6 +178,35 @@ try {
   await page.keyboard.press('KeyP');
   await page.click('#pause-leave');
   await waitFor(async () => page.isVisible('#screen-hub'), 5000, 'hub after leaving').then(() => check('leaving a match returns to the hub', true), () => check('leaving a match returns to the hub', false));
+
+  // Hub loop, raid: queue the raid -> deploy -> raid objective -> leave -> hub
+  await page.click('[data-q="4"]');
+  await page.fill('#squad-name', 'Browser Squad');
+  await page.click('#deploy');
+  const inRaid = await waitFor(async () => page.evaluate(() => {
+    const g = window.__overclock.game;
+    return !!g.me() && document.getElementById('objective-panel').innerText.includes('Raid');
+  }), 15000, 'raid entry').then(() => true, () => false);
+  check('deploy from the hub enters the raid instance', inRaid);
+  await page.keyboard.press('KeyP');
+  await page.click('#pause-leave');
+  await waitFor(async () => page.isVisible('#screen-hub'), 5000, 'hub after raid').then(() => check('leaving the raid returns to the hub', true), () => check('leaving the raid returns to the hub', false));
+
+  // Hub loop, open world: deploy -> both monster spawns render -> quest tracker shows contracts -> leave -> hub
+  await page.click('[data-q="5"]');
+  await page.click('#deploy');
+  const zone = await waitFor(async () => page.evaluate(() => {
+    const g = window.__overclock.game;
+    if (!g.me()) return null;
+    const rigs = new Set([...g.actors.values()].map((v) => v.rigType));
+    const tracker = document.getElementById('objective-panel').innerText;
+    return rigs.has('quadruped') && rigs.has('humanoid') && tracker.includes('Contracts') ? { tracker } : null;
+  }), 15000, 'open world').then((v) => v, () => null);
+  check('open world shows both monster spawns and the contract tracker', !!zone, zone ? zone.tracker.replace(/\n/g, ' | ') : '');
+  await page.screenshot({ path: join(SHOTS, 'open-world.png') });
+  await page.keyboard.press('KeyP');
+  await page.click('#pause-leave');
+  await waitFor(async () => page.isVisible('#screen-hub'), 5000, 'hub after open world').then(() => check('leaving the open world returns to the hub', true), () => check('leaving the open world returns to the hub', false));
 
   // Spectator: a human-led TDM room, followed from the browser.
   const humanRoom = await new Client(url).joinOrCreate('pvp', { mode: 'koth', name: 'Watched', classId: 'gunner', stepsPerTick: 1 });
@@ -161,6 +235,14 @@ try {
   leaderboard.record({ key: 'foreman_vex', team: 'Someone Else', members: ['Nobody'], time: 99 });
   await page.goto(`${base}/?spectate=${raidSquad[0].roomId}`, { waitUntil: 'load' });
   await waitFor(async () => page.evaluate(() => window.__overclock && window.__overclock.game.isSpectator() && window.__overclock.game.ents.size >= 3), 12000, 'raid spectator').then(() => check('spectator joins a raid and sees the squad', true), () => check('spectator joins a raid and sees the squad', false));
+  const raiders = await page.evaluate(() => [...window.__overclock.game.ents.values()].filter((e) => e.k === 'player').map((e) => e.id));
+  const raidFollowed = new Set();
+  for (let i = 0; i < raiders.length; i++) {
+    await page.keyboard.press('BracketRight');
+    await page.waitForTimeout(60);
+    raidFollowed.add(await page.evaluate(() => window.__overclock.game.spec.followId));
+  }
+  check('spectator can follow each live player in the raid', raiders.length === 3 && raiders.every((id) => raidFollowed.has(id)), `${raiders.filter((id) => raidFollowed.has(id)).length}/${raiders.length}`);
   await page.keyboard.press('KeyL');
   await waitFor(async () => page.evaluate(() => {
     const g = window.__overclock.game;

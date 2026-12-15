@@ -26,11 +26,15 @@ Scores 1 (poor) to 5 (strong). Criteria: headless server tests, multiplayer supp
 - Team IDs: 0 = Helix Dynamics, 1 = Vantage Ordnance (PvP), 2 = contract party (raid and open world).
 - PvP ties on time limit are broken by total kills, then team 0.
 - Bots fill empty PvP slots to 8 total. A human joining takes a bot slot on their team.
-- Raid: 2 bosses in the chain (Foreman Vex with 3 phases, then Dock Warden with 1 phase). "Race mode" is implemented as per-team clear time on the leaderboard. Each raid room is one team. Multiple teams racing in the same instance is out of scope for v0.1.
-- Gear unlocks add an alternative talent option (where the class has one) or a weapon variant. Unlocks never change base stats.
+- Raid: 2 bosses in the chain (Foreman Vex with 3 phases, then Dock Warden with 1 phase). Each raid room is one squad's instance.
+- Race mode: squads that queue while a race round is open race each other in their own instances. The first squad to clear every boss wins the round; every squad in the round is told who won, and later finishers get a place. A won round closes, and the next squad to queue opens a new round. Clear times per team (per boss and full clear) go to the leaderboard.
+- Gear unlocks: each gear item adds one gameplay option (an alternative talent where the class has one, otherwise a weapon variant) and one cosmetic. Unlocks never change base stats or ability values; talents remain the only thing that changes ability values.
+- Cosmetic slots: two account-wide slots, armour trim and helmet crest, each with a free default. Weapon variants and cosmetics render as placeholder meshes attached to the humanoid rig's bones.
+- Vendor: requisitions are free (no economy in v0.1).
+- Open-world quest tracker: one repeatable zone contract per monster spawn (cull 3 striders, cull 4 grunts), shared by everyone in the zone; only player kills count.
+- Bot navigation: grid A* (1 m cells, walls inflated 0.8 m) with string-pulling, shared by bots and mobs. In CTF, bots alternate attacker and defender roles within each team.
+- Bot classes: each team's bots cycle through the four classes, so a full team of four bots fields one of each.
 - Accounts: none. Profile (unlocks, loadouts, keybinds) is stored in localStorage.
 - Audio: placeholder beeps via WebAudio oscillators.
 - Art: every mesh is placeholder geometry.
-
-## Test budgets under load
-- netcode test "movement visible": budget set to 250 ms (target 150 ms). The 150 ms budget failed intermittently when node --test ran files in parallel. Product target unchanged.
+- Theme: every UI and 3D scene colour, and both font stacks, live in src/client/theme.css. The 3D code reads scene colours from those CSS variables through src/client/theme.js. Placeholder kit pieces (src/art/kit) keep default colours inside their own files because they stand in for final art; item colours for variants and cosmetics are part of the item data in src/shared/unlocks.js.

@@ -62,3 +62,22 @@ test('manifest lists every slot with a status and a final path', () => {
     assert.ok(typeof s.path === 'string' && s.path.length > 0, s.id);
   }
 });
+
+test('manifest has a slot for every weapon variant, cosmetic and placeholder sound', async () => {
+  const { VARIANTS, COSMETICS } = await import('../src/shared/unlocks.js');
+  const ids = new Set(manifest.slots.map((s) => s.id));
+  for (const v of Object.keys(VARIANTS)) assert.ok(ids.has(`model.weapon.${v}`), `missing model.weapon.${v}`);
+  for (const c of Object.values(COSMETICS)) if (c.id !== 'trim_none' && c.shape !== 'none') assert.ok(ids.has(`model.cosmetic.${c.id}`), `missing model.cosmetic.${c.id}`);
+  for (const s of ['hit', 'kill', 'ui', 'death']) assert.ok(ids.has(`sound.beep.${s}`), `missing sound.beep.${s}`);
+});
+
+test('actors pick the rig from a real snapshot entity: boss is a mech, strider a quadruped', async () => {
+  const { rigTypeFor } = await import('../src/client/render/actors.js');
+  const { makeWorld } = await import('./helpers.mjs');
+  const w = makeWorld('sump_yard', 1);
+  const snapOf = (o) => w.describeEntity(w.spawnEntity(o));
+  assert.equal(rigTypeFor(snapOf({ name: 'Vex', team: -2, kind: 'boss' })), 'mech');
+  assert.equal(rigTypeFor(snapOf({ name: 'S', team: -1, kind: 'mob', archetype: 'strider' })), 'quadruped');
+  assert.equal(rigTypeFor(snapOf({ name: 'G', team: -1, kind: 'mob', archetype: 'grunt' })), 'humanoid');
+  assert.equal(rigTypeFor(snapOf({ name: 'P', team: 0, kind: 'player', classId: 'medic' })), 'humanoid');
+});

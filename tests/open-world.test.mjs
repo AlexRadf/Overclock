@@ -56,3 +56,27 @@ test('leash: a monster returns home when the player is too far, and ignores dama
   assert.equal(mob.returning, false, 'returned and reset');
   assert.equal(mob.hp, mob.maxHp, 'healed on arrival');
 });
+
+test('quest tracker: zone contracts count player kills per spawn and complete a cycle', async () => {
+  const { ZoneContracts } = await import('../src/shared/contracts.js');
+  const w = zone();
+  const zc = new ZoneContracts();
+  w.addController(zc);
+  const p = w.spawnEntity({ name: 'Hunter', team: 2, kind: 'player', classId: 'gunner', x: 0, z: 0 });
+  const mobs = [...w.entities.values()].filter((e) => e.kind === 'mob');
+  const bot = w.spawnEntity({ name: 'NotAPlayer', team: 0, kind: 'bot', classId: 'gunner', x: 0, z: 0 });
+  w.damage(bot, mobs.find((m) => m.archetype === 'grunt'), 1e9, { id: 't', name: 't' });
+  assert.equal(zc.describe().contracts.find((c) => c.id === 'cull_grunt').done, 0, 'non-player kills do not count');
+  for (const m of mobs) w.damage(p, m, 1e9, { id: 't', name: 't' });
+  // 3 striders and 3 remaining grunts died to the player: striders met (3/3), grunts 3/4.
+  const d = zc.describe();
+  assert.equal(d.contracts.find((c) => c.id === 'cull_strider').done, 3);
+  assert.equal(d.contracts.find((c) => c.id === 'cull_grunt').done, 3);
+  assert.equal(d.cycles, 0);
+  steps(w, 20 * 21); // mobs respawn after 20 s
+  const grunt = [...w.entities.values()].find((e) => e.kind === 'mob' && e.archetype === 'grunt' && e.alive);
+  w.damage(p, grunt, 1e9, { id: 't', name: 't' });
+  assert.equal(zc.describe().cycles, 1, 'all contracts met completes a cycle');
+  assert.equal(w.log.items.filter((e) => e.type === 'contract_complete').length, 1);
+  assert.ok(zc.describe().contracts.every((c) => c.done === 0), 'a new cycle starts from zero');
+});

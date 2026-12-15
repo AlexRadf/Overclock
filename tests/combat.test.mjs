@@ -50,13 +50,23 @@ for (const cls of CLASS_IDS) {
   });
 }
 
-test('a dummy takes damage from the juggernaut slam and the gunner rifle at range', () => {
-  const w = makeWorld('arena', 3);
-  const g = w.spawnEntity({ name: 'G', team: 0, kind: 'player', classId: 'gunner', x: 0, z: 0 });
-  const d = w.spawnEntity({ name: 'D', team: TEAM_DUMMY, kind: 'dummy', x: 0, z: 10, hp: 5000 });
-  assert.ok(w.useAbility(g.id, '1', { targetId: d.id }).ok);
-  steps(w, 10);
-  assert.ok(d.hp < 5000, 'rifle hit the dummy');
+test('M3 check: a dummy takes damage from every damaging ability of every class', () => {
+  for (const cls of CLASS_IDS) {
+    const abilities = buildAbilities(cls, null);
+    const damaging = Object.entries(abilities).filter(([, def]) => def.damage > 0);
+    assert.ok(damaging.length >= 1, `${cls} has a damaging ability`);
+    for (const [key, def] of damaging) {
+      const w = makeWorld('arena', 11);
+      const p = w.spawnEntity({ name: 'Caster', team: 0, kind: 'player', classId: cls, x: 0, z: 0 });
+      const pos = placement(def);
+      const d = w.spawnEntity({ name: 'Dummy', team: TEAM_DUMMY, kind: 'dummy', x: pos.x, z: pos.z, hp: 5000 });
+      const res = w.useAbility(p.id, key, { targetId: d.id, gx: pos.x, gz: pos.z });
+      assert.ok(res.ok, `${cls} ${key} rejected: ${res.reason}`);
+      steps(w, 60);
+      const dealt = w.log.items.filter((e) => e.type === 'hit' && e.weapon === def.id && e.dst === d.id).reduce((n, e) => n + e.amount, 0);
+      assert.ok(dealt > 0, `${cls} ${key} (${def.name}) dealt no damage to the dummy`);
+    }
+  }
 });
 
 test('abilities respect cooldowns, range and a target requirement', () => {

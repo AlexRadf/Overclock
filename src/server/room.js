@@ -9,8 +9,10 @@ import { RaidController } from '../shared/raid.js';
 import { CLASSES, CLASS_IDS } from '../shared/classes.js';
 import { TICK_DT, TICK_RATE, PVP_SLOTS, PVP_MIN_SLOTS, RAID_MIN, RAID_MAX, WORLD_MAX } from '../shared/constants.js';
 import { TEAM_NAMES } from '../shared/teams.js';
-import { resolveLoadout } from '../shared/unlocks.js';
-import { leaderboard, rooms, records, summary } from './registry.js';
+import { resolveLoadout, VARIANTS } from '../shared/unlocks.js';
+import { botClassFor } from '../shared/ai.js';
+import { ZoneContracts } from '../shared/contracts.js';
+import { leaderboard, race, rooms, records, summary } from './registry.js';
 
 const BOT_PREFIX = 'Bot';
 const END_HOLD_MS = 10000;
@@ -57,7 +59,12 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
       this.slots = RAID_MAX;
       this.teamName = String(options.teamName || 'Squad Alpha').slice(0, 24);
       this.world = new World({ map: this.map, rng: this.rng, log: this.log });
-      this.raid = new RaidController({ teamName: this.teamName, leaderboard });
+      this.raid = new RaidController({ teamName: this.teamName, leaderboard, race });
+      // Every squad in the round hears who won the race, including squads still fighting.
+      this.offRace = race.onWin((r) => {
+        if (r.round !== this.raid.raceRound) return;
+        this.log.add('race_won', this.world.time, { round: r.round, team: r.team, clearTime: Math.round(r.clearTime * 100) / 100 });
+      });
       this.world.addController(this.raid);
       this.world.matchState = 'waiting';
       this.maxClients = RAID_MAX + 4;
@@ -68,6 +75,7 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
       this.map = MAPS.sump_yard;
       this.slots = WORLD_MAX;
       this.world = new World({ map: this.map, rng: this.rng, log: this.log });
+      this.world.addController(new ZoneContracts({ zoneName: this.map.name }));
       this.maxClients = WORLD_MAX + 8;
       for (const s of this.map.mobSpawns) {
         for (let i = 0; i < s.count; i++) {
@@ -91,7 +99,7 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
       this.onMessage('class', (client, m = {}) => {
         const e = this.world.getEntity(this.entityBySession.get(client.sessionId));
         if (!e || !CLASSES[m.classId]) return;
-        const pending = { classId: m.classId, talentId: m.talentId || null, variant: m.variant || 'standard' };
+        const pending = { classId: m.classId, talentId: m.talentId || null, variant: VARIANTS[m.variant] ? m.variant : 'standard' };
         if (!e.alive) {
           e.pendingClass = pending;
           client.send('class_result', { ok: true, applied: 'respawn' });
@@ -115,7 +123,7 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
 
     addBot(team) {
       const n = this.world.entities.size;
-      const classId = CLASS_IDS[n % CLASS_IDS.length];
+      const classId = botClassFor(this.world, team);
       const bot = this.world.spawnEntity({ name: `${BOT_PREFIX}-${n}`, team, kind: 'bot', classId });
       this.world.respawn(bot);
       return bot;
@@ -162,7 +170,7 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
         team = this.takeBotSlot();
         if (team === null) { client.leave(4000, 'room full'); return; }
       }
-      const e = this.world.spawnEntity({ name, team, kind: 'player', classId: loadout.classId, talentId: loadout.talent, variant: loadout.variant });
+      const e = this.world.spawnEntity({ name, team, kind: 'player', classId: loadout.classId, talentId: loadout.talent, variant: loadout.variant, cosmetics: loadout.cosmetics });
       e.connected = true;
       this.entityBySession.set(client.sessionId, e.id);
       this.world.respawn(e);
@@ -221,6 +229,7 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
 
     finish() {
       this.ended = true;
+      this.lock(); // matchmaking skips a finished room; new players get a fresh one
       const rec = records.get(this.roomId);
       if (rec) { rec.endedAt = Date.now(); rec.winner = this.world.winner; }
       this.broadcast('match_end', { state: this.world.matchState, winner: this.world.winner, winnerName: this.world.winner === null || this.world.winner === undefined ? null : TEAM_NAMES[this.world.winner], scores: this.world.mode ? this.world.mode.teamScore : null, raid: this.raid ? this.raid.describe(this.world) : null });
@@ -229,6 +238,7 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
 
     onDispose() {
       if (this.endTimer) clearTimeout(this.endTimer);
+      if (this.offRace) this.offRace();
       const rec = records.get(this.roomId);
       if (rec && !rec.endedAt) rec.endedAt = Date.now();
       rooms.delete(this.roomId);

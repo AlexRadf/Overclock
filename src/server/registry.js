@@ -1,7 +1,9 @@
 // In-memory registry of live rooms, match records (esports event logs) and the leaderboard.
 import { Leaderboard } from '../shared/leaderboard.js';
+import { RaceTracker } from '../shared/race.js';
 
 export const leaderboard = new Leaderboard();
+export const race = new RaceTracker();
 export const rooms = new Map();   // roomId -> summary
 export const records = new Map(); // roomId -> { roomId, kind, mode, startedAt, endedAt, winner, events }
 

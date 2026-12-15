@@ -125,7 +125,7 @@ function trot(t, amp) {
 }
 
 // Builds a SkinnedMesh rig. Every vertex is bound to one bone with weight 1, so the rest pose is the geometry.
-export function buildRig(type, color = 0x9fb4c7) {
+export function buildRig(type, color) {
   const def = RIGS[type];
   if (!def) throw new Error(`unknown rig ${type}`);
   const bones = def.bones.map((b) => { const bone = new THREE.Bone(); bone.name = b.n; return bone; });

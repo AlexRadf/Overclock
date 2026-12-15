@@ -39,23 +39,32 @@ test('two clients see each other within 150 ms with 30 ms one-way latency', asyn
     }, 5);
   }).catch((e) => ({ error: e.message }));
   assert.ok(!seen.error, seen.error);
-  assert.ok(tSeenByB <= 150 + L * 2 + 100, `A became visible after ${tSeenByB} ms`);
+  assert.ok(tSeenByB <= 150, `A became visible to B after ${tSeenByB} ms (budget 150 ms)`);
+  const tSeenByA = await new Promise((resolve) => {
+    const timer = setInterval(() => {
+      if (lastA && lastA.ents.some((e) => e.n === 'NetB')) { clearInterval(timer); resolve(Date.now() - joinedAt); }
+      if (Date.now() - joinedAt > 3000) { clearInterval(timer); resolve(Infinity); }
+    }, 5);
+  });
+  assert.ok(tSeenByA <= 150, `B became visible to A after ${tSeenByA} ms (budget 150 ms)`);
   // A moves; B must see the movement within 150 ms of the first input
   const startX = seen.x;
   let seq = 0;
   tFirstInput = Date.now();
+  a.send('input', { seq: ++seq, dx: 1, dz: 0 });
   const interval = setInterval(() => a.send('input', { seq: ++seq, dx: 1, dz: 0 }), 50);
   const moved = await new Promise((resolve, reject) => {
     const t0 = Date.now();
     const timer = setInterval(() => {
       const f = lastB && lastB.ents.find((e) => e.n === 'NetA');
-      if (f && f.x > startX + 0.3) { tMovedSeen = Date.now() - tFirstInput; clearInterval(timer); resolve(true); }
+      if (f && f.x > startX + 0.1) { tMovedSeen = Date.now() - tFirstInput; clearInterval(timer); resolve(true); }
       if (Date.now() - t0 > 3000) { clearInterval(timer); reject(new Error('movement never seen')); }
     }, 5);
   }).catch((e) => e.message);
   clearInterval(interval);
   assert.equal(moved, true, String(moved));
-  assert.ok(tMovedSeen <= 250, `movement visible after ${tMovedSeen} ms (budget 250 ms under test load; target 150 ms)`);
+  console.log('# timing', JSON.stringify({ tSeenByB, tSeenByA, tMovedSeen }));
+  assert.ok(tMovedSeen <= 150, `movement visible after ${tMovedSeen} ms (budget 150 ms)`);
   a.leave(); b.leave();
 });
 

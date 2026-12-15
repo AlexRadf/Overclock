@@ -1,23 +1,56 @@
 // Actor views: one per entity. Owns the rig, the animation mixer and the clip state machine.
 import * as THREE from 'three';
 import { buildRig, getPlaceholderClip, clipNamesFor } from './rigs.js';
+import { VARIANTS, COSMETICS } from '../../shared/unlocks.js';
+import { themeColor, teamColor } from '../theme.js';
 
-export const TEAM_COLORS = { 0: 0x4aa3ff, 1: 0xff6b4a, 2: 0x5cffc0 };
-export const KIND_COLORS = { mob: 0x9b6bff, boss: 0xff3b3b, dummy: 0x888888 };
+// Visible loadout: the weapon (coloured by variant) and the two cosmetic slots, attached to rig bones.
+// Purely visual; nothing here reads or changes a stat.
+export function loadoutKey(e) {
+  if (kindOf(e) !== 'player' && kindOf(e) !== 'bot') return '';
+  const c = e.cos || {};
+  return `${e.v || 'standard'}|${c.trim || 'trim_none'}|${c.crest || 'crest_none'}`;
+}
+
+export function buildAttachments(rig, e) {
+  const group = [];
+  if (rig.type !== 'humanoid' || (kindOf(e) !== 'player' && kindOf(e) !== 'bot')) return group;
+  const bone = (n) => rig.skeleton.getBoneByName(n);
+  const add = (boneName, geo, color, pos, name) => {
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.3 }));
+    m.position.set(...pos);
+    m.name = name;
+    bone(boneName).add(m);
+    group.push(m);
+  };
+  const variant = VARIANTS[e.v] || VARIANTS.standard;
+  add('rLowerArm', new THREE.BoxGeometry(0.1, 0.12, 0.55), variant.color, [0, -0.3, 0.2], `weapon:${variant.id}`);
+  const c = e.cos || {};
+  const trim = COSMETICS[c.trim] || COSMETICS.trim_none;
+  add('chest', new THREE.BoxGeometry(0.54, 0.08, 0.34), trim.color, [0, 0.12, 0], `trim:${trim.id}`);
+  const crest = COSMETICS[c.crest] || COSMETICS.crest_none;
+  if (crest.shape === 'fin') add('head', new THREE.BoxGeometry(0.05, 0.22, 0.34), crest.color, [0, 0.36, 0], `crest:${crest.id}`);
+  if (crest.shape === 'antenna') add('head', new THREE.CylinderGeometry(0.02, 0.02, 0.45, 6), crest.color, [0.1, 0.45, 0], `crest:${crest.id}`);
+  return group;
+}
+
+
+// Snapshot entities carry their kind as `k` (see World.describeEntity).
+const kindOf = (e) => e.k;
 
 const ONE_SHOT = new Set(['attack', 'cast', 'hit', 'die', 'mobility']);
 
 export function rigTypeFor(e) {
-  if (e.kind === 'boss') return 'mech';
-  if (e.kind === 'mob') return e.ar === 'strider' ? 'quadruped' : 'humanoid';
+  if (kindOf(e) === 'boss') return 'mech';
+  if (kindOf(e) === 'mob') return e.ar === 'strider' ? 'quadruped' : 'humanoid';
   return 'humanoid';
 }
 
 export function colorFor(e) {
-  if (e.kind === 'mob') return KIND_COLORS.mob;
-  if (e.kind === 'boss') return KIND_COLORS.boss;
-  if (e.kind === 'dummy') return KIND_COLORS.dummy;
-  return TEAM_COLORS[e.tm] ?? 0xcccccc;
+  if (kindOf(e) === 'mob') return themeColor('scene-mob');
+  if (kindOf(e) === 'boss') return themeColor('scene-boss');
+  if (kindOf(e) === 'dummy') return themeColor('scene-dummy');
+  return teamColor(e.tm) ?? themeColor('scene-neutral');
 }
 
 export class ActorView {
@@ -50,6 +83,22 @@ export class ActorView {
     this.play('idle', true);
     this.lastHp = e.hp;
     this.hitFlash = 0;
+    this.loadout = loadoutKey(e);
+    this.attachments = buildAttachments(this.rig, e);
+  }
+
+  // Rebuilds weapon and cosmetic attachments when the loadout changes (for example a class swap on respawn).
+  refreshLoadout(e) {
+    const key = loadoutKey(e);
+    if (key === this.loadout) return;
+    this.disposeAttachments();
+    this.loadout = key;
+    this.attachments = buildAttachments(this.rig, e);
+  }
+
+  disposeAttachments() {
+    for (const m of this.attachments || []) { m.parent && m.parent.remove(m); m.geometry.dispose(); m.material.dispose(); }
+    this.attachments = [];
   }
 
   play(name, force = false) {
@@ -65,6 +114,7 @@ export class ActorView {
 
   // Call once per frame with the latest server state and the interpolated transform.
   sync(e, x, z, y, yaw, dt) {
+    this.refreshLoadout(e);
     if (e.a === 0) {
       if (!this.dead) { this.dead = true; this.play('die', true); }
     } else if (this.dead) {
@@ -95,7 +145,32 @@ export class ActorView {
 
   dispose(scene) {
     scene.remove(this.root);
+    this.disposeAttachments();
     this.rig.mesh.geometry.dispose();
     this.rig.mesh.material.dispose();
   }
+}
+
+// Smoke-test hook: builds one actor per rig and plays every clip by name (resolved through the manifest).
+// Returns { rig: { clip: true if the clip ran and advanced } }.
+export function exerciseClips() {
+  const scene = new THREE.Scene();
+  const out = {};
+  const samples = {
+    humanoid: { k: 'player', tm: 0 },
+    quadruped: { k: 'mob', ar: 'strider' },
+    mech: { k: 'boss' },
+  };
+  for (const [type, s] of Object.entries(samples)) {
+    const view = new ActorView(scene, { id: `clip-${type}`, x: 0, z: 0, y: 0, yaw: 0, hp: 1, ...s });
+    out[type] = {};
+    for (const name of clipNamesFor(type)) {
+      view.play(name, true);
+      view.mixer.update(0.1);
+      const action = view.actions[name];
+      out[type][name] = !!action && action.time > 0;
+    }
+    view.dispose(scene);
+  }
+  return out;
 }

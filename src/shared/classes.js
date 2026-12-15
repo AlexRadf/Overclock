@@ -5,7 +5,7 @@ const A = (def) => def;
 
 export const CLASSES = {
   juggernaut: {
-    id: 'juggernaut', name: 'Juggernaut', role: 'Tank', hp: 1400, speed: 5.2, radius: 0.6, color: '#7aa7ff',
+    id: 'juggernaut', name: 'Juggernaut', role: 'Tank', hp: 1400, speed: 5.2, radius: 0.6,
     abilities: {
       '1': A({ id: 'bulwark_slam', name: 'Bulwark Slam', kind: 'single', target: 'enemy', range: 3.2, windup: 0.35, cooldown: 4, damage: 140, shove: 3.5 }),
       '2': A({ id: 'pulse_taunt', name: 'Taunt Pulse', kind: 'aoe', hits: 'enemy', radius: 6, windup: 0.5, cooldown: 9, damage: 55, stun: 0.8 }),
@@ -23,7 +23,7 @@ export const CLASSES = {
     ],
   },
   medic: {
-    id: 'medic', name: 'Medic', role: 'Healer', hp: 900, speed: 5.8, radius: 0.5, color: '#7affb0',
+    id: 'medic', name: 'Medic', role: 'Healer', hp: 900, speed: 5.8, radius: 0.5,
     abilities: {
       '1': A({ id: 'repair_beam', name: 'Repair Beam', kind: 'single', target: 'ally', range: 20, windup: 0.3, cooldown: 2.5, heal: 140 }),
       '2': A({ id: 'nanite_cloud', name: 'Nanite Cloud', kind: 'aoe', hits: 'ally', radius: 6, windup: 0.6, cooldown: 9, heal: 85 }),
@@ -41,7 +41,7 @@ export const CLASSES = {
     ],
   },
   gunner: {
-    id: 'gunner', name: 'Gunner', role: 'Ranged DPS', hp: 950, speed: 5.6, radius: 0.5, color: '#ffb35c',
+    id: 'gunner', name: 'Gunner', role: 'Ranged DPS', hp: 950, speed: 5.6, radius: 0.5,
     abilities: {
       '1': A({ id: 'pulse_rifle', name: 'Pulse Rifle', kind: 'single', target: 'enemy', range: 18, windup: 0.15, cooldown: 1.0, damage: 55 }),
       '2': A({ id: 'frag_grenade', name: 'Frag Grenade', kind: 'ground', hits: 'enemy', range: 16, radius: 3, windup: 0.6, cooldown: 7, damage: 110 }),
@@ -56,7 +56,7 @@ export const CLASSES = {
     altTalents: [],
   },
   breacher: {
-    id: 'breacher', name: 'Breacher', role: 'Melee Assault', hp: 1100, speed: 6.2, radius: 0.6, color: '#ff5c7a',
+    id: 'breacher', name: 'Breacher', role: 'Melee Assault', hp: 1100, speed: 6.2, radius: 0.6,
     abilities: {
       '1': A({ id: 'plasma_cutter', name: 'Plasma Cutter', kind: 'single', target: 'enemy', range: 3.2, windup: 0.2, cooldown: 1.5, damage: 115 }),
       '2': A({ id: 'ripper_spin', name: 'Ripper Spin', kind: 'aoe', hits: 'enemy', radius: 3.5, windup: 0.45, cooldown: 6, damage: 85, shove: 2 }),

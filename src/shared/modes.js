@@ -11,6 +11,13 @@ export const MODES = {
 };
 
 const isPlayer = (e) => e.kind === 'player' || e.kind === 'bot';
+const idNum = (e) => Number(String(e.id).replace(/\D/g, ''));
+// CTF role: within each team, ordered by id, alternate attacker, defender, attacker, defender...
+function isDefender(w, e) {
+  let rank = 0;
+  for (const o of w.entities.values()) if (o !== e && o.team === e.team && isPlayer(o) && idNum(o) < idNum(e)) rank++;
+  return rank % 2 === 1;
+}
 
 export class ModeController {
   constructor(modeId) {
@@ -178,11 +185,30 @@ export class ModeController {
       return best;
     }
     if (this.modeId === 'ctf') {
-      if (e.carrying !== null && e.carrying !== undefined) return { x: w.map.flags[e.team].x, z: w.map.flags[e.team].z };
-      const f = w.flags[e.team === 0 ? 1 : 0];
-      return f ? { x: f.x, z: f.z } : null;
+      const own = w.flags[e.team];
+      const enemyFlag = w.flags[e.team === 0 ? 1 : 0];
+      const home = { x: w.map.flags[e.team].x, z: w.map.flags[e.team].z };
+      if (e.carrying !== null && e.carrying !== undefined) return home;
+      // Defenders (odd ids) recover their own flag: chase its carrier or touch it where it was dropped.
+      if (own && !own.atHome && isDefender(w, e)) {
+        const c = own.carrier && w.entities.get(own.carrier);
+        return c ? { x: c.x, z: c.z } : { x: own.x, z: own.z };
+      }
+      // Attackers go for the enemy flag, or escort the teammate who carries it.
+      if (enemyFlag && enemyFlag.carrier) {
+        const c = w.entities.get(enemyFlag.carrier);
+        if (c) return { x: c.x, z: c.z };
+      }
+      return enemyFlag ? { x: enemyFlag.x, z: enemyFlag.z } : null;
     }
     return null;
+  }
+
+  // CTF: carriers barely fight and attackers stay on task; everyone else engages normally.
+  engageRangeFor(w, e) {
+    if (this.modeId !== 'ctf') return 16;
+    if (e.carrying !== null && e.carrying !== undefined) return 3;
+    return isDefender(w, e) ? 16 : 6;
   }
 
   checkWin(w) {

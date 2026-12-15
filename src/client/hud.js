@@ -89,9 +89,18 @@ export class Hud {
       lines.push(`Boss ${esc(ctl.boss || 'none')} ${ctl.phase ? `&middot; Phase ${ctl.phase}` : ''}`);
       lines.push(`HP ${Math.round((ctl.hpFraction || 0) * 100)}% &middot; Bosses ${ctl.bossesDown}/${ctl.totalBosses}`);
       lines.push(`Attempt ${ctl.attempt} &middot; Wipes ${ctl.wipes} &middot; ${fmtTime(ctl.raidTime)}`);
+      if (ctl.race) {
+        const r = ctl.race;
+        const status = r.winner ? (r.winner === ctl.team ? 'won by your squad' : `won by ${esc(r.winner)}`) : 'first full clear wins';
+        lines.push(`Race round ${r.round}: ${status}${r.place ? ` &middot; you placed ${r.place}` : ''}`);
+      }
+    } else if (ctl.kind === 'zone') {
+      lines.push(`<b>${esc(ctl.zone)}</b>`);
+      lines.push('<span class="muted">Contracts</span>');
+      for (const c of ctl.contracts) lines.push(`<span class="${c.done >= c.goal ? 'done' : ''}">${esc(c.name)} ${c.done}/${c.goal}</span>`);
+      if (ctl.cycles) lines.push(`Contracts completed: ${ctl.cycles}`);
     } else {
-      lines.push('<b>Sump Yard</b>');
-      lines.push('Clear the strider and grunt spawns.');
+      lines.push('<b>Open world</b>');
     }
     $('objective-panel').innerHTML = `<div class="panel-title">Objective</div>` + lines.map((l) => `<div>${l}</div>`).join('');
   }

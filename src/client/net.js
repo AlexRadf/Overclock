@@ -35,17 +35,26 @@ export class Net {
     return this.attach(await this.client.joinById(id, options));
   }
 
+  // Sends only while the socket is open: timers can still fire for a moment after leaving.
   send(type, msg) {
-    if (this.room) this.room.send(type, msg);
+    const r = this.room;
+    if (!r || this.closed || (r.connection && r.connection.isOpen === false)) return;
+    r.send(type, msg);
   }
 
-  ping() {
-    if (this.room) this.room.send('ping', { t: Date.now() });
+  ping() { this.send('ping', { t: Date.now() }); }
+
+  // Leaves on purpose: no further sends and no reconnect attempts.
+  leave() {
+    this.closed = true;
+    const r = this.room;
+    this.room = null;
+    if (r) { try { r.leave(); } catch (e) { /* already closed */ } }
   }
 
   // Codes 1000 (consented) and 4000 (room full or closed) do not reconnect.
   async handleLeave(code) {
-    if (code === 1000 || code === 4000 || !this.room) { this.onStatus('left'); return; }
+    if (this.closed || code === 1000 || code === 4000 || !this.room) { this.onStatus('left'); return; }
     const token = this.room.reconnectionToken;
     if (!token) { this.onStatus('left'); return; }
     for (let i = 0; i < 6; i++) {

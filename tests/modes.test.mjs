@@ -3,15 +3,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWorld, countEvents } from './helpers.mjs';
 import { ModeController } from '../src/shared/modes.js';
-import { CLASS_IDS } from '../src/shared/classes.js';
+import { botClassFor } from '../src/shared/ai.js';
 
 function botMatch(modeId, seed = 21) {
-  const w = makeWorld(modeId === 'ctf' || modeId === 'koth' || modeId === 'conquest' || modeId === 'tdm' ? 'arena' : 'arena', seed);
+  const w = makeWorld('arena', seed);
   w.addController(new ModeController(modeId));
   let n = 0;
   for (let i = 0; i < 8; i++) {
     const team = i % 2;
-    const b = w.spawnEntity({ name: `Bot-${i}`, team, kind: 'bot', classId: CLASS_IDS[i % 4] });
+    const b = w.spawnEntity({ name: `Bot-${i}`, team, kind: 'bot', classId: botClassFor(w, team) });
     w.respawn(b);
   }
   while (w.matchState === 'live' && n < 60000) { w.step(); n++; }
@@ -32,16 +32,21 @@ for (const mode of ['tdm', 'koth', 'ctf', 'conquest']) {
 test('tdm: the kill limit ends the match before the time limit', () => {
   const { w } = botMatch('tdm', 5);
   const end = w.log.items.find((e) => e.type === 'match_end');
-  assert.ok(w.time < 600 || end.scores[end.winner] >= 25, 'ended by score or time');
+  assert.ok(w.time < 600, `ended before the time limit (t=${w.time.toFixed(0)}s)`);
+  assert.equal(end.scores[end.winner], 25, 'the winner reached the 25-kill limit');
 });
 
-test('ctf: bots pick up enemy flags across seeded matches', () => {
-  // Bot CTF is known to be weak (see BLOCKERS.md): captures are rare, so this
-  // asserts pickups, not captures. A non-zero total proves flag mechanics run.
-  let pickups = 0;
-  for (const seed of [9, 21, 33]) {
+test('ctf: bots capture flags and a match ends on the capture limit', () => {
+  // Seeded and deterministic: seeds 4, 5 and 7 all reach the 3-capture limit before the time limit.
+  let capLimitEnds = 0, captures = 0, returns = 0;
+  for (const seed of [4, 5, 7]) {
     const { w } = botMatch('ctf', seed);
-    pickups += countEvents(w, 'flag_pickup');
+    captures += countEvents(w, 'capture');
+    returns += countEvents(w, 'flag_return');
+    const ctl = w.controllers.find((c) => c.modeId === 'ctf');
+    if (Math.max(ctl.teamScore[0], ctl.teamScore[1]) >= ctl.def.capLimit && w.time < ctl.def.timeLimit) capLimitEnds++;
   }
-  assert.ok(pickups > 0, `expected at least one flag_pickup across seeds, got ${pickups}`);
+  assert.ok(captures >= 9, `expected at least 9 captures over three seeds, got ${captures}`);
+  assert.ok(returns > 0, 'defenders returned a dropped flag at least once');
+  assert.equal(capLimitEnds, 3, 'every seed ended on the capture limit, not the timer');
 });

@@ -6,11 +6,12 @@ import { Game } from './game.js';
 import { Net } from './net.js';
 import { loadProfile, saveProfile, rebind, resetBinds, BIND_LABELS } from './profile.js';
 import { CLASSES, CLASS_IDS } from '../shared/classes.js';
-import { availableTalents, availableVariants, resolveLoadout, GEAR, VARIANTS, unlockGear } from '../shared/unlocks.js';
+import { availableTalents, availableVariants, availableCosmetics, resolveLoadout, GEAR, VARIANTS, COSMETICS, unlockGear } from '../shared/unlocks.js';
 import { setVolume } from './audio.js';
 import { keyLabel } from './hud.js';
 import { RAID_BOSSES } from '../shared/raid.js';
 import { MODES } from '../shared/modes.js';
+import { exerciseClips } from './render/actors.js';
 
 const $ = (id) => document.getElementById(id);
 const PROPAGANDA = [
@@ -55,6 +56,10 @@ function renderLoadoutSelects() {
   $('variant-select').innerHTML = variants.map((v) => `<option value="${v}" ${v === r.variant ? 'selected' : ''}>${VARIANTS[v].name}</option>`).join('');
   const talentDesc = talents.find((t) => t.id === r.talent);
   $('talent-select').title = talentDesc ? talentDesc.desc : '';
+  for (const slot of ['trim', 'crest']) {
+    const opts = availableCosmetics(slot, profile.unlocked);
+    $(`${slot}-select`).innerHTML = opts.map((id) => `<option value="${id}" ${id === r.cosmetics[slot] ? 'selected' : ''}>${COSMETICS[id].name}</option>`).join('');
+  }
 }
 
 function renderQueues() {
@@ -70,7 +75,8 @@ function renderQueues() {
 function renderVendor() {
   const gear = Object.values(GEAR).map((g) => {
     const owned = profile.unlocked.includes(g.id);
-    return `<div class="item"><div>${g.name}<small>${CLASSES[g.classId].name} &middot; ${g.grants.talent ? 'adds talent option' : 'adds weapon variant'} &middot; no stat change</small></div><button data-unlock="${g.id}" ${owned ? 'disabled' : ''}>${owned ? 'Owned' : 'Requisition'}</button></div>`;
+    const cos = g.grants.cosmetic ? ` + cosmetic: ${COSMETICS[g.grants.cosmetic].name}` : '';
+    return `<div class="item"><div>${g.name}<small>${CLASSES[g.classId].name} &middot; ${g.grants.talent ? 'adds talent option' : 'adds weapon variant'}${cos} &middot; no stat change</small></div><button data-unlock="${g.id}" ${owned ? 'disabled' : ''}>${owned ? 'Owned' : 'Requisition'}</button></div>`;
   }).join('');
   $('vendor-list').innerHTML = `<small>Placeholder vendor. No economy in v0.1, so requisitions are free.</small>${gear}`;
 }
@@ -85,6 +91,7 @@ function renderHub() {
 function playLoadoutChange() {
   const r = { classId: selectedClass, talent: $('talent-select').value, variant: $('variant-select').value };
   profile.loadouts[selectedClass] = { talent: r.talent, variant: r.variant };
+  profile.cosmetics = { trim: $('trim-select').value || 'trim_none', crest: $('crest-select').value || 'crest_none' };
   profile.lastClass = selectedClass;
   persist();
   return r;
@@ -94,7 +101,7 @@ async function deploy() {
   const { kind, mode, teamName } = lastQueue;
   $('hub-msg').textContent = 'Deploying...';
   const loadout = playLoadoutChange();
-  const common = { name: profile.settings.name || 'Contractor', classId: loadout.classId, talentId: loadout.talent, variant: loadout.variant, profile: { unlocked: profile.unlocked, loadouts: profile.loadouts } };
+  const common = { name: profile.settings.name || 'Contractor', classId: loadout.classId, talentId: loadout.talent, variant: loadout.variant, profile: { unlocked: profile.unlocked, loadouts: profile.loadouts, cosmetics: profile.cosmetics } };
   try {
     await enterSession(async (n) => {
       if (kind === 'pvp') return n.joinOrCreate('pvp', { ...common, mode });
@@ -111,7 +118,7 @@ async function enterSession(join, { role }) {
   showScreen(null);
   $('loading').classList.remove('hidden');
   setStatus('Connecting...');
-  if (net) { try { net.room && net.room.leave(); } catch (e) { /* ignore */ } }
+  if (net) net.leave();
   net = new Net();
   net.onStatus = (s) => setStatus(s === 'left' ? 'Disconnected' : s === 'connected' ? '' : s);
   net.on('snap', (s) => game.handleSnap(s))
@@ -158,7 +165,7 @@ function onMatchEnd(m) {
 
 function returnToHub() {
   clearTimeout(resultsTimer);
-  if (net) { try { net.room && net.room.leave(); } catch (e) { /* ignore */ } }
+  if (net) net.leave();
   if (game) game.endSession();
   showScreen('screen-hub');
   renderHub();
@@ -257,6 +264,8 @@ function boot() {
   $('rooms-refresh').addEventListener('click', refreshRooms);
   $('talent-select').addEventListener('change', playLoadoutChange);
   $('variant-select').addEventListener('change', playLoadoutChange);
+  $('trim-select').addEventListener('change', playLoadoutChange);
+  $('crest-select').addEventListener('change', playLoadoutChange);
   $('results-hub').addEventListener('click', returnToHub);
   $('death-hub').addEventListener('click', returnToHub);
   $('pause-resume').addEventListener('click', () => $('pause-menu').classList.add('hidden'));
@@ -313,4 +322,4 @@ function boot() {
 
 boot();
 // Debug hook used by the smoke test (read-only handles into the running client).
-window.__overclock = { get game() { return game; }, get net() { return net; }, get profile() { return profile; } };
+window.__overclock = { get game() { return game; }, get net() { return net; }, get profile() { return profile; }, clips: () => exerciseClips() };

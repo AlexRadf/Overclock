@@ -1,0 +1,78 @@
+# Audit against the v0.1 brief
+
+Each requirement from the brief, its status, and the evidence. PASS means the item is built and a check that
+was run on 2026-12-15 covers it. STUB means the brief itself asks for a placeholder. There are no FAIL entries.
+
+Evidence keys: `t:file` is a test in `tests/`, `smoke:` is a check in `scripts/smoke.mjs`, both run by `npm run verify`.
+
+## Pitch, tone and pillars
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Corporate-propaganda loading screens, menus and announcer lines | PASS | `src/client/main.js` loading rotation; announcer "Overclock", "Terminated", "Control Lost", "Race Won" in `src/client/game.js`; smoke: main menu shows after the loading screen |
+| All art is placeholder geometry | STUB (by brief) | `assets/manifest.json` every slot `placeholder`; t:rigs manifest tests |
+| Third-person camera, hotbar 1-6 rebindable, tab-target, cooldowns; same rules PvE and PvP | PASS | t:camera-collision; t:profile "hotbar 1 to 6 and Q are bound by default"; t:combat cooldown test; smoke: hotbar shows six slots plus Q |
+| Readable telegraphs and hit feedback | PASS | telegraph rings in `game.js syncTelegraphs`; hit beeps and hit clip; t:raid hazard telegraph |
+| Every match and raid recorded as a timestamped event log | PASS | `src/server/registry.js` records, `/api/records`; smoke: match record holds a timestamped event log |
+| Any player can be spectated; leaderboard shows top teams on their current boss | PASS | smoke: follow each player in match (8/8) and raid (3/3); smoke: leaderboard view cuts to the top team |
+| Gear unlocks talent options and weapon variants, never raw stats; cosmetics are the visible reward | PASS | t:unlocks (variant and cosmetic leave stats and ability tables identical); smoke: cosmetic visible on character |
+| Three abilities on 1-3, ultimate on 6, at most one mobility on Q; talents never add buttons | PASS | t:classes keys and talents tests |
+
+## Scope
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Hub: class and loadout terminal, queue board, vendor placeholder, deploy portal | PASS | `index.html` hub; `src/client/render/scene.js buildHub`; smoke hub loop checks |
+| Class swap in the hub or on respawn | PASS | hub class list; `class` message sets `pendingClass` applied in `World.respawn` |
+| Four classes with roles and mobility (charge, blink, none, dash), three talents each | PASS | t:classes "there are exactly four classes", "mobility ..." and "has exactly three talents" |
+| TDM, KOTH, CTF, Conquest, built in that order, each with its own check | PASS | t:modes per-mode completion; smoke: TDM, KOTH, CTF, CONQUEST each complete with a winner |
+| 2-8 players, bots fill slots, 3 s respawn | PASS | `PVP_MIN_SLOTS`/`PVP_SLOTS`, `RESPAWN_SECONDS = 3`; smoke: room filled with bots (8 slots) |
+| Match timer, kill feed, scoreboard, placeholder health pickups | PASS | HUD in `hud.js`; pickups in `maps.js` and `World`; spectator broadcast HUD smoke check |
+| Raid co-op instance for 3-5 players with a chain of bosses | PASS | `RAID_MIN = 3`, `RAID_MAX = 5`; Foreman Vex then Dock Warden; t:raid clear test |
+| First boss: three phases at 66% and 33%, one hazard, one proc, one crit, variable damage | PASS | t:raid phase and hazard/proc/crit tests; smoke: each phase fires exactly once per attempt |
+| Wipe resets the instance | PASS | t:raid wipe test |
+| Race mode: first team to clear every boss wins; clear times per team on the leaderboard | PASS | `src/shared/race.js`; t:raid race test; t:race-server (live rooms, both squads told, `/api/race`) |
+| Open world: one zone, two spawns (quadruped and humanoid), aggro, leash, respawn timers | PASS | t:open-world; smoke: open world shows both monster spawns |
+| Spectator: free camera, follow any player (matches and raids), cycle hotkeys, leaderboard cut, broadcast HUD with team names, scoreboard, kill feed, nameplate toggle | PASS | smoke spectator checks; binds `cam_free`, `cam_follow_next`, `cam_cycle_*`, `leaderboard_view`, `nameplates` |
+| Authoritative server, fixed tick, client prediction, reconnect | PASS | t:netcode three tests (150 ms visibility, reconnect, client auto-reconnect) |
+| Do NOT build: accounts, persistence beyond localStorage, economy, >4 classes, >1 dungeon, >1 zone, real audio, ranked | PASS | none built; vendor is free; profile is localStorage only |
+
+## Rigs and assets
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Humanoid 12 bones, quadruped 10, mech 8; SkinnedMesh from capsules and boxes | PASS | t:rigs "three skeletons with the required bone counts" |
+| Clips idle, walk, run, attack, cast, hit, die (+ mobility for humanoid), looked up by name through the manifest | PASS | t:rigs clip tests; smoke: 22/22 clips triggered by name |
+| Bosses render on the mech rig and striders on the quadruped rig | PASS | t:rigs "actors pick the rig from a real snapshot entity" (fixed in the completion pass) |
+| Kit pieces, each starting with "PLACEHOLDER: replace with final mesh" | PASS | t:rigs placeholder rule test |
+| Manifest lists every slot with status and final path; ASSETS.md explains swapping | PASS | t:rigs manifest tests (incl. weapons, cosmetics, all four sounds); ASSETS.md |
+
+## UI
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Bottom hotbar, target frame, party panel left, objective and quest tracker right, chat bottom | PASS | `index.html`; smoke: party panel, open-world contract tracker |
+| UT flavour: angular panels, UT99 scoreboard, announcer centre text, megacorp logo placeholders | PASS | `ui.css` clip-path panels; `.scoreboard`; `.announce`; `.logo-ph` |
+| Menus: main, pause, keybinds (saved to localStorage), loading screen with rotating propaganda, settings | PASS | `index.html` screens; smoke: keybind change persists after reload |
+| Colours and fonts in one theme file; system font stack | PASS | `src/client/theme.css`; t:theme (no colours or fonts elsewhere; every scene colour defined) |
+| Version label top-right from a version file, v0.1.0 | PASS | `version.json`; smoke: version label reads v0.1.0 |
+
+## Milestone checks
+
+| Milestone | Check in the brief | Status | Evidence |
+|---|---|---|---|
+| G0 | Engine scored and recorded | PASS | DECISIONS.md table (Three.js + Colyseus 24) |
+| M0 | `npm run verify` exits 0 | PASS | final verify run, see DONE.md |
+| M1 | Camera does not clip through walls; player cannot pass them | PASS | t:camera-collision |
+| M2 | Smoke test triggers each clip at least once | PASS | smoke clip check |
+| M3 | A dummy takes damage from each class's abilities | PASS | t:combat "M3 check" (every damaging ability of every class) |
+| M4 | Two headless clients see each other within 150 ms under simulated latency | PASS | t:netcode (30 ms one-way; ~65 ms sight, ~90 ms movement) |
+| M5 | TDM runs to completion with bots and no player input | PASS | smoke TDM check with two idle clients; t:modes |
+| M6 | KOTH, CTF, Conquest each complete in the smoke test with a winner | PASS | smoke per-mode checks |
+| M7 | Each phase transition fires exactly once; a clear is recorded | PASS | smoke raid checks; t:raid clear and race tests |
+| M8 | A monster aggros, dies and respawns | PASS | t:open-world |
+| M9 | Spectator follows each live player in a match and a raid; leaderboard cuts to the top team | PASS | smoke spectator checks |
+| M10 | Full hub loop in the smoke test | PASS | smoke: match, raid and open world each deploy from the hub and return |
+| M11 | An unlock changes a talent or variant and no stat value | PASS | t:unlocks |
+| M12 | A keybind change persists after reload | PASS | smoke keybind check |
+| M13 | README, DESIGN.md, ARCHITECTURE.md, ASSETS.md, how-to-play | PASS | files present (verify document check); README "How to play" |

@@ -41,7 +41,7 @@ export class World {
   spawnEntity(o) {
     const id = `e${this.nextId++}`;
     const e = {
-      id, name: o.name, team: o.team, kind: o.kind, classId: null, talentId: null, variant: o.variant || 'standard',
+      id, name: o.name, team: o.team, kind: o.kind, classId: null, talentId: null, variant: o.variant || 'standard', cosmetics: o.cosmetics || null,
       x: o.x || 0, z: o.z || 0, y: 0, vy: 0, yaw: o.yaw || 0, radius: 0.5, speed: 5,
       hp: 100, maxHp: 100, shield: 0, alive: true, respawnTimer: 0, respawnTime: RESPAWN_SECONDS,
       cooldowns: {}, casting: null, stun: 0, buffMult: 1, buffTimer: 0,
@@ -280,6 +280,7 @@ export class World {
     e.buffTimer = 0;
     e.returning = false;
     e.target = null;
+    e.nav = null;
     e.queue.length = 0;
     if (e.kind === 'mob') { e.x = e.home.x; e.z = e.home.z; return; }
     if (e.pendingClass) {
@@ -328,6 +329,12 @@ export class World {
       }
     }
     return null;
+  }
+
+  // How far a bot will divert from its objective to fight. Modes may narrow it (CTF runners).
+  engageRangeFor(e) {
+    for (const c of this.controllers) if (c.engageRangeFor) return c.engageRangeFor(this, e);
+    return 16;
   }
 
   step(dt = TICK_DT) {
@@ -413,6 +420,7 @@ export class World {
       cast: e.casting ? { k: e.casting.key, n: e.casting.def.name, r: round2(e.casting.rem), t: round2(e.casting.total) } : null,
       kills: e.kills, deaths: e.deaths, score: Math.round(e.score), ack: e.ackSeq, rs: round2(e.respawnTimer),
       cr: e.carrying, bf: e.buffMult > 1 ? 1 : 0, ct: e.connected ? 1 : 0,
+      cos: e.cosmetics,
     };
   }
 

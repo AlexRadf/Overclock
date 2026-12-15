@@ -7,7 +7,7 @@ import express from 'express';
 import { Server } from 'colyseus';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { createRoomClass } from './room.js';
-import { leaderboard, rooms, records, publicRooms } from './registry.js';
+import { leaderboard, race, rooms, records, publicRooms } from './registry.js';
 import { RAID_BOSSES } from '../shared/raid.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -23,6 +23,8 @@ export async function createGameServer({ port = 2567, distDir = join(ROOT, 'dist
     if (key) return res.json({ key, top: leaderboard.top(key, 10) });
     res.json({ keys: leaderboard.keys(), bosses: RAID_BOSSES.map((b) => b.id) });
   });
+  // Race mode: the current (or a given) race round, its squads and its winner.
+  app.get('/api/race', (req, res) => res.json(race.describe(req.query.round ? Number(req.query.round) : undefined)));
   app.get('/api/rooms', (_req, res) => res.json({ rooms: publicRooms() }));
   app.get('/api/records', (_req, res) => res.json({
     records: [...records.values()].map((r) => ({ roomId: r.roomId, kind: r.kind, mode: r.mode, startedAt: r.startedAt, endedAt: r.endedAt, winner: r.winner, events: r.events.length })),

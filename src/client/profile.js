@@ -28,6 +28,7 @@ function defaults() {
     settings: { volume: 0.4, nameplates: true, fov: 60, sensitivity: 1, name: 'Contractor' },
     loadouts: {},
     unlocked: [],
+    cosmetics: { trim: 'trim_none', crest: 'crest_none' },
     lastClass: 'juggernaut',
     lastMode: 'tdm',
   };
