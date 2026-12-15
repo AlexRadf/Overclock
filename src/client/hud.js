@@ -48,9 +48,18 @@ export class Hud {
       const def = this.abilities[k];
       const cdEl = el.querySelector('.cd');
       if (cdEl) cdEl.textContent = rem > 0 ? rem.toFixed(1) : '';
+      // A pulse when an ability comes off cooldown.
+      const was = this.prevCd ? this.prevCd[k] || 0 : 0;
+      if (was > 0.05 && rem <= 0) { el.classList.remove('ready'); void el.offsetWidth; el.classList.add('ready'); }
       el.classList.toggle('cooling', rem > 0);
       el.classList.toggle('ult', !!def && k === '6');
     }
+    this.prevCd = { ...cdLocal };
+  }
+
+  // The slot waiting in the input buffer (null clears it).
+  markBuffered(key) {
+    for (const el of document.querySelectorAll('#hotbar .slot')) el.classList.toggle('buffered', el.dataset.slot === key);
   }
 
   flashSlot(key) {

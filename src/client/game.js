@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { createRenderer, createScene, buildArena, buildHub, OrbitCamera, Atmosphere } from './render/scene.js';
 import { BIOMES } from '../shared/biomes.js';
 import { ActorView } from './render/actors.js';
+import { CombatFx } from './render/fx.js';
 import { Hud, fmtTime } from './hud.js';
 import { Input } from './input.js';
 import { Predictor } from './predict.js';
@@ -35,6 +36,15 @@ export class Game {
     this.input = new Input(canvas, () => this.getProfile().binds);
     this.actors = new Map();
     this.telegraphMeshes = new Map();
+    const fxLayer = document.createElement('div');
+    fxLayer.id = 'fx-layer';
+    document.body.appendChild(fxLayer);
+    // Where effects attach: an actor's chest (a boss mech stands taller).
+    this.fx = new CombatFx(this.scene, this.camera, fxLayer, (id) => {
+      const v = id && this.actors.get(id);
+      return v ? { x: v.x, y: v.root.position.y + (v.rigType === 'mech' ? 2.4 : 1.25), z: v.z } : null;
+    });
+    this.buffered = null;
     this.zoneMeshes = new Map();
     this.nameplates = new Map();
     this.inMatch = false;
@@ -238,6 +248,14 @@ export class Game {
     if (!me || !me.a) return;
     const def = this.hud.abilities[key];
     if (!def) { this.toast(`No ability on ${key}`); return; }
+    // Input buffer: pressed just before the ability is ready (or while another cast finishes), it fires the
+    // moment it can, instead of being dropped.
+    const rem = this.cdLocal[key] || 0;
+    if (rem > 0.02 || me.cast) {
+      if (rem <= 0.4 && (!me.cast || me.cast.r <= 0.5)) { this.buffered = { key, until: performance.now() + 500 }; this.hud.markBuffered(key); }
+      else this.hud.flashSlot(key);
+      return;
+    }
     this.hud.flashSlot(key);
     const o = { key };
     const t = this.target ? this.ents.get(this.target) : null;
@@ -251,6 +269,14 @@ export class Game {
       o.gx = g.x; o.gz = g.z;
     }
     this.net.send('ability', o);
+  }
+
+  flushBuffered() {
+    const b = this.buffered;
+    if (!b) return;
+    const me = this.me();
+    if (performance.now() > b.until || !me || !me.a) { this.buffered = null; this.hud.markBuffered(null); return; }
+    if ((this.cdLocal[b.key] || 0) <= 0.02 && !me.cast) { this.buffered = null; this.hud.markBuffered(null); this.useAbility(b.key); }
   }
 
   toast(text) {
@@ -291,6 +317,8 @@ export class Game {
   }
 
   endSession() {
+    this.fx.trauma = 0;
+    this.buffered = null;
     for (const v of this.actors.values()) v.dispose(this.scene);
     this.actors.clear();
     for (const m of this.telegraphMeshes.values()) this.scene.remove(m);
@@ -372,6 +400,7 @@ export class Game {
     this.warm(ev);
     const me = this.me();
     const myId = me ? me.id : null;
+    this.combatFeedback(ev, myId);
     // Dungeon events carry the squad they belong to; in a race the rival squad's are reported quietly.
     const team = this.focusTeam();
     const mine = ev.squad === undefined || team === null || ev.squad === team;
@@ -386,8 +415,6 @@ export class Game {
     if (ev.type === 'kill') {
       if (ev.killer === myId) { this.hud.announce('Terminated', 'big'); sfx.kill(); }
       if (ev.victim === myId) { sfx.death(); }
-    } else if (ev.type === 'hit') {
-      if (ev.dst === myId) sfx.hit();
     } else if (ev.type === 'capture') {
       if (ev.team !== undefined && me && ev.team !== me.tm) this.hud.announce('Control Lost', 'big');
     } else if (ev.type === 'phase') {
@@ -421,6 +448,40 @@ export class Game {
     }
   }
 
+  // Numbers, flashes, sparks, shake and sound for hits and heals. A spectator gets them for the contractor followed.
+  combatFeedback(ev, myId) {
+    if (ev.type !== 'hit' && ev.type !== 'heal' && ev.type !== 'kill') return;
+    const focus = this.isSpectator() ? this.spec.followId : null;
+    this.fx.onEvent(ev, myId, focus, this.actors);
+    const subject = myId || focus;
+    if (ev.type === 'kill') return;
+    const a = this.actors.get(ev.src), b = this.actors.get(ev.dst);
+    if (!b || !(ev.amount > 0)) return;
+    const melee = a ? Math.hypot(a.x - b.x, a.z - b.z) < 4.5 : true;
+    if (ev.type === 'heal') { if (ev.src === subject || ev.dst === subject) sfx.heal(); return; }
+    if (ev.dst === subject) { sfx.hurt(); return; }
+    // Hits the player deals are full volume; other fights nearby are quieter with distance.
+    const p = this.orbit.target;
+    const d = ev.src === subject ? 0 : Math.hypot(b.x - p.x, b.z - p.z);
+    if (d > 24) return;
+    const k = ev.src === subject ? 1 : 0.35 * (1 - d / 24);
+    if (melee) sfx.melee(k); else sfx.zap(k);
+    if (ev.crit && ev.src === subject) sfx.crit();
+  }
+
+  // Area abilities and boss attacks landing: a shockwave on the floor, a thump, a shake if the player is caught.
+  telegraphLanded(m) {
+    const u = m.userData;
+    if (!(u.k > 0.85)) return;
+    const p = this.orbit.target;
+    const me = this.me();
+    const near = !!me && Math.hypot(me.x - m.position.x, me.z - m.position.z) <= u.r + 0.5;
+    const hostile = u.kind !== 'cast';
+    this.fx.shockwave(m.position.x, m.position.z, u.r, m.material.color.getHex(), near && hostile);
+    const d = Math.hypot(m.position.x - p.x, m.position.z - p.z);
+    if (d < 32 && u.r >= 2.5) sfx.boom(Math.max(0.2, 1 - d / 32) * (u.r >= 5 ? 1 : 0.6));
+  }
+
   syncTelegraphs(list) {
     const seen = new Set();
     for (const t of list || []) {
@@ -438,10 +499,11 @@ export class Game {
       m.position.set(t.x, 0.06, t.z); // marks and tank busters follow their target
       const k = 1 - Math.max(0, t.rem) / Math.max(0.001, t.total);
       m.material.opacity = 0.25 + 0.5 * k;
+      m.userData = { k, r: t.r, kind: t.kind };
       m.scale.set(1 + (1 - k) * 0.02, 1, 1 + (1 - k) * 0.02);
     }
     for (const [id, m] of this.telegraphMeshes) {
-      if (!seen.has(id)) { this.scene.remove(m); m.geometry.dispose(); m.material.dispose(); this.telegraphMeshes.delete(id); }
+      if (!seen.has(id)) { this.telegraphLanded(m); this.scene.remove(m); m.geometry.dispose(); m.material.dispose(); this.telegraphMeshes.delete(id); }
     }
   }
 
@@ -679,7 +741,10 @@ export class Game {
       while (this.acc >= TICK_DT) { this.fixedTick(); this.acc -= TICK_DT; }
       this.updateActors(dt);
       this.updateCamera(dt);
+      const shake = this.fx.update(dt, now / 1000);
+      this.camera.position.x += shake.x; this.camera.position.y += shake.y; this.camera.position.z += shake.z;
       this.updateBiome(dt, now / 1000);
+      this.flushBuffered();
       this.updateHud();
       this.updateNameplates();
     } else {

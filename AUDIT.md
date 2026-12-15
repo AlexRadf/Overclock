@@ -131,3 +131,9 @@ Evidence keys: `t:file` is a test in `tests/`, `smoke:` is a check in `scripts/s
 | Simulations like mountains, caves, sci-fi rooms, Aztec and Egyptian temples | PASS | Highland Peaks, Deep Cavern, Reactor Deck, Sun Temple, Valley of Kings, Frost Citadel, Chem Works, Blight Moor, with vistas that rise as you arrive; t:biomes; screenshots |
 | Walls and floors no longer holographic | PASS | built rooms get solid painted walls and textured floors and ground; hard light only on unbuilt rooms; screenshots/arena-*.png |
 | Further mood boards for the future | PASS | IDEAS.md "Future simulations" |
+
+## User feedback, 2026-12-15 (combat feel)
+
+| Request | Result | Evidence |
+|---|---|---|
+| Combat feel first, gameplay before art | PASS | damage and heal numbers, crits, hit flash, hit-pause, sparks, tracers, shockwaves, camera shake, distinct sounds, input buffer, cooldown-ready pulse; t:combat-fx (4 tests); smoke: hits show numbers and impact effects; screenshots/combat-pvp.png, screenshots/combat-dungeon.png |

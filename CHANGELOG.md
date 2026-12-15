@@ -2,6 +2,14 @@
 
 Milestones follow the brief (G0, M0 to M13). Check results are from `npm run verify` on 2026-12-15 unless noted.
 
+## Combat feel (2026-12-15)
+From a request to work on gameplay first, starting with how combat feels.
+- **Hits read:** floating numbers for damage dealt, crits, damage taken, heals and shield absorbs; the target flashes white; melee blows and crits get a short hit-pause; sparks at the impact; tracers for ranged hits and heal beams; a swing animation when a melee blow lands.
+- **Weight:** area abilities and boss attacks send a shockwave across the floor when they land, with a thump; camera shake when you are hit, hit hard, or are caught in a boss attack.
+- **Sound:** separate procedural sounds for melee, energy, explosions, crits, heals, taking damage and kills, quieter with distance.
+- **Responsiveness:** a 0.4 s input buffer for abilities, an outline on the waiting slot, and a pulse when an ability comes off cooldown.
+- **Checks:** tests/combat-fx (4 tests); smoke check for combat feedback (46/46).
+
 ## Grand arenas and new simulations (2026-12-15)
 From requests for a grander space with the crowd further away, Unreal Tournament-style simulations, and walls and floors that stop looking holographic.
 - **Space:** grandstands 34 m out (16 tiers) with scenery in between; hallway sky boxes 14 m out; a bigger PvP stadium on an apron; a sky dome per simulation.

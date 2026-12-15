@@ -262,6 +262,12 @@ try {
     return g.spec.director && labels >= 2 ? labels : null;
   }), 8000, 'intent labels').then((v) => v, () => null);
   check('spectating bots shows what each bot is doing, with the auto-director camera on', !!watch, `${watch} intent labels`);
+  // Combat feedback: the followed contractor's hits show numbers, sparks, tracers or shockwaves.
+  const fx = await waitFor(async () => page.evaluate(() => {
+    const st = window.__overclock.game.fx.stats;
+    return st.numbers >= 3 && st.sparks > 0 && st.tracers + st.shocks + st.hitstops > 0 ? st : null;
+  }), 25000, 'combat feedback').then((v) => v, () => null);
+  check('hits show damage numbers, flashes, sparks and impact effects', !!fx, fx ? `${fx.numbers} numbers, ${fx.tracers} tracers, ${fx.shocks} shockwaves, ${fx.hitstops} hit-pauses` : '');
   // The holodeck: rooms near the action assemble into their simulation, the sky follows it, and the
   // broadcast bug and the tracker name it.
   const holo = await waitFor(async () => page.evaluate(() => {

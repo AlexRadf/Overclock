@@ -121,3 +121,16 @@ input[type=range] { width: 200px; }
 #spectator-hud .sb-keys { color: var(--oc-muted); font-size: 11px; margin-bottom: 6px; }
 .progress.stuck { color: var(--oc-hostile); }
 #screen-spectate .hub-foot a { color: var(--oc-accent); align-self: center; }
+
+/* Combat feedback: floating numbers over the actor that was hit or healed. */
+#fx-layer { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 4; }
+.fx-num { position: absolute; left: 0; top: 0; font-weight: 800; font-size: 20px; letter-spacing: 0.02em; white-space: nowrap; will-change: transform, opacity;
+  text-shadow: 0 2px 0 var(--oc-bg), 0 0 6px var(--oc-bg); }
+.fx-num.dmg { color: var(--oc-fx-dmg); }
+.fx-num.crit { color: var(--oc-fx-crit); font-size: 28px; }
+.fx-num.heal { color: var(--oc-fx-heal); }
+.fx-num.taken { color: var(--oc-fx-taken); }
+.fx-num.absorb { color: var(--oc-fx-absorb); font-size: 16px; }
+#hotbar .slot.ready { animation: slot-ready 0.35s ease-out; }
+@keyframes slot-ready { 0% { box-shadow: 0 0 0 0 var(--oc-accent); } 50% { box-shadow: 0 0 14px 4px var(--oc-accent); } 100% { box-shadow: 0 0 0 0 var(--oc-accent); } }
+#hotbar .slot.buffered { outline: 2px solid var(--oc-accent); }

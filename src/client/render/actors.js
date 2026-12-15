@@ -84,6 +84,9 @@ export class ActorView {
     this.play('idle', true);
     this.lastHp = e.hp;
     this.hitFlash = 0;
+    this.frozen = 0;
+    this.baseEmissive = this.rig.mesh.material.emissive ? this.rig.mesh.material.emissive.clone() : null;
+    this.flashColor = new THREE.Color(themeColor('fx-flash'));
     this.loadout = loadoutKey(e);
     this.attachments = buildAttachments(this.rig, e);
   }
@@ -132,8 +135,25 @@ export class ActorView {
     this.x = x; this.z = z; this.yaw = yaw;
     this.root.position.set(x, y, z);
     this.rig.mesh.rotation.y = yaw;
-    this.mixer.update(dt);
+    // Hit-pause: the pose holds for a few frames on a heavy blow.
+    if (this.frozen > 0) this.frozen -= dt; else this.mixer.update(dt);
+    // Hit flash: the body flares white and fades.
+    const m = this.rig.mesh.material;
+    if (this.baseEmissive && (this.hitFlash > 0 || this.flashing)) {
+      this.hitFlash = Math.max(0, this.hitFlash - dt * 7);
+      m.emissive.copy(this.baseEmissive).lerp(this.flashColor, this.hitFlash);
+      this.flashing = this.hitFlash > 0;
+    }
   }
+
+  // A hit landed on this actor (k 0-1: how hard it flashes).
+  flash(k) { if (!this.dead) this.hitFlash = Math.max(this.hitFlash, k); }
+
+  // Holds the current pose for a moment (hit-pause).
+  freeze(seconds) { this.frozen = Math.max(this.frozen, seconds); }
+
+  // A melee blow landed: swing, unless a longer cast animation is already playing.
+  swing() { if (!this.dead && this.current !== 'cast') this.playOnce('attack'); }
 
   setCasting(active) {
     if (active && this.actions.cast && !this.dead) this.play('cast', true);
