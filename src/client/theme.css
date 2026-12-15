@@ -88,7 +88,8 @@
   --oc-biome-citadel-sky: #8e9aa8; --oc-biome-citadel-fog: #b5bec8; --oc-biome-citadel-floor: #6a6c70; --oc-biome-citadel-accent: #ff3b3b; --oc-biome-citadel-prop: #5a5c62; --oc-biome-citadel-prop2: #b3121f; --oc-biome-citadel-light: #e6eefa; --oc-biome-citadel-particle: #ffffff;
   --oc-biome-toxic-sky: #1a2418; --oc-biome-toxic-fog: #22301f; --oc-biome-toxic-floor: #3b4038; --oc-biome-toxic-accent: #7dff3a; --oc-biome-toxic-prop: #4a5048; --oc-biome-toxic-prop2: #7dff3a; --oc-biome-toxic-light: #c8ffb0; --oc-biome-toxic-particle: #9dff5a;
   --oc-biome-moor-sky: #2a2f36; --oc-biome-moor-fog: #353b40; --oc-biome-moor-floor: #3d4a2e; --oc-biome-moor-accent: #ff2a2a; --oc-biome-moor-prop: #3a3f3a; --oc-biome-moor-prop2: #5f7a3a; --oc-biome-moor-light: #b8c0c8; --oc-biome-moor-particle: #c0c8b0;
-  --oc-fx-dmg: #ffe28a; --oc-fx-crit: #ffb03b; --oc-fx-heal: #5cff9a; --oc-fx-taken: #ff5a5a; --oc-fx-absorb: #9fd8ff;
+  --oc-fx-dmg: #ffe28a; --oc-fx-crit: #ffb03b; --oc-fx-heal: #5cff9a; --oc-fx-taken: #ff5a5a; --oc-fx-absorb: #9fd8ff; --oc-fx-miss: #b8c2cc; --oc-fx-far: #ff6b6b;
+  --oc-scene-target-enemy: #ff4a4a; --oc-scene-target-ally: #5cff9a;
   --oc-fx-melee: #ffb347; --oc-fx-energy: #6be8ff; --oc-fx-flash: #ffffff; --oc-fx-shock: #ffffff;
   --oc-scene-apron: #10151d;
   --oc-scene-shade: #000000; --oc-scene-shine: #ffffff;

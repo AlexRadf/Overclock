@@ -96,3 +96,33 @@ test('the cast resolves and the hit is logged with the weapon id', () => {
 test('classes expose their damage and speed for the record', () => {
   for (const c of Object.values(CLASSES)) assert.ok(c.hp > 0 && c.speed > 0);
 });
+
+// Combat feel: attackers face what they hit, charges go at the target, and a whiff is reported.
+test('casting at a target turns the caster to face it', () => {
+  const w = makeWorld('arena', 3);
+  const p = w.spawnEntity({ name: 'Gunner', team: 0, kind: 'player', classId: 'gunner', x: 0, z: 0, yaw: 0 });
+  const d = w.spawnEntity({ name: 'Dummy', team: TEAM_DUMMY, kind: 'dummy', x: 6, z: 0, hp: 5000 });
+  assert.ok(w.useAbility(p.id, '1', { targetId: d.id }).ok);
+  assert.ok(Math.abs(p.yaw - Math.PI / 2) < 1e-6, `yaw ${p.yaw}`);
+});
+
+test('a charge with an enemy targeted goes at it and stops in front of it, even facing away', () => {
+  const w = makeWorld('arena', 3);
+  const p = w.spawnEntity({ name: 'Jug', team: 0, kind: 'player', classId: 'juggernaut', x: 0, z: 0, yaw: Math.PI });
+  const d = w.spawnEntity({ name: 'Dummy', team: TEAM_DUMMY, kind: 'dummy', x: 0, z: 5, hp: 5000 });
+  assert.ok(w.useAbility(p.id, 'Q', { targetId: d.id }).ok);
+  // It stops short of the dummy (which the charge then knocks back), not 9 m on through it.
+  assert.ok(p.z > 2.5 && p.z < 5 - d.radius - p.radius + 0.01 && Math.abs(p.x) < 1e-6, `ended at z=${p.z.toFixed(2)}`);
+  assert.ok(w.log.items.some((e) => e.type === 'hit' && e.weapon === 'charge'), 'the charge connects');
+});
+
+test('a melee blow whose target walks out of reach during the wind-up is reported as a miss', () => {
+  const w = makeWorld('arena', 3);
+  const p = w.spawnEntity({ name: 'Breacher', team: 0, kind: 'player', classId: 'breacher', x: 0, z: 0 });
+  const d = w.spawnEntity({ name: 'Dummy', team: TEAM_DUMMY, kind: 'dummy', x: 0, z: 2.5, hp: 5000 });
+  assert.ok(w.useAbility(p.id, '1', { targetId: d.id }).ok);
+  d.z = 12;
+  steps(w, 20);
+  assert.equal(d.hp, 5000);
+  assert.ok(w.log.items.some((e) => e.type === 'miss' && e.src === p.id && e.dst === d.id));
+});

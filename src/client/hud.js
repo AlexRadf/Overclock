@@ -41,7 +41,7 @@ export class Hud {
     $('hotbar').innerHTML = slots.join('');
   }
 
-  updateHotbar(cdLocal) {
+  updateHotbar(cdLocal, far = new Set()) {
     for (const el of document.querySelectorAll('#hotbar .slot')) {
       const k = el.dataset.slot;
       const rem = cdLocal[k] || 0;
@@ -52,6 +52,7 @@ export class Hud {
       const was = this.prevCd ? this.prevCd[k] || 0 : 0;
       if (was > 0.05 && rem <= 0) { el.classList.remove('ready'); void el.offsetWidth; el.classList.add('ready'); }
       el.classList.toggle('cooling', rem > 0);
+      el.classList.toggle('far', far.has(k));
       el.classList.toggle('ult', !!def && k === '6');
     }
     this.prevCd = { ...cdLocal };
@@ -69,14 +70,14 @@ export class Hud {
     setTimeout(() => el.classList.remove('pressed'), 120);
   }
 
-  renderTarget(t, meTeam) {
+  renderTarget(t, meTeam, dist = 0) {
     const el = $('target-frame');
     if (!t) { el.classList.add('hidden'); return; }
     el.classList.remove('hidden');
     const pct = Math.max(0, Math.round((t.hp / t.mhp) * 100));
     const rel = t.tm === meTeam ? 'friendly' : 'hostile';
     el.className = `panel target ${rel}`;
-    el.innerHTML = `<div class="t-name">${esc(t.n)}</div><div class="bar"><i style="width:${pct}%"></i></div><div class="t-sub">${esc(t.c ? CLASSES[t.c].name : t.k)} &middot; ${t.hp}/${t.mhp}</div>`;
+    el.innerHTML = `<div class="t-name">${esc(t.n)}</div><div class="bar"><i style="width:${pct}%"></i></div><div class="t-sub">${esc(t.c ? CLASSES[t.c].name : t.k)} &middot; ${t.hp}/${t.mhp} &middot; ${dist.toFixed(0)} m</div>`;
   }
 
   renderParty(players, meId) {

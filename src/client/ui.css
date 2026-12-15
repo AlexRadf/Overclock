@@ -134,3 +134,6 @@ input[type=range] { width: 200px; }
 #hotbar .slot.ready { animation: slot-ready 0.35s ease-out; }
 @keyframes slot-ready { 0% { box-shadow: 0 0 0 0 var(--oc-accent); } 50% { box-shadow: 0 0 14px 4px var(--oc-accent); } 100% { box-shadow: 0 0 0 0 var(--oc-accent); } }
 #hotbar .slot.buffered { outline: 2px solid var(--oc-accent); }
+.fx-num.miss { color: var(--oc-fx-miss); font-size: 17px; font-style: italic; }
+#hotbar .slot.far .name { color: var(--oc-fx-far); }
+#hotbar .slot.far { opacity: 0.75; }

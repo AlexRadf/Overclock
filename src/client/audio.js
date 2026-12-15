@@ -80,5 +80,6 @@ export const sfx = {
   kill: () => { tone(660, 990, 0.12, 'square', 0.12); tone(990, 1320, 0.18, 'sine', 0.12); },
   ui: () => beep(520, 0.03, 'sine'),
   death: () => beep(120, 0.3, 'sawtooth'),
+  whiff: () => hiss('highpass', 2500, 0.6, 0.12, 0.25),
   ready: () => tone(900, 1200, 0.06, 'sine', 0.06),
 };

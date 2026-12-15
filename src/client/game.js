@@ -5,6 +5,7 @@ import { createRenderer, createScene, buildArena, buildHub, OrbitCamera, Atmosph
 import { BIOMES } from '../shared/biomes.js';
 import { ActorView } from './render/actors.js';
 import { CombatFx } from './render/fx.js';
+import { rankTargets, hostile } from './targeting.js';
 import { Hud, fmtTime } from './hud.js';
 import { Input } from './input.js';
 import { Predictor } from './predict.js';
@@ -44,7 +45,15 @@ export class Game {
       const v = id && this.actors.get(id);
       return v ? { x: v.x, y: v.root.position.y + (v.rigType === 'mech' ? 2.4 : 1.25), z: v.z } : null;
     });
-    this.buffered = null;
+    this.buffered = null; // an ability press waiting to fire
+    this.sentAt = {}; // when each ability was last sent, so its cooldown and cast show before the snapshot confirms
+    this.busyUntil = 0;
+    // The selection ring under the current target: red for an enemy, green for an ally.
+    const ringGeo = new THREE.RingGeometry(0.85, 1, 40);
+    ringGeo.rotateX(-Math.PI / 2);
+    this.targetRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: themeColor('scene-target-enemy'), transparent: true, opacity: 0.9, depthWrite: false }));
+    this.targetRing.visible = false;
+    this.scene.add(this.targetRing);
     this.zoneMeshes = new Map();
     this.nameplates = new Map();
     this.inMatch = false;
@@ -236,29 +245,45 @@ export class Game {
   cycleTarget() {
     const me = this.me();
     if (!me) return;
-    const enemies = [...this.ents.values()].filter((e) => e.a && isEnemy(me, e) && Math.hypot(e.x - me.x, e.z - me.z) < 35)
-      .sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z));
+    const enemies = rankTargets(me, [...this.ents.values()].filter((e) => e.a && hostile(me, e)), this.orbit.yaw);
     if (!enemies.length) { this.target = null; return; }
     const idx = enemies.findIndex((e) => e.id === this.target);
     this.target = enemies[(idx + 1) % enemies.length].id;
   }
 
-  useAbility(key) {
+  // How far the target is beyond an ability's reach, in metres (0 when in reach or when range does not apply).
+  rangeGap(def, me, t) {
+    if (!def || def.target !== 'enemy' || !t || !me) return 0;
+    return Math.max(0, Math.hypot(t.x - me.x, t.z - me.z) - def.range - (t.rd || 0.5));
+  }
+
+  useAbility(key, fromBuffer = false) {
     const me = this.me();
     if (!me || !me.a) return;
     const def = this.hud.abilities[key];
     if (!def) { this.toast(`No ability on ${key}`); return; }
-    // Input buffer: pressed just before the ability is ready (or while another cast finishes), it fires the
-    // moment it can, instead of being dropped.
+    let t = this.target ? this.ents.get(this.target) : null;
+    // Soft-targeting: an attack pressed with no live enemy targeted takes the best one in view.
+    if (def.target === 'enemy' && (!t || !t.a || !hostile(me, t))) {
+      const best = rankTargets(me, [...this.ents.values()].filter((e) => e.a && hostile(me, e)), this.orbit.yaw)[0];
+      if (best) { this.target = best.id; t = best; }
+    }
+    // Input buffer: pressed just before the ability is ready, while another cast finishes, or a few steps out of
+    // reach, it fires the moment it can instead of being dropped.
     const rem = this.cdLocal[key] || 0;
-    if (rem > 0.02 || me.cast) {
-      if (rem <= 0.4 && (!me.cast || me.cast.r <= 0.5)) { this.buffered = { key, until: performance.now() + 500 }; this.hud.markBuffered(key); }
+    const gap = this.rangeGap(def, me, t);
+    const busy = me.cast || me.st || performance.now() < this.busyUntil;
+    if (!fromBuffer && (rem > 0.02 || busy || gap > 0)) {
+      const soon = rem <= 0.4 && (!me.cast || me.cast.r <= 0.5) && performance.now() > this.busyUntil - 500;
+      if (soon && gap <= 3) { this.buffered = { key, until: performance.now() + (gap > 0 ? 900 : 500) }; this.hud.markBuffered(key); }
+      else if (gap > 0 && rem <= 0.02) this.toast(`Out of range: ${(gap + def.range).toFixed(0)} m away, reach ${def.range} m`);
       else this.hud.flashSlot(key);
       return;
     }
     this.hud.flashSlot(key);
     const o = { key };
-    const t = this.target ? this.ents.get(this.target) : null;
+    // Charge and dash go at the targeted enemy.
+    if ((def.kind === 'charge' || def.kind === 'dash') && t && t.a && hostile(me, t)) o.targetId = t.id;
     if (def.target === 'enemy') {
       if (!t) return this.toast('Select an enemy target (Tab)');
       o.targetId = t.id;
@@ -269,6 +294,11 @@ export class Game {
       o.gx = g.x; o.gz = g.z;
     }
     this.net.send('ability', o);
+    this.sentAt[key] = performance.now();
+    this.busyUntil = performance.now() + (def.windup || 0) * 1000 + 40;
+    // Turn to face the target at once (the server does the same; this saves waiting for the snapshot).
+    const aim = def.target && t ? t : def.kind === 'ground' ? this.hover : null;
+    if (aim && this.predictor && this.predictor.state && Math.hypot(aim.x - me.x, aim.z - me.z) > 0.1) this.predictor.state.yaw = Math.atan2(aim.x - me.x, aim.z - me.z);
   }
 
   flushBuffered() {
@@ -276,7 +306,8 @@ export class Game {
     if (!b) return;
     const me = this.me();
     if (performance.now() > b.until || !me || !me.a) { this.buffered = null; this.hud.markBuffered(null); return; }
-    if ((this.cdLocal[b.key] || 0) <= 0.02 && !me.cast) { this.buffered = null; this.hud.markBuffered(null); this.useAbility(b.key); }
+    const t = this.target ? this.ents.get(this.target) : null;
+    if ((this.cdLocal[b.key] || 0) <= 0.02 && !me.cast && !me.st && performance.now() >= this.busyUntil && this.rangeGap(this.hud.abilities[b.key], me, t) <= 0) { this.buffered = null; this.hud.markBuffered(null); this.useAbility(b.key, true); }
   }
 
   toast(text) {
@@ -319,6 +350,8 @@ export class Game {
   endSession() {
     this.fx.trauma = 0;
     this.buffered = null;
+    this.sentAt = {};
+    this.busyUntil = 0;
     for (const v of this.actors.values()) v.dispose(this.scene);
     this.actors.clear();
     for (const m of this.telegraphMeshes.values()) this.scene.remove(m);
@@ -450,11 +483,13 @@ export class Game {
 
   // Numbers, flashes, sparks, shake and sound for hits and heals. A spectator gets them for the contractor followed.
   combatFeedback(ev, myId) {
-    if (ev.type !== 'hit' && ev.type !== 'heal' && ev.type !== 'kill') return;
+    if (ev.type !== 'hit' && ev.type !== 'heal' && ev.type !== 'kill' && ev.type !== 'miss') return;
+    this.fx.settings = this.getProfile().settings;
     const focus = this.isSpectator() ? this.spec.followId : null;
     this.fx.onEvent(ev, myId, focus, this.actors);
     const subject = myId || focus;
     if (ev.type === 'kill') return;
+    if (ev.type === 'miss') { if (ev.src === subject) sfx.whiff(); return; }
     const a = this.actors.get(ev.src), b = this.actors.get(ev.dst);
     if (!b || !(ev.amount > 0)) return;
     const melee = a ? Math.hypot(a.x - b.x, a.z - b.z) < 4.5 : true;
@@ -562,6 +597,17 @@ export class Game {
     return { x: view.tx, z: view.tz, y: e.y, yaw: view.tyaw };
   }
 
+  updateTargetRing(now) {
+    const me = this.me();
+    const t = this.target ? this.ents.get(this.target) : null;
+    const v = t && t.a ? this.actors.get(t.id) : null;
+    this.targetRing.visible = !!v;
+    if (!v) return;
+    this.targetRing.material.color.setHex(themeColor(me && hostile(me, t) ? 'scene-target-enemy' : 'scene-target-ally'));
+    this.targetRing.position.set(v.x, 0.07, v.z);
+    this.targetRing.scale.setScalar(((t.rd || 0.5) + 0.45) * (1 + Math.sin(now / 160) * 0.06));
+  }
+
   updateActors(dt) {
     for (const e of this.ents.values()) {
       const v = this.actors.get(e.id);
@@ -667,11 +713,19 @@ export class Game {
     if (this.snap) {
       const cd = {};
       if (me) for (const [k, v] of Object.entries(me.cd || {})) cd[k] = Math.max(0, v - elapsed);
+      // An ability just sent is on cooldown at once, before the server's snapshot says so.
+      const now = performance.now();
+      for (const [k, at] of Object.entries(this.sentAt)) {
+        const def = this.hud.abilities && this.hud.abilities[k];
+        if (def && now - at < 400 && !(cd[k] > 0)) cd[k] = Math.max(0, def.cooldown - (now - at) / 1000);
+      }
       this.cdLocal = cd;
       const prof = this.getProfile();
       const loadout = this.loadout || { classId: me ? me.c : 'gunner', talent: null };
       if (me) this.hud.setHotbar(me.c, loadout.talent || null, prof.binds);
-      this.hud.updateHotbar(this.cdLocal);
+      const tgt = this.target ? this.ents.get(this.target) : null;
+      const far = new Set(Object.entries(this.hud.abilities || {}).filter(([, def]) => this.rangeGap(def, me, tgt) > 0).map(([k]) => k));
+      this.hud.updateHotbar(this.cdLocal, far);
       const view = this.controllers();
       const { ctl, race } = view;
       $('match-info').innerHTML = matchInfo(this.map, ctl, race);
@@ -682,7 +736,7 @@ export class Game {
       if (me) {
         this.hud.setCast(me.cast && me.a ? me.cast : null);
         const t = this.target ? this.ents.get(this.target) : null;
-        this.hud.renderTarget(t, me.tm);
+        this.hud.renderTarget(t, me.tm, t ? Math.hypot(t.x - me.x, t.z - me.z) : 0);
         // Squad: everyone on the player's team, bots included (dungeon squads are topped up with bots).
         const squad = [...this.ents.values()].filter((e) => (e.k === 'player' || e.k === 'bot') && e.tm === me.tm);
         this.hud.renderParty(squad, me.id);
@@ -741,6 +795,7 @@ export class Game {
       while (this.acc >= TICK_DT) { this.fixedTick(); this.acc -= TICK_DT; }
       this.updateActors(dt);
       this.updateCamera(dt);
+      this.updateTargetRing(now);
       const shake = this.fx.update(dt, now / 1000);
       this.camera.position.x += shake.x; this.camera.position.y += shake.y; this.camera.position.z += shake.z;
       this.updateBiome(dt, now / 1000);

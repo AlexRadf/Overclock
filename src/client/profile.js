@@ -26,7 +26,7 @@ function defaults() {
   return {
     version: 1,
     binds: { ...DEFAULT_BINDS },
-    settings: { volume: 0.4, nameplates: true, fov: 70, sensitivity: 1, name: 'Contractor', camera: 2 },
+    settings: { volume: 0.4, nameplates: true, fov: 70, sensitivity: 1, name: 'Contractor', camera: 2, shake: 1, hitpause: true, numbers: true },
     loadouts: {},
     unlocked: [],
     cosmetics: { trim: 'trim_none', crest: 'crest_none' },

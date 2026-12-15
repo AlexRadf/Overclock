@@ -137,3 +137,9 @@ Evidence keys: `t:file` is a test in `tests/`, `smoke:` is a check in `scripts/s
 | Request | Result | Evidence |
 |---|---|---|
 | Combat feel first, gameplay before art | PASS | damage and heal numbers, crits, hit flash, hit-pause, sparks, tracers, shockwaves, camera shake, distinct sounds, input buffer, cooldown-ready pulse; t:combat-fx (4 tests); smoke: hits show numbers and impact effects; screenshots/combat-pvp.png, screenshots/combat-dungeon.png |
+
+## User feedback, 2026-12-15 (tune combat feel)
+
+| Request | Result | Evidence |
+|---|---|---|
+| Tune how combat feels | PASS | played as Breacher and Gunner through the browser; fixed Tab targeting for players (it never selected anything), soft-targeting, view-aware Tab to 50 m, target ring and distance, out-of-range hotbar hints, range-aware input buffer, facing on cast, charges aimed at the target, Miss on whiffs, local cooldown and cast prediction, gentler shake, Settings for shake, hit-pause and numbers; t:combat (3 new tests), t:combat-fx (8 tests); smoke: Tab targets an enemy and marks it (47/47); screenshots/combat-player.png |

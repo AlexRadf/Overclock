@@ -188,7 +188,11 @@ async function enterSession(join, { role }) {
     .on('role', (m) => onRole(m))
     .on('match_end', (m) => onMatchEnd(m))
     .on('chat', (m) => game.appendChat(m))
-    .on('ability_result', (m) => { if (!m.ok && m.reason && !['cooldown', 'busy'].includes(m.reason)) game.toast(m.reason); })
+    .on('ability_result', (m) => {
+      // Rejections worth telling the player about, in plain words; cooldown and busy are covered by the buffer.
+      const REASON = { stunned: 'Stunned!', 'out of range': 'Out of range', 'no target': 'No target', 'invalid target': 'That is not a valid target' };
+      if (!m.ok && m.reason && !['cooldown', 'busy', 'dead'].includes(m.reason)) game.toast(REASON[m.reason] || m.reason);
+    })
     .on('class_result', () => {});
   pendingRole = role;
   await join(net);
@@ -304,6 +308,9 @@ function renderSettings() {
   $('set-volume').value = profile.settings.volume;
   $('set-fov').value = profile.settings.fov;
   $('set-nameplates').checked = profile.settings.nameplates;
+  $('set-shake').value = profile.settings.shake;
+  $('set-hitpause').checked = profile.settings.hitpause;
+  $('set-numbers').checked = profile.settings.numbers;
   setVolume(profile.settings.volume);
 }
 
@@ -395,6 +402,9 @@ function boot() {
   $('set-volume').addEventListener('input', (e) => { profile.settings.volume = Number(e.target.value); setVolume(profile.settings.volume); persist(); });
   $('set-fov').addEventListener('input', (e) => { profile.settings.fov = Number(e.target.value); persist(); });
   $('set-nameplates').addEventListener('change', (e) => { profile.settings.nameplates = e.target.checked; persist(); });
+  $('set-shake').addEventListener('input', (e) => { profile.settings.shake = Number(e.target.value); persist(); });
+  $('set-hitpause').addEventListener('change', (e) => { profile.settings.hitpause = e.target.checked; persist(); });
+  $('set-numbers').addEventListener('change', (e) => { profile.settings.numbers = e.target.checked; persist(); });
 
   // Swap class on death: buttons send a class change that applies on respawn.
   $('swap-buttons').innerHTML = CLASS_IDS.map((id) => `<button data-swap="${id}">${CLASSES[id].name}</button>`).join('');

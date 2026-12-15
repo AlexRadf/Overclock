@@ -2,6 +2,14 @@
 
 Milestones follow the brief (G0, M0 to M13). Check results are from `npm run verify` on 2026-12-15 unless noted.
 
+## Combat tuning (2026-12-15)
+From playing as a player and tuning what felt off.
+- **Fixed:** Tab targeting never selected anything for a player (the client compared teams under the wrong field name). Now it picks the enemy in view first, out to 50 m, and attacks pick a target for you when none is selected.
+- **Reading the fight:** a ring under the target, its distance on the target frame, out-of-reach abilities in red on the hotbar, friendly messages for stuns and range, Miss when a blow whiffs.
+- **Responsiveness:** attackers face what they hit; Charge and Assault Dash go at your target and stop in front of it; melee abilities pressed a few steps out of reach fire when you close in; the client shows its own cooldown and wind-up at once, so far fewer presses bounce off the server.
+- **Tuning:** shake only for real blows (none for chip damage), smaller sparks; Settings for screen shake, hit-pause and damage numbers.
+- **Checks:** 110 tests; smoke 47/47 with a Tab-targeting check.
+
 ## Combat feel (2026-12-15)
 From a request to work on gameplay first, starting with how combat feels.
 - **Hits read:** floating numbers for damage dealt, crits, damage taken, heals and shield absorbs; the target flashes white; melee blows and crits get a short hit-pause; sparks at the impact; tracers for ranged hits and heal beams; a swing animation when a melee blow lands.

@@ -167,6 +167,8 @@ try {
   const hotbar = await page.evaluate(() => document.querySelectorAll('#hotbar .slot').length);
   check('hotbar shows six slots plus mobility (Q)', hotbar === 7, `slots=${hotbar}`);
   await page.keyboard.press('Tab');
+  const picked = await page.evaluate(() => { const g = window.__overclock.game; const t = g.target && g.ents.get(g.target); return t ? { tm: t.tm, me: g.me().tm, ring: g.targetRing.visible } : null; });
+  check('Tab targets an enemy and marks it with a ring', !!picked && picked.tm !== picked.me && picked.ring, JSON.stringify(picked));
   await page.keyboard.press('Digit1');
   await page.waitForTimeout(1200);
   await page.screenshot({ path: join(SHOTS, 'match-tdm.png') });

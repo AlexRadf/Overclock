@@ -121,7 +121,15 @@ export class World {
     if (def.kind === 'charge' || def.kind === 'dash' || def.kind === 'blink') {
       e.cooldowns[key] = def.cooldown;
       this.log.add('cast', this.time, { src: e.id, ability: def.id, key });
-      this.performMobility(e, def);
+      // A charge or dash with an enemy targeted goes at that enemy and stops in front of it; blink stays an
+      // escape along the facing.
+      const tgt = def.kind !== 'blink' && o.targetId ? this.entities.get(o.targetId) : null;
+      let stop = null;
+      if (tgt && tgt.alive && isEnemy(e, tgt) && dist(e.x, e.z, tgt.x, tgt.z) <= (def.dist || 6) + 6) {
+        e.yaw = Math.atan2(tgt.x - e.x, tgt.z - e.z);
+        stop = Math.max(0, dist(e.x, e.z, tgt.x, tgt.z) - tgt.radius - e.radius - 0.3);
+      }
+      this.performMobility(e, def, stop);
       return { ok: true };
     }
     let tgt = null;
@@ -144,6 +152,8 @@ export class World {
       }
     }
     e.cooldowns[key] = def.cooldown;
+    // Turn to face what the ability is aimed at.
+    if (Math.abs(cx - e.x) + Math.abs(cz - e.z) > 0.01) e.yaw = Math.atan2(cx - e.x, cz - e.z);
     this.log.add('cast', this.time, { src: e.id, ability: def.id, key });
     const windup = def.windup || 0;
     const targetId = tgt ? tgt.id : null;
@@ -164,7 +174,10 @@ export class World {
       const t = this.entities.get(targetId);
       if (!t || !t.alive) return;
       if (def.target === 'enemy') {
-        if (!isEnemy(c, t) || dist(c.x, c.z, t.x, t.z) > def.range + t.radius + 1) return;
+        if (!isEnemy(c, t)) return;
+        // The target slipped out of reach during the wind-up: a whiff, reported so the attacker can see it.
+        if (dist(c.x, c.z, t.x, t.z) > def.range + t.radius + 1) { this.log.add('miss', this.time, { src: c.id, dst: t.id, weapon: def.id }); return; }
+        c.yaw = Math.atan2(t.x - c.x, t.z - c.z);
         this.damage(c, t, def.damage || 0, def);
         if (def.splash) {
           for (const o of this.entities.values()) {
@@ -197,9 +210,9 @@ export class World {
     if (def.selfHeal && c.alive && def.kind === 'single') this.heal(c, c, def.selfHeal, def);
   }
 
-  performMobility(e, def) {
+  performMobility(e, def, stop = null) {
     const dx = Math.sin(e.yaw), dz = Math.cos(e.yaw);
-    const want = def.dist || 6;
+    const want = stop === null ? def.dist || 6 : Math.min(def.dist || 6, stop);
     const tEnd = segmentWallT(e.x, e.z, e.x + dx * want, e.z + dz * want, this.walls);
     const d = want * Math.max(0, tEnd - 0.1);
     const nx = clamp(e.x + dx * d, -this.bounds, this.bounds);

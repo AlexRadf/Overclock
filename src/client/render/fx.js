@@ -23,6 +23,7 @@ export function describeNumber(ev, me, focus = null) {
     const scale = Math.min(1.9, (ev.crit ? 1.35 : 1) * (0.85 + amt / 400));
     return { text: ev.crit ? `${amt}!` : `${amt}`, cls: ev.crit ? 'crit' : 'dmg', scale, at: ev.dst };
   }
+  if (ev.type === 'miss') return isMe(ev.src) ? { text: 'Miss', cls: 'miss', scale: 0.9, at: ev.dst } : null;
   if (ev.type === 'heal') {
     if (!isMe(ev.src) && !isMe(ev.dst)) return null;
     const amt = Math.round(ev.amount || 0);
@@ -35,8 +36,9 @@ export function describeNumber(ev, me, focus = null) {
 export function shakeFor(ev, me) {
   if (!me) return 0;
   if (ev.type === 'hit') {
-    if (ev.dst === me && ev.amount > 0) return Math.min(0.6, 0.18 + ev.amount / 450);
-    if (ev.src === me) return Math.min(0.35, ev.amount / 700 + (ev.crit ? 0.15 : 0));
+    // Chip damage barely moves the camera; a big blow kicks it. Dealing damage only shakes on heavy hits and crits.
+    if (ev.dst === me && ev.amount > 0) return Math.min(0.55, Math.max(0, ev.amount - 40) / 380);
+    if (ev.src === me && (ev.crit || ev.amount >= 120)) return Math.min(0.3, ev.amount / 900 + (ev.crit ? 0.12 : 0));
   }
   if (ev.type === 'kill' && (ev.killer === me || ev.victim === me)) return 0.35;
   return 0;
@@ -68,7 +70,7 @@ export class CombatFx {
     this.sp = { pos: new Float32Array(SPARKS * 3), col: new Float32Array(SPARKS * 3), vel: new Float32Array(SPARKS * 3), life: new Float32Array(SPARKS), next: 0 };
     geo.setAttribute('position', new THREE.BufferAttribute(this.sp.pos, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(this.sp.col, 3));
-    this.sparks = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.16, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    this.sparks = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.09, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.sparks.frustumCulled = false;
     scene.add(this.sparks);
     this.tracers = [];
@@ -82,19 +84,20 @@ export class CombatFx {
   // Reacts to one server event. views: id -> ActorView (for flash and hit-pause). focus: followed contractor.
   onEvent(ev, me, focus, views) {
     const subject = me || focus;
-    const n = describeNumber(ev, me, focus);
+    const opt = this.settings || {};
+    const n = opt.numbers === false ? null : describeNumber(ev, me, focus);
     if (n) this.number(n);
     if (ev.type === 'hit' && ev.amount > 0) {
       const a = this.posOf(ev.src), b = this.posOf(ev.dst);
       const dist = a && b ? Math.hypot(a.x - b.x, a.z - b.z) : 0;
       const dv = views.get(ev.dst);
       if (dv) dv.flash(ev.crit ? 1 : 0.7);
-      const stop = hitstopFor(ev, subject, dist);
+      const stop = opt.hitpause === false ? 0 : hitstopFor(ev, subject, dist);
       if (stop > 0) { this.stats.hitstops++; if (dv) dv.freeze(stop); const sv = views.get(ev.src); if (sv) sv.freeze(stop); }
       if (b) {
         const melee = dist < RANGED_AT;
         const color = themeColor(ev.crit ? 'fx-crit' : melee ? 'fx-melee' : 'fx-energy');
-        this.burst(b, color, Math.min(26, 6 + Math.round(ev.amount / 12)) * (ev.crit ? 1.6 : 1), melee ? 5 : 3.5);
+        this.burst(b, color, Math.min(18, 5 + Math.round(ev.amount / 16)) * (ev.crit ? 1.6 : 1), melee ? 5 : 3.5);
         if (!melee && a && !AREA.has(ev.weapon)) this.tracer(a, b, color);
       }
       const sv = views.get(ev.src);
@@ -122,8 +125,9 @@ export class CombatFx {
   }
 
   shake(amount) {
-    if (!(amount > 0)) return;
-    this.trauma = Math.min(1, this.trauma + amount);
+    const k = this.settings && typeof this.settings.shake === 'number' ? this.settings.shake : 1;
+    if (!(amount * k > 0)) return;
+    this.trauma = Math.min(1, this.trauma + amount * k);
     this.stats.shakes++;
   }
 
@@ -173,7 +177,7 @@ export class CombatFx {
 
   // Camera offset from shake: trauma squared, so small knocks stay subtle and big ones kick.
   shakeOffset(t) {
-    const k = this.trauma * this.trauma * 0.5;
+    const k = this.trauma * this.trauma * 0.4;
     return { x: Math.sin(t * 47.3) * k, y: Math.sin(t * 59.1 + 1.3) * k * 0.7, z: Math.sin(t * 41.7 + 2.1) * k };
   }
 
