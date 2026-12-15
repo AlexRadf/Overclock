@@ -2,6 +2,13 @@
 
 Milestones follow the brief (G0, M0 to M13). Check results are from `npm run verify` on 2026-12-15 unless noted.
 
+## Holodeck biomes and the classic open world (2026-12-15)
+From a request for holodeck biomes, a tournament feel for dungeons and raids and a classic MMO feel for the open world, with piston arms that move over platforms and generate biomes as you move.
+- **Holodeck:** nine biome simulations (Neon Alley, Overgrowth, Frozen Reach, Glass Dunes, Caldera, Sunken Reef, Storm Deck, Low Orbit, the Penthouse). Each hallway and arena runs one; rooms assemble under a gantry crane with piston arms as you arrive; sky, fog, light and particles follow the room; storms flash with lightning.
+- **Tournament:** crowd stands beside every boss arena, a broadcast screen with the boss and simulation, a LIVE "Overclock Invitational" bug, "Simulation loaded" call-outs, and crane sweeps over boss fights.
+- **Open world:** Sump Yard gets daylight, a sky dome, grass, dirt paths, a fence, a tree line, rocks and flowers.
+- **Checks:** tests/biomes (5 tests); smoke checks for assembled rooms with the LIVE bug, and the open world's look; five new placeholder kit pieces in the asset manifest.
+
 ## Dungeons and raid (2026-12-15)
 From a request for raids of 8-13 bosses, dungeons of trash, hallways and arenas with about 3 bosses, raid bosses in four archetypes around 8 minutes, and a 12-minute climactic final boss.
 - **Dungeons:** Vault Chamber and Coolant Works replace the two-boss vault. Each is hallways of trash (enforcers, patrol drones, turret sentries) and three gated boss arenas: one single-target or cleave boss, one adds boss, one multi-phase boss that leaps between arena sections. Bot squads clear one in about 8 minutes with 2-3.5 minute boss fights.

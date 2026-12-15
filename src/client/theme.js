@@ -19,3 +19,13 @@ export function teamColor(team) {
   const t = team === null || team === undefined || team === '' ? NaN : Number(team);
   return t === 0 || t === 1 || t === 2 || t === 3 ? themeColor(`team${t}`) : null;
 }
+
+// The raw CSS value of a theme variable, for canvas drawing (screens and signs in the scene).
+export function themeCss(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(`--oc-${name}`).trim();
+}
+
+// A biome's colour part (sky, fog, floor, accent, prop, prop2, light, particle) from theme.css.
+export function biomeColor(id, part) {
+  return themeColor(`biome-${id}-${part}`);
+}

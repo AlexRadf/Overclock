@@ -1,7 +1,8 @@
 // Game controller: owns the Three.js scene, runs the fixed tick (input send and prediction), applies snapshots,
 // and drives the HUD. Also runs the spectator cameras (free, follow-any-player, cycle, leaderboard cut).
 import * as THREE from 'three';
-import { createRenderer, createScene, buildArena, buildHub, OrbitCamera } from './render/scene.js';
+import { createRenderer, createScene, buildArena, buildHub, OrbitCamera, Atmosphere } from './render/scene.js';
+import { BIOMES } from '../shared/biomes.js';
 import { ActorView } from './render/actors.js';
 import { Hud, fmtTime } from './hud.js';
 import { Input } from './input.js';
@@ -25,6 +26,8 @@ export class Game {
     this.onMatchEnd = onMatchEnd;
     this.renderer = createRenderer(canvas);
     this.scene = createScene();
+    this.atmo = new Atmosphere(this.scene);
+    this.sim = null; // the simulation (biome) the camera is in
     this.camera = new THREE.PerspectiveCamera(this.getProfile().settings.fov, window.innerWidth / window.innerHeight, 0.1, 400);
     this.orbit = new OrbitCamera(this.camera);
     this.hub = buildHub(this.scene);
@@ -303,6 +306,8 @@ export class Game {
     this.uiBlocking = false;
     if (this.arena) this.scene.remove(this.arena.group);
     this.arena = null;
+    this.sim = null;
+    this.atmo.set(null, false);
     this.inMatch = false;
     this.ents = new Map();
     this.snap = null;
@@ -524,6 +529,7 @@ export class Game {
         const first = this.playerList().find((e) => e.a) || this.playerList()[0];
         if (first) { s.followId = first.id; target = first; }
       }
+      this.camSubject = !!target;
       if (target) {
         const v = this.actors.get(target.id);
         const pos = v ? { x: v.x, z: v.z } : { x: target.x, z: target.z };
@@ -539,6 +545,7 @@ export class Game {
       if (Math.hypot(pred.x, pred.z) > 1) this.orbit.yaw = Math.atan2(pred.x, pred.z);
       this.faceCenter = false;
     }
+    this.camSubject = !!pred;
     if (pred) this.orbit.update(pred.x, pred.z, dt);
   }
 
@@ -640,6 +647,22 @@ export class Game {
       `;
   }
 
+  // The holodeck around the camera's subject: rooms assemble as it comes near, and sky, fog, light and
+  // particles follow the simulation it is in. Entering a new simulation is announced like a broadcast cut.
+  updateBiome(dt, t) {
+    if (!this.arena || !this.arena.dressing || !this.camSubject) return;
+    const p = this.orbit.target;
+    this.arena.dressing.update(dt, t, p.x, p.z);
+    const id = this.arena.dressing.biomeAt(p.x, p.z);
+    this.atmo.set(id, this.map.vibe === 'holo');
+    this.atmo.update(dt, p.x, p.z);
+    if (id !== this.sim) {
+      const first = this.sim === null;
+      this.sim = id;
+      if (!first && id && BIOMES[id] && BIOMES[id].holo && id !== 'staging') this.hud.announce(`Simulation loaded: ${BIOMES[id].name}`, 'big sim');
+    }
+  }
+
   frame(now) {
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
@@ -648,6 +671,7 @@ export class Game {
       while (this.acc >= TICK_DT) { this.fixedTick(); this.acc -= TICK_DT; }
       this.updateActors(dt);
       this.updateCamera(dt);
+      this.updateBiome(dt, now / 1000);
       this.updateHud();
       this.updateNameplates();
     } else {

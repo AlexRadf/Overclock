@@ -277,6 +277,41 @@
       "path": "assets/models/kit/dungeon_gate.glb"
     },
     {
+      "id": "model.kit.holo_wall",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/art/kit/holo_wall.js",
+      "path": "assets/models/kit/holo_wall.glb"
+    },
+    {
+      "id": "model.kit.biome_prop",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/art/kit/biome_prop.js",
+      "path": "assets/models/kit/biome_prop.glb"
+    },
+    {
+      "id": "model.kit.crowd_stand",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/art/kit/crowd_stand.js",
+      "path": "assets/models/kit/crowd_stand.glb"
+    },
+    {
+      "id": "model.kit.jumbotron",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/art/kit/jumbotron.js",
+      "path": "assets/models/kit/jumbotron.glb"
+    },
+    {
+      "id": "model.kit.piston_arm",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/art/kit/piston_arm.js",
+      "path": "assets/models/kit/piston_arm.glb"
+    },
+    {
       "id": "texture.logo.helix",
       "type": "texture",
       "status": "placeholder",

@@ -4,6 +4,8 @@
 //   hall      - a hallway with a trash pack to clear
 //   arena     - a boss arena; `bays` splits it into three bays (west, centre, east) for multi-phase bosses
 //   final     - the final boss's three platforms joined by narrow bridges; the second has a divider for the split
+// Every arena and platform names its simulation (`sim`, a biome from biomes.js); the hallway before an arena,
+// or the bridge before a platform, runs the same simulation, and the entrance is the bare staging deck.
 // layoutInstance turns a route into walls, spawns, pickups and an ordered list of stages (trash packs and
 // bosses) for the instance controller. A race lays out two copies side by side, one wing per squad.
 import { BOSSES } from './encounters.js';
@@ -15,11 +17,11 @@ export const INSTANCES = {
     route: [
       { seg: 'entrance', w: 18, d: 12 },
       { seg: 'hall', w: 8, d: 24, trash: [['grunt', 3], ['drone', 1]] },
-      { seg: 'arena', w: 32, d: 32, boss: 'dock_warden' },
+      { seg: 'arena', w: 32, d: 32, boss: 'dock_warden', sim: 'neon_city' },
       { seg: 'hall', w: 8, d: 24, trash: [['enforcer', 1], ['grunt', 2], ['sentry', 1]] },
-      { seg: 'arena', w: 32, d: 32, boss: 'quartermaster_ilse' },
+      { seg: 'arena', w: 32, d: 32, boss: 'quartermaster_ilse', sim: 'dunes' },
       { seg: 'hall', w: 8, d: 22, trash: [['enforcer', 2], ['drone', 2]] },
-      { seg: 'arena', w: 42, d: 36, boss: 'foreman_vex', bays: true },
+      { seg: 'arena', w: 42, d: 36, boss: 'foreman_vex', sim: 'magma', bays: true },
     ],
   },
   coolant_works: {
@@ -28,11 +30,11 @@ export const INSTANCES = {
     route: [
       { seg: 'entrance', w: 18, d: 12 },
       { seg: 'hall', w: 8, d: 24, trash: [['drone', 3]] },
-      { seg: 'arena', w: 32, d: 32, boss: 'pump_golem' },
+      { seg: 'arena', w: 32, d: 32, boss: 'pump_golem', sim: 'reef' },
       { seg: 'hall', w: 8, d: 24, trash: [['enforcer', 1], ['sentry', 2]] },
-      { seg: 'arena', w: 32, d: 32, boss: 'brood_matron' },
+      { seg: 'arena', w: 32, d: 32, boss: 'brood_matron', sim: 'jungle' },
       { seg: 'hall', w: 8, d: 22, trash: [['drone', 2], ['enforcer', 1], ['grunt', 2]] },
-      { seg: 'arena', w: 42, d: 36, boss: 'chief_engineer_rusk', bays: true },
+      { seg: 'arena', w: 42, d: 36, boss: 'chief_engineer_rusk', sim: 'glacier', bays: true },
     ],
   },
   helix_spire: {
@@ -42,23 +44,23 @@ export const INSTANCES = {
     route: [
       { seg: 'entrance', w: 24, d: 14 },
       { seg: 'hall', w: 10, d: 26, trash: [['enforcer', 2], ['drone', 3]] },
-      { seg: 'arena', w: 40, d: 36, boss: 'lobby_sentinel' },
+      { seg: 'arena', w: 40, d: 36, boss: 'lobby_sentinel', sim: 'neon_city' },
       { seg: 'hall', w: 10, d: 22, trash: [['sentry', 2], ['enforcer', 2]] },
-      { seg: 'arena', w: 40, d: 36, boss: 'compliance_officer' },
+      { seg: 'arena', w: 40, d: 36, boss: 'compliance_officer', sim: 'glacier' },
       { seg: 'hall', w: 10, d: 22, trash: [['drone', 4], ['grunt', 3]] },
-      { seg: 'arena', w: 40, d: 36, boss: 'recruiter_vane' },
+      { seg: 'arena', w: 40, d: 36, boss: 'recruiter_vane', sim: 'jungle' },
       { seg: 'hall', w: 10, d: 22, trash: [['enforcer', 3], ['sentry', 1]] },
-      { seg: 'arena', w: 48, d: 40, boss: 'freight_master', bays: true },
+      { seg: 'arena', w: 48, d: 40, boss: 'freight_master', sim: 'dunes', bays: true },
       { seg: 'hall', w: 10, d: 22, trash: [['drone', 3], ['enforcer', 2]] },
-      { seg: 'arena', w: 40, d: 36, boss: 'auditor_prime' },
+      { seg: 'arena', w: 40, d: 36, boss: 'auditor_prime', sim: 'reef' },
       { seg: 'hall', w: 10, d: 22, trash: [['sentry', 3], ['grunt', 3]] },
-      { seg: 'arena', w: 40, d: 36, boss: 'liquidator' },
+      { seg: 'arena', w: 40, d: 36, boss: 'liquidator', sim: 'magma' },
       { seg: 'hall', w: 10, d: 22, trash: [['enforcer', 3], ['drone', 2]] },
-      { seg: 'arena', w: 40, d: 36, boss: 'synergy_collective' },
+      { seg: 'arena', w: 40, d: 36, boss: 'synergy_collective', sim: 'storm' },
       { seg: 'hall', w: 10, d: 22, trash: [['enforcer', 2], ['sentry', 2], ['drone', 2]] },
-      { seg: 'arena', w: 48, d: 40, boss: 'coo_voss', bays: true },
+      { seg: 'arena', w: 48, d: 40, boss: 'coo_voss', sim: 'orbital', bays: true },
       { seg: 'hall', w: 10, d: 20, trash: [['enforcer', 4]] },
-      { seg: 'final', boss: 'chairman', platforms: [{ w: 34, d: 30 }, { w: 44, d: 34, divider: true }, { w: 28, d: 28 }], bridge: { w: 6, d: 14 } },
+      { seg: 'final', boss: 'chairman', platforms: [{ w: 34, d: 30, sim: 'boardroom' }, { w: 44, d: 34, divider: true, sim: 'magma' }, { w: 28, d: 28, sim: 'orbital' }], bridge: { w: 6, d: 14 } },
     ],
   },
 };
@@ -76,9 +78,17 @@ function segmentsOf(route) {
     if (r.seg !== 'final') { segs.push({ ...r, route: i }); return; }
     r.platforms.forEach((p, k) => {
       if (k > 0) segs.push({ seg: 'bridge', w: r.bridge.w, d: r.bridge.d, route: i });
-      segs.push({ seg: 'platform', w: p.w, d: p.d, divider: !!p.divider, platform: k, route: i, boss: r.boss });
+      segs.push({ seg: 'platform', w: p.w, d: p.d, divider: !!p.divider, platform: k, route: i, boss: r.boss, sim: p.sim });
     });
   });
+  // A hallway or bridge runs the simulation of the arena or platform it leads to.
+  let next = 'staging';
+  for (let k = segs.length - 1; k >= 0; k--) {
+    const sg = segs[k];
+    if (sg.seg === 'entrance') sg.sim = 'staging';
+    else if (sg.sim) next = sg.sim;
+    else sg.sim = next;
+  }
   return segs;
 }
 
@@ -136,25 +146,25 @@ function layoutWing(inst, cx, zTop) {
         const along = all.length > 1 ? k / (all.length - 1) : 0.5;
         mobs.push({ archetype: a, x: cx + (k % 2 ? 1.6 : -1.6), z: s.z0 + s.d * 0.3 + along * s.d * 0.35 });
       });
-      stages.push({ type: 'trash', name: `Hallway ${hallNo}`, mobs, rect: r, checkpoint, scale });
+      stages.push({ type: 'trash', name: `Hallway ${hallNo}`, mobs, rect: r, checkpoint, scale, biome: s.sim });
     } else if (s.seg === 'arena') {
       const c = mid(r);
       const sections = s.bays
         ? [{ x: cx, z: c.z - 4, name: 'centre bay' }, { x: cx - s.w / 3, z: c.z - 4, name: 'west bay' }, { x: cx + s.w / 3, z: c.z - 4, name: 'east bay' }]
         : [{ x: cx, z: c.z - s.d * 0.12, name: 'arena' }];
       stages.push({
-        type: 'boss', bossId: s.boss, rect: r, checkpoint, spot: sections[0], sections,
+        type: 'boss', bossId: s.boss, rect: r, checkpoint, spot: sections[0], sections, biome: s.sim,
         addPoints: [{ x: r.minX + 4, z: r.minZ + 4 }, { x: r.maxX - 4, z: r.minZ + 4 }, { x: r.minX + 4, z: r.maxZ - 8 }, { x: r.maxX - 4, z: r.maxZ - 8 }],
       });
     } else if (s.seg === 'platform') {
       let st = stages.find((x) => x.type === 'boss' && x.bossId === s.boss && x.platforms);
       if (!st) {
-        st = { type: 'boss', bossId: s.boss, rect: r, checkpoint, platforms: [], sections: [], addPoints: [], bridges: [] };
+        st = { type: 'boss', bossId: s.boss, rect: r, checkpoint, platforms: [], sections: [], addPoints: [], bridges: [], biome: s.sim };
         stages.push(st);
       }
       const c = mid(r);
       const spot = s.divider ? { x: cx, z: s.z0 + 4, name: `platform ${s.platform + 1}` } : { x: cx, z: c.z - 2, name: `platform ${s.platform + 1}` };
-      st.platforms.push({ ...r, checkpoint, spot, divider: s.divider });
+      st.platforms.push({ ...r, checkpoint, spot, divider: s.divider, biome: s.sim });
       st.sections.push(spot);
       if (s.platform === 0) { st.spot = spot; st.addPoints = [{ x: r.minX + 4, z: r.minZ + 4 }, { x: r.maxX - 4, z: r.minZ + 4 }, { x: r.minX + 4, z: r.maxZ - 6 }, { x: r.maxX - 4, z: r.maxZ - 6 }]; }
       if (s.divider) st.proxyPoints = [{ x: cx - s.w / 4 - 2, z: c.z + 2, side: 'west' }, { x: cx + s.w / 4 + 2, z: c.z + 2, side: 'east' }];
@@ -166,7 +176,9 @@ function layoutWing(inst, cx, zTop) {
   const length = zTop - z;
   const width = Math.max(...segs.map((s) => s.w)) + 2 * WALL;
   const walkable = segs.map((s) => rect(cx, s.w, s.z0, s.z1));
-  return { walls, spawns, pickups, stages, length, width, walkable };
+  // Each room with its simulation and kind, for the renderer (dressing, sky and particles follow the room you are in).
+  const regions = segs.map((s) => ({ ...rect(cx, s.w, s.z0, s.z1), biome: s.sim, seg: s.seg, boss: s.seg === 'arena' || (s.seg === 'platform' && s.platform === 0) ? s.boss : null }));
+  return { walls, spawns, pickups, stages, length, width, walkable, regions };
 }
 
 // Builds the map for an instance. wings: number of mirrored wings (1, or 2 for a race). Squads are teams 2, 3, ...
@@ -175,13 +187,14 @@ export function layoutInstance(inst, wings = 1) {
   const gap = 6;
   const pitch = probe.width + gap;
   const zTop = probe.length / 2;
-  const out = { walls: [], spawns: {}, pickups: [], wings: [], walkable: [] };
+  const out = { walls: [], spawns: {}, pickups: [], wings: [], walkable: [], regions: [] };
   for (let k = 0; k < wings; k++) {
     const cx = (k - (wings - 1) / 2) * pitch;
     const w = layoutWing(inst, cx, zTop);
     out.walls.push(...w.walls);
     out.pickups.push(...w.pickups);
     out.walkable.push(...w.walkable);
+    out.regions.push(...w.regions);
     out.spawns[2 + k] = w.spawns;
     out.wings.push({ team: 2 + k, cx, stages: w.stages });
   }
@@ -198,5 +211,7 @@ export function layoutInstance(inst, wings = 1) {
     pickups: out.pickups,
     wings: out.wings,
     walkable: out.walkable, // the rooms themselves; pathfinding treats everything else as solid
+    vibe: 'holo', // a tournament holodeck: each room is a simulation (regions)
+    regions: out.regions,
   };
 }

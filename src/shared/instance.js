@@ -6,6 +6,7 @@
 // (combatRespawn) and come back at the arena's entrance. If the whole squad is down at once it is a wipe:
 // the encounter resets (boss to full, adds gone, collapsed floors restored) and the squad respawns at the
 // checkpoint. Cleared stages stay cleared. Boss mechanics come from encounters.js.
+import { biomeName } from './biomes.js';
 import { TEAM_BOSS } from './teams.js';
 import { dist, round2 } from './geometry.js';
 import { BOSSES, ARCHETYPE_LABEL } from './encounters.js';
@@ -585,8 +586,11 @@ export class InstanceRun {
     const engaged = !!(this.fight && boss && this.fight.stage === cur);
     const trashLeft = st && st.type === 'trash' ? st.ents.filter((m) => m.alive).length : 0;
     const split = boss && boss.split ? boss.split.proxies.map((p) => ({ side: p.side, hp: round2(p.hp / p.maxHp), alive: p.alive })) : null;
+    // The simulation running where the squad is: the stage's, or on the final boss the platform he is on.
+    const simId = st ? (engaged && cur.platforms && cur.platforms[boss.platform] ? cur.platforms[boss.platform].biome : st.biome) : null;
     return {
       kind: 'instance',
+      sim: biomeName(simId),
       instance: this.instance.id, instanceName: this.instance.name, instanceKind: this.instance.kind,
       squad: this.team, team: this.teamName,
       stage: this.cleared ? 'cleared' : st ? (st.type === 'trash' ? st.name : 'boss') : null,

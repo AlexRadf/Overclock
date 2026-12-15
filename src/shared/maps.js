@@ -58,6 +58,8 @@ export const MAPS = {
   sump_yard: {
     id: 'sump_yard',
     name: 'Sump Yard',
+    vibe: 'world', // real ground with a classic look, not a simulation
+    biome: 'meadow',
     bounds: 40,
     walls: [
       { minX: -20, maxX: -14, minZ: 10, maxZ: 16 },

@@ -106,3 +106,12 @@ Evidence keys: `t:file` is a test in `tests/`, `smoke:` is a check in `scripts/s
 | Raid bosses around 8 minutes | PASS | playtest (4 seeds): averages 7:28-8:52; t:instances raid test asserts 6.5-10 minutes |
 | Final boss: climactic, about 12 minutes, traversal, floor breaking, phases, split raid | PASS | The Chairman: three platforms, two collapses, a split to kill two proxies together, cracking floor; playtest average 11:43; t:instances final boss and raid tests |
 
+## User feedback, 2026-12-15 (holodeck biomes)
+
+| Request | Result | Evidence |
+|---|---|---|
+| Hologram areas with different biomes, which makes sense because it is a holodeck | PASS | nine biome simulations, one per hallway and arena; t:biomes room and stage tests; smoke: rooms assemble into simulations |
+| Dungeons and raids feel like an esports tournament | PASS | crowd stands, broadcast screens, LIVE "Overclock Invitational" bug, simulation call-outs; smoke: LIVE bug and tracker name the simulation |
+| The open world feels like a classic MMO | PASS | Sump Yard: sky dome, grass, paths, fence, tree line, flowers; t:biomes open world test; smoke: open world look |
+| Piston arms moving over platforms, a skybox above, biomes generated after moving around | PASS | gantry crane on ceiling rails with piston arms assembles each room as the camera arrives; the biome's sky, fog and light replace the deck; screenshots/holodeck.png |
+

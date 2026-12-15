@@ -55,6 +55,9 @@ input[type=range] { width: 200px; }
 .kt-0 { color: var(--oc-team0); } .kt-1 { color: var(--oc-team1); } .kt-2 { color: var(--oc-team2); } .kt-x { color: var(--oc-muted); } .kt--1, .kt--2 { color: var(--oc-hostile); }
 .announce { position: absolute; top: 34%; left: 50%; transform: translate(-50%, -50%); font-size: 46px; font-weight: 900; letter-spacing: 4px; text-transform: uppercase; color: var(--oc-announce); text-shadow: 0 0 18px var(--oc-announce-glow); transition: opacity 0.4s; opacity: 0; white-space: nowrap; }
 .announce.big { color: var(--oc-accent); }
+.announce.sim { color: var(--oc-accent-2); font-size: 34px; }
+#broadcast-bug { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); background: var(--oc-hud-panel); border: 1px solid var(--oc-panel-edge); padding: 4px 12px; font-size: 12px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--oc-text); white-space: nowrap; }
+#broadcast-bug .live { color: var(--oc-live); margin-right: 10px; }
 #cast-bar { position: absolute; bottom: 150px; left: 50%; transform: translateX(-50%); width: 260px; font-size: 12px; text-align: center; }
 #hotbar { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
 .slot { width: 88px; height: 70px; background: var(--oc-slot); border: 1px solid var(--oc-panel-edge); position: relative; display: flex; flex-direction: column; justify-content: flex-end; padding: 4px 6px; font-size: 11px; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }

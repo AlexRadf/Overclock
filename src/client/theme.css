@@ -72,6 +72,40 @@
   --oc-scene-void: #2a0608;
   --oc-scene-telegraph: #ffffff;
 
+  /* Biomes (src/shared/biomes.js): --oc-biome-<id>-sky, fog, floor, accent (grid, hard-light edges),
+     prop and prop2 (scenery), light (sun) and particle. */
+  --oc-biome-staging-sky: #0a1220; --oc-biome-staging-fog: #0a1220; --oc-biome-staging-floor: #141d2a; --oc-biome-staging-accent: #00d1ff; --oc-biome-staging-prop: #1d2a3a; --oc-biome-staging-prop2: #2c4256; --oc-biome-staging-light: #9fd8ff; --oc-biome-staging-particle: #7fe6ff;
+  --oc-biome-neon_city-sky: #120a24; --oc-biome-neon_city-fog: #1a0e30; --oc-biome-neon_city-floor: #1b1726; --oc-biome-neon_city-accent: #ff3dbb; --oc-biome-neon_city-prop: #2a2140; --oc-biome-neon_city-prop2: #00e5ff; --oc-biome-neon_city-light: #c49bff; --oc-biome-neon_city-particle: #9ab8ff;
+  --oc-biome-jungle-sky: #0f2418; --oc-biome-jungle-fog: #16301f; --oc-biome-jungle-floor: #1f3322; --oc-biome-jungle-accent: #5cff8a; --oc-biome-jungle-prop: #1f5a2c; --oc-biome-jungle-prop2: #3f8f3a; --oc-biome-jungle-light: #c6ffb0; --oc-biome-jungle-particle: #d9ff7a;
+  --oc-biome-glacier-sky: #b9d4e6; --oc-biome-glacier-fog: #cfe2ef; --oc-biome-glacier-floor: #d7e6f0; --oc-biome-glacier-accent: #7fd8ff; --oc-biome-glacier-prop: #a6c8e0; --oc-biome-glacier-prop2: #e8f4fb; --oc-biome-glacier-light: #ffffff; --oc-biome-glacier-particle: #ffffff;
+  --oc-biome-dunes-sky: #e7b36e; --oc-biome-dunes-fog: #e9c08a; --oc-biome-dunes-floor: #c99a5c; --oc-biome-dunes-accent: #ffd36b; --oc-biome-dunes-prop: #b07a3e; --oc-biome-dunes-prop2: #d9a35c; --oc-biome-dunes-light: #fff0cf; --oc-biome-dunes-particle: #f2d3a0;
+  --oc-biome-magma-sky: #1e0806; --oc-biome-magma-fog: #2a0c08; --oc-biome-magma-floor: #231512; --oc-biome-magma-accent: #ff5a1f; --oc-biome-magma-prop: #1a1210; --oc-biome-magma-prop2: #ff7a2e; --oc-biome-magma-light: #ffb07a; --oc-biome-magma-particle: #ff9a3b;
+  --oc-biome-reef-sky: #06303f; --oc-biome-reef-fog: #0a3f52; --oc-biome-reef-floor: #0f3a44; --oc-biome-reef-accent: #3dffe0; --oc-biome-reef-prop: #ff7a9c; --oc-biome-reef-prop2: #ffb35c; --oc-biome-reef-light: #9ff0ff; --oc-biome-reef-particle: #bff6ff;
+  --oc-biome-storm-sky: #1a2029; --oc-biome-storm-fog: #252c36; --oc-biome-storm-floor: #222a33; --oc-biome-storm-accent: #8fb8ff; --oc-biome-storm-prop: #3a434f; --oc-biome-storm-prop2: #59646f; --oc-biome-storm-light: #b8c8e0; --oc-biome-storm-particle: #9fb4cc;
+  --oc-biome-orbital-sky: #02030a; --oc-biome-orbital-fog: #02030a; --oc-biome-orbital-floor: #161a26; --oc-biome-orbital-accent: #b38cff; --oc-biome-orbital-prop: #2a6bd1; --oc-biome-orbital-prop2: #3fb36b; --oc-biome-orbital-light: #d8dcff; --oc-biome-orbital-particle: #ffffff;
+  --oc-biome-boardroom-sky: #2a2230; --oc-biome-boardroom-fog: #3a2f3c; --oc-biome-boardroom-floor: #2f2a2e; --oc-biome-boardroom-accent: #ffcf6b; --oc-biome-boardroom-prop: #3a3346; --oc-biome-boardroom-prop2: #ffd98a; --oc-biome-boardroom-light: #ffe6c0; --oc-biome-boardroom-particle: #ffe9b0;
+  --oc-biome-meadow-sky: #8fc6f0; --oc-biome-meadow-fog: #bcdcf2; --oc-biome-meadow-floor: #4f8a3a; --oc-biome-meadow-accent: #ffe9a8; --oc-biome-meadow-prop: #2f6b2a; --oc-biome-meadow-prop2: #6b4a2a; --oc-biome-meadow-light: #fff3d6; --oc-biome-meadow-particle: #fff7c2;
+
+  /* Tournament dressing and the open world */
+  --oc-scene-crowd-a: #4aa3ff;
+  --oc-scene-crowd-b: #ff6b4a;
+  --oc-scene-crowd-c: #ffd166;
+  --oc-scene-stand: #141c28;
+  --oc-scene-screen: #05080d;
+  --oc-scene-screen-text: #e6eef7;
+  --oc-scene-screen-live: #ff4d5e;
+  --oc-scene-world-wall: #7a6f62;
+  --oc-scene-world-landmark: #8a8f84;
+  --oc-scene-world-path: #9b7b52;
+  --oc-scene-world-trunk: #5a3d24;
+  --oc-scene-world-rock: #8d8a83;
+  --oc-scene-world-flower: #ffd1e8;
+  --oc-scene-world-flower-2: #fff27a;
+  --oc-scene-world-horizon: #e8f2e0;
+  --oc-live: #ff4d5e;
+  --oc-scene-gantry: #2a313b;
+  --oc-scene-piston: #6b7480;
+
   --oc-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --oc-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }

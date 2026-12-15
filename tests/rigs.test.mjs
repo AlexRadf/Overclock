@@ -48,7 +48,7 @@ test('humanoid has the mobility clip, and clip names come from the manifest', ()
 test('placeholder rule: every kit file starts with the PLACEHOLDER line', () => {
   const dir = new URL('../src/art/kit/', import.meta.url);
   const files = readdirSync(dir).filter((f) => f.endsWith('.js'));
-  assert.equal(files.length, 11, 'eleven kit pieces');
+  assert.equal(files.length, 16, 'sixteen kit pieces');
   for (const f of files) {
     const first = readFileSync(new URL(f, dir), 'utf8').split('\n')[0];
     assert.equal(first, '// PLACEHOLDER: replace with final mesh', f);

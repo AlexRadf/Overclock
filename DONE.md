@@ -48,3 +48,9 @@ Every check in the brief, ticked only after it was run. Last full run: `npm run 
 - [x] Final boss: platform collapses, split raid, cracking floor (tests/instances final boss)
 - [x] Queue, Watch a bot raid, progress text for hallways and bosses (smoke)
 
+## Holodeck biomes pass (2026-12-15)
+- [x] Each instance room runs a biome simulation; the final boss crosses three (tests/biomes)
+- [x] Rooms assemble under a gantry crane with piston arms; sky, fog, light and particles follow the room (smoke holodeck check)
+- [x] Tournament dressing: crowd stands, broadcast screen, LIVE bug, simulation call-outs (smoke)
+- [x] Open world with a classic look: sky dome, paths, trees, fence (smoke)
+

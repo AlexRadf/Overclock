@@ -95,6 +95,7 @@ export class Hud {
     } else if (ctl.kind === 'instance') {
       lines.push(`<b>${race ? 'Dungeon Race' : ctl.instanceKind === 'raid' ? 'Raid' : 'Dungeon'}: ${esc(ctl.instanceName)}</b>`);
       lines.push(esc(ctl.team));
+      if (ctl.sim && !ctl.cleared) lines.push(`<span class="muted">Simulation: ${esc(ctl.sim)}</span>`);
       if (ctl.cleared) lines.push(`Cleared in ${fmtTime(ctl.clearTime)}`);
       else if (!ctl.engaged) {
         lines.push(ctl.stage && ctl.stage !== 'boss' ? `Clear ${esc(ctl.stage)}: ${ctl.trashLeft} left` : `Move up to ${esc(ctl.boss)}`);
@@ -122,6 +123,10 @@ export class Hud {
       lines.push('<b>Open world</b>');
     }
     $('objective-panel').innerHTML = `<div class="panel-title">Objective</div>` + lines.map((l) => `<div>${l}</div>`).join('');
+    // Dungeons, races and the raid are broadcast tournament events: a LIVE bug at the top of the screen.
+    const bug = ctl.kind === 'instance' && !(map && map.safe);
+    $('broadcast-bug').classList.toggle('hidden', !bug);
+    if (bug) $('bug-text').textContent = `Overclock Invitational · ${race ? 'Dungeon Race' : ctl.instanceKind === 'raid' ? 'Raid' : 'Dungeon'}: ${ctl.instanceName}${ctl.sim ? ` · ${ctl.sim}` : ''}`;
   }
 
   renderKillfeed(feed) {

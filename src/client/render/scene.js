@@ -13,6 +13,8 @@ import { build as buildPortal } from '../../art/kit/portal.js';
 import { build as buildTerminal } from '../../art/kit/terminal.js';
 import { build as buildSign } from '../../art/kit/sign_panel.js';
 import { themeColor, teamColor } from '../theme.js';
+import { dressMap } from './biomes.js';
+export { Atmosphere } from './biomes.js';
 
 export function createRenderer(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -26,10 +28,13 @@ export function createScene() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(themeColor('scene-bg'));
   scene.fog = new THREE.Fog(themeColor('scene-bg'), 60, 160);
-  scene.add(new THREE.HemisphereLight(themeColor('scene-sky'), themeColor('scene-ground-light'), 0.9));
+  const hemi = new THREE.HemisphereLight(themeColor('scene-sky'), themeColor('scene-ground-light'), 0.9);
+  scene.add(hemi);
   const key = new THREE.DirectionalLight(themeColor('scene-sun'), 0.9);
   key.position.set(20, 40, 10);
   scene.add(key);
+  scene.userData.hemi = hemi; // the atmosphere eases these toward each biome's light
+  scene.userData.sun = key;
   return scene;
 }
 
@@ -37,18 +42,25 @@ export function createScene() {
 export function buildArena(scene, map) {
   const group = new THREE.Group();
   group.name = `map:${map.id}`;
-  const floor = buildFloor(THREE, { size: map.bounds * 2, color: themeColor('scene-floor') });
-  floor.position.y = 0;
-  group.add(floor);
-  const ring = buildRing(THREE, { radius: map.bounds, color: themeColor('scene-ring') });
-  ring.position.y = 0.05;
-  group.add(ring);
-  for (const w of map.walls) {
+  // Instances are a holodeck and the open world is real ground: their floors, walls and scenery come from
+  // the biome dressing. PvP arenas and the concourse keep the plain look.
+  const dressing = dressMap(map);
+  group.add(dressing.group);
+  if (!map.vibe) {
+    const floor = buildFloor(THREE, { size: map.bounds * 2, color: themeColor('scene-floor') });
+    floor.position.y = 0;
+    group.add(floor);
+    const ring = buildRing(THREE, { radius: map.bounds, color: themeColor('scene-ring') });
+    ring.position.y = 0.05;
+    group.add(ring);
+  }
+  const world = map.vibe === 'world';
+  for (const w of map.vibe === 'holo' ? [] : map.walls) {
     const len = Math.max(w.maxX - w.minX, w.maxZ - w.minZ);
     const thick = Math.min(w.maxX - w.minX, w.maxZ - w.minZ);
     const h = w.h || 3;
     // Tall pieces are landmarks (coolant towers, bulkheads) and get their own colour so they read from afar.
-    const m = buildWall(THREE, { length: len, thickness: thick, height: h, color: themeColor(h > 5 ? 'scene-landmark' : 'scene-wall') });
+    const m = buildWall(THREE, { length: len, thickness: thick, height: h, color: themeColor(world ? (h > 5 ? 'scene-world-landmark' : 'scene-world-wall') : h > 5 ? 'scene-landmark' : 'scene-wall') });
     if (w.maxX - w.minX >= w.maxZ - w.minZ) m.rotation.y = 0; else m.rotation.y = Math.PI / 2;
     m.position.set((w.minX + w.maxX) / 2, h / 2, (w.minZ + w.maxZ) / 2);
     m.castShadow = false;
@@ -105,7 +117,7 @@ export function buildArena(scene, map) {
   }
   for (const st of map.stations || []) group.add(buildStation(st));
   scene.add(group);
-  return { group, points, flags };
+  return { group, points, flags, dressing };
 }
 
 // A hub station: what stands there depends on what it does. Every station also gets a floor ring.

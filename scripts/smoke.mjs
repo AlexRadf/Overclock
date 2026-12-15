@@ -236,6 +236,11 @@ try {
     return rigs.has('quadruped') && rigs.has('humanoid') && tracker.includes('Contracts') ? { tracker } : null;
   }), 15000, 'open world').then((v) => v, () => null);
   check('open world shows both monster spawns and the contract tracker', !!zone, zone ? zone.tracker.replace(/\n/g, ' | ') : '');
+  const meadow = await page.evaluate(() => {
+    const g = window.__overclock.game;
+    return { vibe: g.map.vibe, sim: g.sim, bug: !document.getElementById('broadcast-bug').classList.contains('hidden'), parts: g.arena.dressing.group.children.length };
+  });
+  check('the open world has the classic look (meadow, trees, sky), not a simulation or a broadcast', meadow.vibe === 'world' && meadow.sim === 'meadow' && !meadow.bug && meadow.parts > 100, JSON.stringify(meadow));
   await page.screenshot({ path: join(SHOTS, 'open-world.png') });
   await page.keyboard.press('KeyP');
   await page.click('#pause-leave');
@@ -257,6 +262,19 @@ try {
     return g.spec.director && labels >= 2 ? labels : null;
   }), 8000, 'intent labels').then((v) => v, () => null);
   check('spectating bots shows what each bot is doing, with the auto-director camera on', !!watch, `${watch} intent labels`);
+  // The holodeck: rooms near the action assemble into their simulation, the sky follows it, and the
+  // broadcast bug and the tracker name it.
+  const holo = await waitFor(async () => page.evaluate(() => {
+    const g = window.__overclock.game;
+    const rooms = g.arena && g.arena.dressing ? g.arena.dressing.rooms : [];
+    const live = rooms.filter((r) => r.state === 'live' && r.b.id !== 'staging').length;
+    const bug = document.getElementById('broadcast-bug');
+    const text = document.getElementById('objective-panel').innerText;
+    return g.map.vibe === 'holo' && live > 0 && g.sim && g.sim !== 'staging' && !bug.classList.contains('hidden') && /LIVE/.test(bug.innerText) && /Simulation: /.test(text)
+      ? `${live}/${rooms.length} rooms live, sim ${g.sim}, ${bug.innerText.replace(/\s+/g, ' ')}` : null;
+  }), 15000, 'holodeck').then((v) => v, () => null);
+  check('dungeon rooms assemble into their simulations, with the LIVE broadcast bug and the simulation named', !!holo, holo || '');
+  await page.screenshot({ path: join(SHOTS, 'holodeck.png') });
   await page.screenshot({ path: join(SHOTS, 'spectator-bot-run.png') });
   await page.keyboard.press('KeyP');
   await page.click('#pause-leave');
