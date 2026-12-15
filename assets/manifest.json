@@ -305,11 +305,11 @@
       "path": "assets/models/kit/jumbotron.glb"
     },
     {
-      "id": "model.kit.piston_arm",
+      "id": "model.kit.robot_arm",
       "type": "model",
       "status": "placeholder",
-      "code": "src/art/kit/piston_arm.js",
-      "path": "assets/models/kit/piston_arm.glb"
+      "code": "src/art/kit/robot_arm.js",
+      "path": "assets/models/kit/robot_arm.glb"
     },
     {
       "id": "texture.logo.helix",

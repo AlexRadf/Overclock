@@ -51,6 +51,8 @@ Every check in the brief, ticked only after it was run. Last full run: `npm run 
 ## Holodeck biomes pass (2026-12-15)
 - [x] Each instance room runs a biome simulation; the final boss crosses three (tests/biomes)
 - [x] Rooms assemble under a gantry crane with piston arms; sky, fog, light and particles follow the room (smoke holodeck check)
+- [x] Robot arms slot floor panels in from feed lines, a factory runs behind the walls, crowds in stands and sky boxes react to fights, a stadium around the PvP arena (smoke holodeck check; screenshots)
+- [x] Close third-person camera, 70° FOV, smooth follow (t:camera-collision; smoke)
 - [x] Tournament dressing: crowd stands, broadcast screen, LIVE bug, simulation call-outs (smoke)
 - [x] Open world with a classic look: sky dome, paths, trees, fence (smoke)
 

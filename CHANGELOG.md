@@ -2,6 +2,14 @@
 
 Milestones follow the brief (G0, M0 to M13). Check results are from `npm run verify` on 2026-12-15 unless noted.
 
+## Assembly arms, crowds and camera (2026-12-15)
+From requests to build rooms the way industrial arms assemble a fake town, to add crowds, and to make the camera feel like Ratchet & Clank or Neverwinter.
+- **Assembly:** ceiling-hung robot arms replace the gantry crane; they pick floor panels off feed lines and slot them into the deck, entrance first; scenery rises as the room fills and walls recolour; in live boss rooms an arm swings slabs overhead.
+- **Factory:** monorails and ground conveyors carry slabs and building chunks behind the walls, worked by arms on portal frames.
+- **Crowds:** stadium stands beside every arena, sky-box galleries along hallways, a full stadium around the PvP arena, camera flashes, cheers on boss pulls, phases, kills and clears, a groan on a wipe.
+- **Camera:** 8 m behind at about 21° (was 14 m at 29°), aimed past the character so the horizon shows, 70° FOV (was 60°), smooth follow and zoom, zoom 3-16 m; old default FOV profiles migrate once.
+- **Checks:** full tests 101/101, smoke 45/45; `robot_arm` replaces `piston_arm` in the asset manifest.
+
 ## Holodeck biomes and the classic open world (2026-12-15)
 From a request for holodeck biomes, a tournament feel for dungeons and raids and a classic MMO feel for the open world, with piston arms that move over platforms and generate biomes as you move.
 - **Holodeck:** nine biome simulations (Neon Alley, Overgrowth, Frozen Reach, Glass Dunes, Caldera, Sunken Reef, Storm Deck, Low Orbit, the Penthouse). Each hallway and arena runs one; rooms assemble under a gantry crane with piston arms as you arrive; sky, fog, light and particles follow the room; storms flash with lightning.

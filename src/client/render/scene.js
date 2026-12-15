@@ -161,34 +161,48 @@ export function buildHub(scene) {
 }
 
 // Shows the orbit camera and wall-aware positioning. Wall occlusion pulls the camera toward the target.
+// Third-person action camera: close behind and a little above the character, looking slightly
+// down past them so the character sits in the lower third and the horizon stays in view.
 export class OrbitCamera {
   constructor(camera) {
     this.camera = camera;
     this.yaw = 0;
-    this.pitch = 0.5;
-    this.dist = 14;
+    this.pitch = 0.36;
+    this.dist = 8;
     this.minDist = 3;
-    this.maxDist = 18;
+    this.maxDist = 16;
     this.target = new THREE.Vector3();
     this.walls = [];
-    this.focusHeight = 1.4;
+    this.focusHeight = 1.6;
+    this.lookAhead = 2; // aim this far past the character, away from the camera
+    this.follow = 14; // how fast the camera catches up with the character (per second)
+    this.focus = null; // smoothed follow point
+    this.shownDist = null; // smoothed zoom
   }
 
-  setWalls(walls) { this.walls = walls; }
+  setWalls(walls) { this.walls = walls; this.focus = null; }
 
   update(targetX, targetZ, dt) {
     const h = this.focusHeight;
-    this.target.set(targetX, h, targetZ);
-    const horiz = Math.cos(this.pitch) * this.dist;
-    const vert = Math.sin(this.pitch) * this.dist;
-    let camX = targetX + Math.sin(this.yaw) * horiz;
-    let camZ = targetZ + Math.cos(this.yaw) * horiz;
-    const t = segmentWallT(targetX, targetZ, camX, camZ, this.walls);
+    // Smooth follow; snap on the first frame or after a teleport (respawn, a new room).
+    if (!this.focus || Math.hypot(targetX - this.focus.x, targetZ - this.focus.z) > 8 || !(dt > 0)) {
+      this.focus = { x: targetX, z: targetZ };
+      this.shownDist = this.dist;
+    } else {
+      const k = 1 - Math.exp(-this.follow * dt);
+      this.focus.x += (targetX - this.focus.x) * k;
+      this.focus.z += (targetZ - this.focus.z) * k;
+      this.shownDist += (this.dist - this.shownDist) * (1 - Math.exp(-10 * dt));
+    }
+    const fx = this.focus.x, fz = this.focus.z, dist = this.shownDist;
+    this.target.set(fx, h, fz);
+    const horiz = Math.cos(this.pitch) * dist;
+    const vert = Math.sin(this.pitch) * dist;
+    const sx = Math.sin(this.yaw), sz = Math.cos(this.yaw);
+    const t = segmentWallT(fx, fz, fx + sx * horiz, fz + sz * horiz, this.walls);
     const pulled = Math.max(0.6, t * horiz);
-    camX = targetX + Math.sin(this.yaw) * pulled;
-    camZ = targetZ + Math.cos(this.yaw) * pulled;
-    this.camera.position.set(camX, h + vert * (pulled / horiz), camZ);
-    this.camera.position.y = Math.max(0.5, this.camera.position.y);
-    this.camera.lookAt(this.target);
+    this.camera.position.set(fx + sx * pulled, Math.max(0.5, h + vert * (pulled / horiz)), fz + sz * pulled);
+    const ahead = this.lookAhead * Math.min(1, pulled / horiz);
+    this.camera.lookAt(fx - sx * ahead, h, fz - sz * ahead);
   }
 }

@@ -81,7 +81,7 @@ export class Game {
         this.spec.free.pitch = Math.max(0.1, Math.min(1.5, this.spec.free.pitch + dy * 0.005));
       } else {
         this.orbit.yaw -= dx * 0.006;
-        this.orbit.pitch = Math.max(0.1, Math.min(1.2, this.orbit.pitch + dy * 0.004));
+        this.orbit.pitch = Math.max(0.12, Math.min(1.0, this.orbit.pitch + dy * 0.004));
       }
     });
     this.input.on('zoom', (d) => {
@@ -375,6 +375,14 @@ export class Game {
     // Dungeon events carry the squad they belong to; in a race the rival squad's are reported quietly.
     const team = this.focusTeam();
     const mine = ev.squad === undefined || team === null || ev.squad === team;
+    // The audience reacts to the big moments, and groans at a wipe.
+    const CHEER = { boss_engage: 0.6, phase: 0.7, split: 0.7, split_done: 0.8, boss_down: 1, instance_clear: 1, race_start: 0.8, race_won: 1, capture: 0.8, enrage: 0.6, collapse: 0.7 };
+    const crowd = this.arena && this.arena.dressing;
+    if (crowd) {
+      if (ev.type === 'wipe') crowd.cheer(-1);
+      else if (CHEER[ev.type]) crowd.cheer(CHEER[ev.type]);
+      else if (ev.type === 'kill' && !this.map.vibe) crowd.cheer(0.3);
+    }
     if (ev.type === 'kill') {
       if (ev.killer === myId) { this.hud.announce('Terminated', 'big'); sfx.kill(); }
       if (ev.victim === myId) { sfx.death(); }

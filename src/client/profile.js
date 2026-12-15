@@ -26,7 +26,7 @@ function defaults() {
   return {
     version: 1,
     binds: { ...DEFAULT_BINDS },
-    settings: { volume: 0.4, nameplates: true, fov: 60, sensitivity: 1, name: 'Contractor' },
+    settings: { volume: 0.4, nameplates: true, fov: 70, sensitivity: 1, name: 'Contractor', camera: 2 },
     loadouts: {},
     unlocked: [],
     cosmetics: { trim: 'trim_none', crest: 'crest_none' },
@@ -41,7 +41,10 @@ export function loadProfile(storage = globalThis.localStorage) {
     if (!raw) return defaults();
     const p = { ...defaults(), ...JSON.parse(raw) };
     p.binds = { ...DEFAULT_BINDS, ...(p.binds || {}) };
-    p.settings = { ...defaults().settings, ...(p.settings || {}) };
+    const saved = p.settings || {};
+    // Camera v2 (closer third-person view): a profile still on the old default FOV moves to the new one.
+    if (!saved.camera && saved.fov === 60) saved.fov = 70;
+    p.settings = { ...defaults().settings, ...saved, camera: 2 };
     return p;
   } catch (e) {
     return defaults();

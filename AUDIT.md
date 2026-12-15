@@ -115,3 +115,10 @@ Evidence keys: `t:file` is a test in `tests/`, `smoke:` is a check in `scripts/s
 | The open world feels like a classic MMO | PASS | Sump Yard: sky dome, grass, paths, fence, tree line, flowers; t:biomes open world test; smoke: open world look |
 | Piston arms moving over platforms, a skybox above, biomes generated after moving around | PASS | gantry crane on ceiling rails with piston arms assembles each room as the camera arrives; the biome's sky, fog and light replace the deck; screenshots/holodeck.png |
 
+## User feedback, 2026-12-15 (assembly, crowds and camera)
+
+| Request | Result | Evidence |
+|---|---|---|
+| Rooms assembled by industrial arms, as in a factory level | PASS | robot arms carry floor panels from feed lines and slot them in, scenery rises as the room fills; background factory of monorails, conveyors and arms; smoke holodeck check; screenshots |
+| Audiences and crowds in the background | PASS | stadium stands by every arena, sky-box galleries along hallways, a stadium around the PvP arena, camera flashes, cheers and groans on fight events; screenshots |
+| Perspective, size and camera like Ratchet & Clank or Neverwinter | PASS | close third-person camera (8 m, about 21°, aimed past the character), 70° FOV, smooth follow; t:camera-collision; smoke |
