@@ -2,6 +2,13 @@
 
 Milestones follow the brief (G0, M0 to M13). Check results are from `npm run verify` on 2026-12-15 unless noted.
 
+## Grand arenas and new simulations (2026-12-15)
+From requests for a grander space with the crowd further away, Unreal Tournament-style simulations, and walls and floors that stop looking holographic.
+- **Space:** grandstands 34 m out (16 tiers) with scenery in between; hallway sky boxes 14 m out; a bigger PvP stadium on an apron; a sky dome per simulation.
+- **Simulations:** Reactor Deck, Highland Peaks, Deep Cavern, Sun Temple, Valley of Kings, Frost Citadel, Chem Works and Blight Moor; dungeons and the raid now run mostly these. Each has scenery, an overhead (bulkhead ribs, stalactites, pipes) and a horizon (mountains with a ring fortress, cave roof, hangar towers, ziggurats, pyramids, castle, refinery, moor with a beaming spire) that rises when you enter.
+- **Materials:** built rooms get solid painted walls and textured floors, and the ground spreads out to the stands.
+- **Checks:** full tests 101/101, smoke 45/45; future mood boards in IDEAS.md.
+
 ## Assembly arms, crowds and camera (2026-12-15)
 From requests to build rooms the way industrial arms assemble a fake town, to add crowds, and to make the camera feel like Ratchet & Clank or Neverwinter.
 - **Assembly:** ceiling-hung robot arms replace the gantry crane; they pick floor panels off feed lines and slot them into the deck, entrance first; scenery rises as the room fills and walls recolour; in live boss rooms an arm swings slabs overhead.

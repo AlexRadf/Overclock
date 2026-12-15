@@ -6,3 +6,11 @@
 - Several squads racing inside one shared raid instance, as a spectator showcase.
 - Persistent progression beyond local storage (needs accounts, which v0.1 excludes).
 - Replay viewer built on the recorded event logs.
+
+## Future simulations (user mood boards, 2026-12-15)
+Saved for later; not built yet. Each would be a new biome in `src/shared/biomes.js` with a vista, an overhead and painted surfaces, like Chem Works or Blight Moor.
+- **Sky Stack:** a vertical city seen from high up. Bridges between tower tops, glass lift shafts, a monorail pod running along a bridge, warm sunset light, billboards. Rooms could be bridges with long drops on both sides.
+- **Bulkhead Bay:** clean white sci-fi rooms with orange bands, big numbered blast doors, lit door frames, polished reflective floors, lens flares. Close to Reactor Deck, but a room you are inside, not a hangar outside.
+- **Drum Towers:** huge cylindrical towers with red bands and glass-roofed tops, standing over forest and mist, with walkways around the rims. An arena could be the top of one drum.
+- **Sea Fortress:** a fortress on a stormy coast. Turquoise pools, ring-shaped pads and causeways over the water, waves breaking, a dark tower against the mountains. Bridges between pads would suit the Chairman's platform fight.
+- **Junk Spire:** a ramshackle tower of stacked containers and cabins, with cranes, cables and scaffolds, against a pale sky. Could be a vista centrepiece, or a vertical arena built on its decks.

@@ -56,7 +56,7 @@ test('the squad\'s progress names the simulation it is in', () => {
   const run = new InstanceRun({ instance: INSTANCES.vault, stages: map.wings[0].stages, team: 2, teamName: 'T' });
   w.addController(run);
   run.start(w);
-  assert.equal(run.describe(w).sim, BIOMES.neon_city.name);
+  assert.equal(run.describe(w).sim, BIOMES.facility.name);
   run.stageIndex = run.stages.findIndex((s) => s.bossId === 'foreman_vex');
   assert.equal(run.describe(w).sim, BIOMES.magma.name);
 });

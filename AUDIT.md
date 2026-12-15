@@ -122,3 +122,12 @@ Evidence keys: `t:file` is a test in `tests/`, `smoke:` is a check in `scripts/s
 | Rooms assembled by industrial arms, as in a factory level | PASS | robot arms carry floor panels from feed lines and slot them in, scenery rises as the room fills; background factory of monorails, conveyors and arms; smoke holodeck check; screenshots |
 | Audiences and crowds in the background | PASS | stadium stands by every arena, sky-box galleries along hallways, a stadium around the PvP arena, camera flashes, cheers and groans on fight events; screenshots |
 | Perspective, size and camera like Ratchet & Clank or Neverwinter | PASS | close third-person camera (8 m, about 21°, aimed past the character), 70° FOV, smooth follow; t:camera-collision; smoke |
+
+## User feedback, 2026-12-15 (grand arenas and simulations)
+
+| Request | Result | Evidence |
+|---|---|---|
+| Crowds further away, so it feels grander and the space larger | PASS | grandstands 34 m out across the scenery, sky boxes 14 m out, PvP stadium 16 m out; screenshots/arena-reactor-deck.png, screenshots/camera-pvp.png |
+| Simulations like mountains, caves, sci-fi rooms, Aztec and Egyptian temples | PASS | Highland Peaks, Deep Cavern, Reactor Deck, Sun Temple, Valley of Kings, Frost Citadel, Chem Works, Blight Moor, with vistas that rise as you arrive; t:biomes; screenshots |
+| Walls and floors no longer holographic | PASS | built rooms get solid painted walls and textured floors and ground; hard light only on unbuilt rooms; screenshots/arena-*.png |
+| Further mood boards for the future | PASS | IDEAS.md "Future simulations" |
