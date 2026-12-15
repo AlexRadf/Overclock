@@ -12,9 +12,9 @@ Evidence keys: `t:file` is a test in `tests/`, `smoke:` is a check in `scripts/s
 | Corporate-propaganda loading screens, menus and announcer lines | PASS | `src/client/main.js` loading rotation; announcer "Overclock", "Terminated", "Control Lost", "Race Won" in `src/client/game.js`; smoke: main menu shows after the loading screen |
 | All art is placeholder geometry | STUB (by brief) | `assets/manifest.json` every slot `placeholder`; t:rigs manifest tests |
 | Third-person camera, hotbar 1-6 rebindable, tab-target, cooldowns; same rules PvE and PvP | PASS | t:camera-collision; t:profile "hotbar 1 to 6 and Q are bound by default"; t:combat cooldown test; smoke: hotbar shows six slots plus Q |
-| Readable telegraphs and hit feedback | PASS | telegraph rings in `game.js syncTelegraphs`; hit beeps and hit clip; t:raid hazard telegraph |
+| Readable telegraphs and hit feedback | PASS | telegraph rings in `game.js syncTelegraphs`; hit beeps and hit clip; t:instances telegraph fizzle and broken-floor tests; smoke: boss mechanics recorded |
 | Every match and raid recorded as a timestamped event log | PASS | `src/server/registry.js` records, `/api/records`; smoke: match record holds a timestamped event log |
-| Any player can be spectated; leaderboard shows top teams on their current boss | PASS | smoke: follow each player in match (8/8) and raid (3/3); smoke: leaderboard view cuts to the top team |
+| Any player can be spectated; leaderboard shows top teams on their current boss | PASS | smoke: follow each player in match (8/8) and in the raid (3/3); smoke: leaderboard view cuts to the top team |
 | Gear unlocks talent options and weapon variants, never raw stats; cosmetics are the visible reward | PASS | t:unlocks (variant and cosmetic leave stats and ability tables identical); smoke: cosmetic visible on character |
 | Three abilities on 1-3, ultimate on 6, at most one mobility on Q; talents never add buttons | PASS | t:classes keys and talents tests |
 
@@ -28,10 +28,10 @@ Evidence keys: `t:file` is a test in `tests/`, `smoke:` is a check in `scripts/s
 | TDM, KOTH, CTF, Conquest, built in that order, each with its own check | PASS | t:modes per-mode completion; smoke: TDM, KOTH, CTF, CONQUEST each complete with a winner |
 | 2-8 players, bots fill slots, 3 s respawn | PASS | `PVP_MIN_SLOTS`/`PVP_SLOTS`, `RESPAWN_SECONDS = 3`; smoke: room filled with bots (8 slots) |
 | Match timer, kill feed, scoreboard, placeholder health pickups | PASS | HUD in `hud.js`; pickups in `maps.js` and `World`; spectator broadcast HUD smoke check |
-| Raid co-op instance for 3-5 players with a chain of bosses | PASS | Dungeon squads of up to `RAID_MAX = 5` players, filled with bots to `RAID_FILL = 4`; Foreman Vex then Dock Warden; t:raid clear and bot-squad tests; t:dungeon-server dungeon |
-| First boss: three phases at 66% and 33%, one hazard, one proc, one crit, variable damage | PASS | t:raid phase and hazard/proc/crit tests; smoke: each phase fires exactly once per attempt |
-| Wipe resets the instance | PASS | t:raid wipe test |
-| Race mode: first team to clear every boss wins; clear times per team on the leaderboard | PASS | Dungeon Race: `src/shared/race.js` `DungeonRace`, room kind `race`; t:raid dungeon race test; t:dungeon-server race and bot race; smoke: race entry shows the rival squad |
+| Raid co-op instance for 3-5 players with a chain of bosses | PASS | Dungeon squads of up to `DUNGEON_MAX = 5` players, filled with bots to `DUNGEON_FILL = 4`, through three bosses (Vault Chamber, Coolant Works); the ten-player Helix Spire raid adds a nine-boss chain; t:instances bot clears; t:dungeon-server dungeon and raid |
+| First boss: three phases at 66% and 33%, one hazard, one proc, one crit, variable damage | PASS | Foreman Vex (and every multi-phase boss) phases at 66% and 33%; t:instances phase/leap and crit/variance tests; smoke: Vex's phases fire exactly once per attempt, mechanics and crits recorded |
+| Wipe resets the instance | PASS | a wipe resets the current encounter (user request, see DECISIONS.md); t:instances wipe test |
+| Race mode: first team to clear every boss wins; clear times per team on the leaderboard | PASS | Dungeon Race: `src/shared/race.js` `DungeonRace`, room kind `race`; t:instances dungeon race test; t:dungeon-server race and bot race; smoke: race entry shows the rival squad |
 | Open world: one zone, two spawns (quadruped and humanoid), aggro, leash, respawn timers | PASS | t:open-world; smoke: open world shows both monster spawns |
 | Spectator: free camera, follow any player (matches and raids), cycle hotkeys, leaderboard cut, broadcast HUD with team names, scoreboard, kill feed, nameplate toggle | PASS | smoke spectator checks; binds `cam_free`, `cam_follow_next`, `cam_cycle_*`, `leaderboard_view`, `nameplates` |
 | Authoritative server, fixed tick, client prediction, reconnect | PASS | t:netcode three tests (150 ms visibility, reconnect, client auto-reconnect) |
@@ -69,7 +69,7 @@ Evidence keys: `t:file` is a test in `tests/`, `smoke:` is a check in `scripts/s
 | M4 | Two headless clients see each other within 150 ms under simulated latency | PASS | t:netcode (30 ms one-way; ~65 ms sight, ~90 ms movement) |
 | M5 | TDM runs to completion with bots and no player input | PASS | smoke TDM check with two idle clients; t:modes |
 | M6 | KOTH, CTF, Conquest each complete in the smoke test with a winner | PASS | smoke per-mode checks |
-| M7 | Each phase transition fires exactly once; a clear is recorded | PASS | smoke raid checks; t:raid clear and dungeon race tests |
+| M7 | Each phase transition fires exactly once; a clear is recorded | PASS | smoke dungeon phase checks; t:instances clear (leaderboard) and dungeon race tests |
 | M8 | A monster aggros, dies and respawns | PASS | t:open-world |
 | M9 | Spectator follows each live player in a match and a raid; leaderboard cuts to the top team | PASS | smoke spectator checks |
 | M10 | Full hub loop in the smoke test | PASS | smoke: match, dungeon, dungeon race and open world (through the gate) each deploy from the concourse and return |
@@ -83,7 +83,7 @@ Evidence keys: `t:file` is a test in `tests/`, `smoke:` is a check in `scripts/s
 |---|---|---|
 | An open world and a lobby you can explore | PASS | walkable concourse (`hub` room) with a gate to Sump Yard; Sump Yard gains landmarks and a transit back; smoke: concourse walk, gate to the open world |
 | Movement snaps to the centre | PASS | the hub was a menu whose camera circled the centre; it is now a walkable room. Spectators with no target follow a contractor instead of the map centre. The spawn camera faces into the map |
-| Bots to test with, and watching them do runs | PASS | bot squads clear the dungeon (t:raid bot squad); always-on bot runs and Watch buttons (t:dungeon-server showcase and bot run; smoke: watch a bot dungeon run) |
+| Bots to test with, and watching them do runs | PASS | bot squads clear the dungeons and the raid (t:instances); always-on bot runs and Watch buttons (t:dungeon-server showcase and bot run; smoke: watch a bot dungeon run) |
 | Dungeon as PvE, and a separate race against another group | PASS | Dungeon and Dungeon Race queues; t:dungeon-server dungeon and race |
 | Spectator shows which boss each group is on | PASS | `/api/rooms` progress; spectate list and broadcast HUD squad lines; smoke: list and HUD show the boss |
 
@@ -91,8 +91,18 @@ Evidence keys: `t:file` is a test in `tests/`, `smoke:` is a check in `scripts/s
 
 | Request | Result | Evidence |
 |---|---|---|
-| Gameplay tests showing what works, what does not, and bugs | PASS | `npm run playtest`; playtest/report.md (6 seeds: 0 bug, 0 balance, 0 AI findings; fixes covered by t:raid and t:modes) |
+| Gameplay tests showing what works, what does not, and bugs | PASS | `npm run playtest`; playtest/report.md (6 seeds: 0 bug, 0 balance, 0 AI findings; fixes covered by t:instances and t:modes) |
 | See where things are going over time | PASS | playtest/history.jsonl and the trend table in playtest/report.md |
 | Constantly observe NPCs and players and how they work | PASS | intents and stuck flags in snapshots; `/observe` and `/api/observe` (t:dungeon-server; smoke observer check) |
 | Things running to spectate | PASS | showcase keeps bot dungeon, race, PvP and open-world rooms going (t:dungeon-server showcase); director camera and intent nameplates (smoke) |
+
+## User feedback, 2026-12-15 (dungeons and raid)
+
+| Request | Result | Evidence |
+|---|---|---|
+| Raid bosses: 8-13 per raid | PASS | Helix Spire has 9 bosses; t:instances layouts |
+| Dungeons: trash, hallways and boss arenas, about 3 bosses each | PASS | Vault Chamber and Coolant Works: hallways of trash, gated arenas, 3 bosses each; t:instances layouts, reachability, sealing and pull tests; smoke: a bot squad clears the trash and all three bosses |
+| Raid bosses are single target, cleave, add focus or multi-phase with sections | PASS | two of each in `encounters.js`; t:instances single vs cleave, adds shield, phase leap, mark tests |
+| Raid bosses around 8 minutes | PASS | playtest (4 seeds): averages 7:28-8:52; t:instances raid test asserts 6.5-10 minutes |
+| Final boss: climactic, about 12 minutes, traversal, floor breaking, phases, split raid | PASS | The Chairman: three platforms, two collapses, a split to kill two proxies together, cracking floor; playtest average 11:43; t:instances final boss and raid tests |
 

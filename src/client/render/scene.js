@@ -87,7 +87,16 @@ export function buildArena(scene, map) {
     gate.position.set(b.x, 2, Math.max(-map.bounds + 1, b.z - 16));
     group.add(gate);
   }
-  if (!map.stations) {
+  // Instances: a gate over each boss arena's door.
+  for (const wing of map.wings || []) {
+    for (const st of wing.stages) {
+      if (st.type !== 'boss') continue;
+      const gate = buildGate(THREE, { width: 6, height: 4, color: themeColor('scene-gate') });
+      gate.position.set(st.checkpoint.x, 2, st.rect.maxZ);
+      group.add(gate);
+    }
+  }
+  if (!map.stations && !map.instance) {
     for (const p of [[-8, -10], [8, 10]]) {
       const pillar = buildPillar(THREE, { radius: 0.5, height: 4 });
       pillar.position.set(p[0], 2, p[1]);

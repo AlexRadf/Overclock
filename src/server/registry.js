@@ -6,13 +6,27 @@ export const leaderboard = new Leaderboard();
 export const rooms = new Map();   // roomId -> live room
 export const records = new Map(); // roomId -> { roomId, kind, mode, startedAt, endedAt, winner, events }
 export const roomEvents = new EventEmitter(); // 'disposed' (room)
+export const MAX_RECORDS = 200;
 
-// What the spectate list shows for a room, computed live: for dungeons and races, which boss each squad is on.
+// Adds a match record, dropping the oldest finished ones past MAX_RECORDS (the server runs bot matches forever).
+export function keepRecord(roomId, rec) {
+  records.set(roomId, rec);
+  if (records.size <= MAX_RECORDS) return;
+  for (const [id, r] of records) {
+    if (records.size <= MAX_RECORDS) break;
+    if (r.endedAt) records.delete(id);
+  }
+}
+
+// What the spectate list shows for a room, computed live: for dungeons, races and raids, where each squad is
+// (which hallway or boss, the phase and section, adds, the split) and how it is going.
 export function summary(room) {
   const progress = room.progress ? room.progress().map((p) => ({
-    squad: p.squad, team: p.team, bossNumber: p.bossNumber, totalBosses: p.totalBosses, boss: p.boss,
-    phase: p.phase, hpFraction: p.hpFraction, wipes: p.wipes, cleared: p.cleared, raidTime: p.raidTime,
-    members: p.members, alive: p.alive, bots: p.bots,
+    squad: p.squad, team: p.team, instance: p.instance, instanceName: p.instanceName, instanceKind: p.instanceKind,
+    stage: p.stage, trashLeft: p.trashLeft, bossNumber: p.bossNumber, totalBosses: p.totalBosses, bossesDown: p.bossesDown,
+    boss: p.boss, archetype: p.archetype, engaged: p.engaged, phase: p.phase, section: p.section, hpFraction: p.hpFraction,
+    enraged: p.enraged, adds: p.adds, split: p.split, fightTime: p.fightTime, wipes: p.wipes, cleared: p.cleared,
+    raidTime: p.raidTime, members: p.members, alive: p.alive, bots: p.bots,
   })) : [];
   return {
     roomId: room.roomId, kind: room.kind, mode: room.modeId || null, title: room.title ? room.title() : room.kind,

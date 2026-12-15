@@ -14,9 +14,9 @@ Every check in the brief, ticked only after it was run. Last full run: `npm run 
 - [x] M6: King of the Hill completes in the smoke test with a winner declared
 - [x] M6: Capture the Flag completes in the smoke test with a winner declared, with flag captures
 - [x] M6: Conquest completes in the smoke test with a winner declared
-- [x] M7: each phase transition fires exactly once per attempt (smoke raid run and tests/raid)
-- [x] M7: a clear is recorded per team on the leaderboard (tests/raid)
-- [x] M7: race mode, the Dungeon Race: two squads in one instance, the first full clear wins (tests/raid, tests/dungeon-server)
+- [x] M7: each phase transition fires exactly once per attempt (smoke dungeon run and tests/instances)
+- [x] M7: a clear is recorded per team on the leaderboard (tests/instances)
+- [x] M7: race mode, the Dungeon Race: two squads in one instance, the first full clear wins (tests/instances, tests/dungeon-server)
 - [x] M8: a monster aggros, dies and respawns; leash returns it home (tests/open-world)
 - [x] M9: a spectator follows each live player in a match (8/8) and in a raid (3/3)
 - [x] M9: the leaderboard view cuts to the top team on the current boss
@@ -30,14 +30,21 @@ Every check in the brief, ticked only after it was run. Last full run: `npm run 
 ## Feedback pass (2026-12-15)
 - [x] Walkable concourse hub with stations (E to interact) and a gate to the open world (smoke: concourse checks)
 - [x] Sump Yard landmarks and a transit back to the concourse
-- [x] Bot squads clear the dungeon on their own (tests/raid)
+- [x] Bot squads clear the dungeon on their own (tests/instances)
 - [x] Dungeon (PvE) and Dungeon Race are separate modes (tests/dungeon-server)
 - [x] Always-on bot runs and on-demand bot runs for spectators (tests/dungeon-server, smoke)
 - [x] Spectate list and broadcast HUD show which boss each squad is on (smoke)
 
 ## Playtest and observer pass (2026-12-15)
 - [x] `npm run playtest` reports findings with history and trend (run with 6 seeds: 0 bug, 0 balance, 0 AI findings)
-- [x] Fixes: unstoppable bosses, shield cap, CTF recovery, bot ranged/melee tactics (tests/raid, tests/modes)
+- [x] Fixes: unstoppable bosses, shield cap, CTF recovery, bot ranged/melee tactics (tests/instances, tests/modes)
 - [x] Bot PvP and bot open-world rooms always running; bots report intents (tests/dungeon-server)
 - [x] Director camera, intent nameplates and the `/observe` page (smoke)
+
+## Dungeons and raid pass (2026-12-15)
+- [x] Two dungeons of trash hallways and three boss arenas each (tests/instances layouts, smoke dungeon clear)
+- [x] Helix Spire raid: ten players, nine bosses in four archetypes (tests/instances, tests/dungeon-server raid join and bot raid)
+- [x] Raid bosses about 8 minutes, the final boss about 12, with bot groups (tests/instances, playtest)
+- [x] Final boss: platform collapses, split raid, cracking floor (tests/instances final boss)
+- [x] Queue, Watch a bot raid, progress text for hallways and bosses (smoke)
 

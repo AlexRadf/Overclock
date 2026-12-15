@@ -2,6 +2,16 @@
 
 Milestones follow the brief (G0, M0 to M13). Check results are from `npm run verify` on 2026-12-15 unless noted.
 
+## Dungeons and raid (2026-12-15)
+From a request for raids of 8-13 bosses, dungeons of trash, hallways and arenas with about 3 bosses, raid bosses in four archetypes around 8 minutes, and a 12-minute climactic final boss.
+- **Dungeons:** Vault Chamber and Coolant Works replace the two-boss vault. Each is hallways of trash (enforcers, patrol drones, turret sentries) and three gated boss arenas: one single-target or cleave boss, one adds boss, one multi-phase boss that leaps between arena sections. Bot squads clear one in about 8 minutes with 2-3.5 minute boss fights.
+- **Raid: Helix Spire.** Ten contractors (bots fill as 2 tanks, 3 healers, 5 damage dealers), nine bosses: two each of single target, cleave, add focus and multi-phase, each about 8 minutes, then The Chairman, about 12 minutes across three platforms that collapse behind the raid, with a split to kill two Board Proxies together and cracking floor. A bot raid clears in about 78 minutes.
+- **Encounter engine:** `InstanceRun` (trash, sealed bosses, pulls from inside the arena, tank busters, marks, whirls, slams, adds, phases and leaps, enrage, zones), shared by dungeons, the race and the raid. Wipes reset the current boss; the fallen return at the encounter's checkpoint during a fight.
+- **Bots:** kill adds and proxies first, carry marks away from the group, use Iron Guard against tank busters, leave collapsing platforms, and never step, charge or blink onto broken floor.
+- **Watching:** Watch a bot raid in the Broadcast Booth, a bot raid always running, progress lines that show the hallway or boss, its kind, phase, section, adds and the split.
+- **Fixes along the way:** knockbacks pushed monsters through walls and stalled pathfinding (shoves now stop at walls; nav knows the walkable rooms); two rooms of the same dungeon shared trash; a mechanic event's field overwrote its type; false stuck flags on bots that turned back; the queue list pushed Deploy off-screen.
+- **Checks:** tests/instances (21 tests) replaces tests/raid; tests/dungeon-server gains raid tests; the playtest covers each dungeon and the raid against fight-length targets; smoke checks a bot dungeon clear with Vex's phases and the raid queue.
+
 ## Playtest and observer pass (2026-12-15)
 From feedback asking for gameplay tests that show what works and what does not, and for things to watch running.
 - **Playtest:** `npm run playtest` plays bot matches in every mode over several seeds and reports bugs, balance, pacing and AI findings, with a history and a trend table. Baseline (before fixes): 2 AI and 1 balance finding, CTF matches ending on the time limit 33% of the time, 44 boss cleaves on ranged bots, 7 stuck episodes. After: 0 bug, 0 balance, 0 AI findings; 1 pacing note.

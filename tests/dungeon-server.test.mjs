@@ -1,4 +1,4 @@
-// Dungeon, Dungeon Race, bot runs and the hub on the real server.
+// Dungeons, the Dungeon Race, the raid, bot runs and the hub on the real server.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { Client } from 'colyseus.js';
@@ -24,8 +24,13 @@ const botRun = (kind, extra = {}) => fetch(`${http}/api/botrun`, { method: 'POST
 const roomsApi = () => fetch(`${http}/api/rooms`).then((r) => r.json()).then((j) => j.rooms);
 
 test('dungeon: one player is topped up with bots and the run starts at once', async () => {
-  const c = quiet(await new Client(url).joinOrCreate('raid', { name: 'Solo', classId: 'gunner', teamName: 'Solo Squad' }));
+  let role = null;
+  const c = quiet(await new Client(url).joinOrCreate('dungeon', { name: 'Solo', classId: 'gunner', teamName: 'Solo Squad', instance: 'coolant_works' }));
+  c.onMessage('role', (m) => { role = m; });
   const room = matchMaker.getLocalRoomById(c.roomId);
+  assert.equal(room.instance.id, 'coolant_works', 'the chosen dungeon');
+  await until(() => role, 2000, 'role');
+  assert.equal(role.map, 'coolant_works', 'the client is told which map to build');
   const squad = room.world.players();
   assert.equal(squad.filter((e) => e.kind === 'player').length, 1);
   assert.equal(squad.filter((e) => e.kind === 'bot').length, 3, 'three bots fill the squad of four');
@@ -37,12 +42,12 @@ test('dungeon: one player is topped up with bots and the run starts at once', as
 });
 
 test('bot run: spectate-only, hidden from matchmaking, and the room list shows which boss it is on', async () => {
-  const { roomId } = await botRun('raid', { stepsPerTick: 20 });
+  const { roomId } = await botRun('dungeon', { stepsPerTick: 40, instance: 'vault' });
   assert.ok(roomId);
   const room = matchMaker.getLocalRoomById(roomId);
   assert.equal(room.world.matchState, 'live', 'a bot run starts by itself');
   await assert.rejects(new Client(url).joinById(roomId, { name: 'Gatecrasher' }), 'players cannot join a bot run');
-  const c = quiet(await new Client(url).joinOrCreate('raid', { name: 'Other', teamName: room.teamName }));
+  const c = quiet(await new Client(url).joinOrCreate('dungeon', { name: 'Other', teamName: room.teamName, instance: 'vault' }));
   assert.notEqual(c.roomId, roomId, 'matchmaking never puts a player in a bot run');
   await c.leave();
   const spec = quiet(await new Client(url).joinById(roomId, { spectator: true }));
@@ -55,9 +60,10 @@ test('bot run: spectate-only, hidden from matchmaking, and the room list shows w
   assert.ok(listed, 'bot run listed');
   assert.equal(listed.botOnly, true);
   assert.equal(listed.progress.length, 1);
-  assert.equal(listed.progress[0].totalBosses, 2);
-  assert.ok(['Foreman Vex', 'Dock Warden'].includes(listed.progress[0].boss));
-  await until(() => room.raid.bossIndex >= 1 || room.raid.cleared, 20000, 'bots kill the first boss');
+  assert.equal(listed.progress[0].totalBosses, 3);
+  assert.equal(listed.progress[0].boss, 'Dock Warden', 'first up: Dock Warden, after the first hallway');
+  assert.match(listed.progress[0].stage, /Hallway 1|boss/);
+  await until(() => room.raid.bossTimes.length >= 1 || room.raid.cleared, 30000, 'bots kill the first boss');
   const later = (await roomsApi()).find((r) => r.roomId === roomId);
   if (later) assert.ok(later.progress[0].bossNumber >= 2 || later.progress[0].cleared, 'progress moves on to the next boss');
   await spec.leave();
@@ -71,6 +77,7 @@ test('dungeon race: players split across the two squads, bots fill both, the cou
   const players = room.world.players().filter((e) => e.kind === 'player');
   assert.deepEqual(players.map((p) => p.team).sort(), [2, 3], 'one player per squad');
   for (const team of [2, 3]) assert.equal(room.world.players().filter((e) => e.team === team).length, 4);
+  assert.equal(room.map.id, 'vault_race', 'two wings of the default dungeon');
   assert.equal(room.race.describe().state, 'countdown');
   await until(() => room.world.matchState === 'live', 8000, 'race starts');
   const listed = (await roomsApi()).find((r) => r.roomId === room.roomId);
@@ -85,12 +92,36 @@ test('bot race: runs to a winner and ends the match', async () => {
   const spec = quiet(await new Client(url).joinById(roomId, { spectator: true }));
   let end = null;
   spec.onMessage('match_end', (m) => { end = m; });
-  await until(() => end, 30000, 'race end');
+  await until(() => end, 60000, 'race end');
   assert.equal(end.state, 'ended');
   assert.ok(end.race && end.race.winner, 'the winner is named');
   assert.equal(end.winnerName, end.race.winner);
   assert.equal(end.race.raids.length, 2);
   await spec.leave();
+});
+
+test('raid: a player joins a group of ten and the raid starts; the spectate list shows the floor and boss', async () => {
+  const c = quiet(await new Client(url).joinOrCreate('raid', { name: 'Raider', classId: 'medic', teamName: 'Night Raid' }));
+  const room = matchMaker.getLocalRoomById(c.roomId);
+  const group = room.world.players();
+  assert.equal(group.length, 10, 'bots fill the group to ten');
+  assert.equal(group.filter((e) => e.kind === 'player').length, 1);
+  assert.equal(group.filter((e) => e.classId === 'juggernaut').length, 2, 'two tanks');
+  assert.equal(group.filter((e) => e.classId === 'medic').length, 3, 'three healers, the player among them');
+  assert.equal(room.world.matchState, 'live');
+  const listed = (await roomsApi()).find((r) => r.roomId === room.roomId);
+  assert.equal(listed.kind, 'raid');
+  assert.equal(listed.progress[0].totalBosses, 9);
+  assert.match(listed.title, /Raid: Helix Spire/);
+  await c.leave();
+});
+
+test('bot raid: spectate-only, and the bots make progress through the spire', async () => {
+  const { roomId } = await botRun('raid', { stepsPerTick: 200 });
+  const room = matchMaker.getLocalRoomById(roomId);
+  assert.equal(room.botCount(), 10);
+  await assert.rejects(new Client(url).joinById(roomId, { name: 'Gatecrasher' }), 'players cannot join a bot raid');
+  await until(() => room.raid.bossTimes.length >= 1, 60000, 'the bot raid kills its first boss');
 });
 
 test('hub: players walk the concourse and abilities are refused', async () => {
@@ -134,11 +165,11 @@ test('bot PvP match and bot open world: private, populated, and on the live obse
   assert.ok(page.includes('bot contractors'));
 });
 
-test('showcase keeps a bot dungeon run, a bot race, a bot PvP match and a bot open world going', async () => {
+test('showcase keeps a bot dungeon run, a bot race, a bot raid, a bot PvP match and a bot open world going', async () => {
   const s2 = await createGameServer({ port: 0, fastForward: true, showcase: true });
   try {
     const api = () => fetch(`http://localhost:${s2.port}/api/rooms`).then((r) => r.json()).then((j) => j.rooms);
-    await until(async () => { const r = await api(); return ['raid', 'race', 'pvp', 'world'].every((k) => r.some((x) => x.showcase === k)); }, 5000, 'showcase rooms');
+    await until(async () => { const r = await api(); return ['dungeon', 'race', 'raid', 'pvp', 'world'].every((k) => r.some((x) => x.showcase === k)); }, 5000, 'showcase rooms');
   } finally {
     await s2.close();
   }

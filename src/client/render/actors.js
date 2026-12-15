@@ -1,4 +1,5 @@
 // Actor views: one per entity. Owns the rig, the animation mixer and the clip state machine.
+import { MOBS } from '../../shared/archetypes.js';
 import * as THREE from 'three';
 import { buildRig, getPlaceholderClip, clipNamesFor } from './rigs.js';
 import { VARIANTS, COSMETICS } from '../../shared/unlocks.js';
@@ -42,7 +43,7 @@ const ONE_SHOT = new Set(['attack', 'cast', 'hit', 'die', 'mobility']);
 
 export function rigTypeFor(e) {
   if (kindOf(e) === 'boss') return 'mech';
-  if (kindOf(e) === 'mob') return e.ar === 'strider' ? 'quadruped' : 'humanoid';
+  if (kindOf(e) === 'mob') return MOBS[e.ar] && MOBS[e.ar].kind === 'quadruped' ? 'quadruped' : 'humanoid';
   return 'humanoid';
 }
 

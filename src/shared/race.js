@@ -1,19 +1,20 @@
-// Dungeon Race: two squads in one instance, each in its own wing of the vault with its own copy of the
-// boss chain. After a countdown both squads start together; the first squad to clear every boss wins
-// and the match ends. Each squad's run is an ordinary RaidController scoped to that squad's team.
-import { RaidController, RAID_BOSSES, RAID_RULES } from './raid.js';
+// Dungeon Race: two squads in one instance, each in its own wing with its own copy of the dungeon. After a
+// countdown both squads start together; the first squad to clear the whole dungeon wins and the match ends.
+// Each squad's run is an ordinary InstanceRun scoped to that squad's team and wing.
+import { InstanceRun } from './instance.js';
 import { round2 } from './geometry.js';
 
 export const RACE_COUNTDOWN = 5;
 
 export class DungeonRace {
-  constructor({ squads, leaderboard = null, bosses = RAID_BOSSES, rules = RAID_RULES, countdown = RACE_COUNTDOWN } = {}) {
-    this.squadDefs = squads; // [{ team, teamName, bossAt }]
+  // squads: [{ team, teamName, stages }] (stages: that squad's wing from the race map)
+  constructor({ instance, squads, leaderboard = null, countdown = RACE_COUNTDOWN, combatRespawn = 15 } = {}) {
+    this.instance = instance;
+    this.squadDefs = squads;
     this.leaderboard = leaderboard;
-    this.bosses = bosses;
-    this.rules = rules;
     this.countdownTotal = countdown;
     this.countdown = countdown;
+    this.combatRespawn = combatRespawn;
     this.counting = false;
     this.started = false;
     this.winner = null; // { team, teamName, clearTime }
@@ -24,10 +25,10 @@ export class DungeonRace {
     this.w = w;
     w.matchState = 'waiting';
     for (const s of this.squadDefs) {
-      const raid = new RaidController({ bosses: this.bosses, rules: this.rules, team: s.team, teamName: s.teamName, bossAt: s.bossAt, leaderboard: this.leaderboard, ownsMatch: false });
-      raid.onClear = (r) => this.onSquadClear(w, r);
+      const run = new InstanceRun({ instance: this.instance, stages: s.stages, team: s.team, teamName: s.teamName, leaderboard: this.leaderboard, ownsMatch: false, combatRespawn: this.combatRespawn });
+      run.onClear = (r) => this.onSquadClear(w, r);
       w.teamNames[s.team] = s.teamName;
-      this.raids.push(raid);
+      this.raids.push(run);
     }
     for (const r of this.raids) w.addController(r);
   }
@@ -53,21 +54,19 @@ export class DungeonRace {
     w.log.add('race_start', w.time, { squads: this.raids.map((r) => r.teamName) });
   }
 
-  onSquadClear(w, raid) {
+  onSquadClear(w, run) {
     if (this.winner) return;
-    this.winner = { team: raid.team, teamName: raid.teamName, clearTime: raid.clearTime };
-    w.winner = raid.team;
-    const others = this.raids.filter((r) => r !== raid).map((r) => ({ team: r.teamName, bossesDown: r.bossIndex }));
-    w.log.add('race_won', w.time, { squad: raid.team, team: raid.teamName, clearTime: round2(raid.clearTime), others });
+    this.winner = { team: run.team, teamName: run.teamName, clearTime: run.clearTime };
+    w.winner = run.team;
+    const others = this.raids.filter((r) => r !== run).map((r) => ({ team: r.teamName, bossesDown: r.bossTimes.length }));
+    w.log.add('race_won', w.time, { squad: run.team, team: run.teamName, clearTime: round2(run.clearTime), others });
     w.matchState = 'ended';
   }
-
-  // Bots of every squad stay out of the fight until the start, then their own raid steers them.
-  objectiveFor() { return null; }
 
   describe() {
     return {
       kind: 'race',
+      instance: this.instance.id, instanceName: this.instance.name,
       state: this.winner ? 'won' : this.started ? 'running' : this.counting ? 'countdown' : 'waiting',
       countdown: this.counting ? round2(Math.max(0, this.countdown)) : 0,
       squads: this.raids.map((r) => ({ squad: r.team, team: r.teamName })),

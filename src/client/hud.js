@@ -2,6 +2,8 @@
 // objective and quest tracker on the right, chat at the bottom. UT-style scoreboard and announcer.
 import { CLASSES, buildAbilities } from '../shared/classes.js';
 import { TEAM_NAMES } from '../shared/teams.js';
+import { ARCHETYPE_LABEL } from '../shared/encounters.js';
+import { progressText } from '../shared/progress.js';
 
 const $ = (id) => document.getElementById(id);
 export const HOTBAR_KEYS = ['1', '2', '3', '4', '5', '6', 'Q'];
@@ -90,19 +92,25 @@ export class Hud {
       if (ctl.points && ctl.points.length) lines.push(ctl.points.map((p) => `${p.id}: ${p.owner === null ? 'neutral' : TEAM_NAMES[p.owner]}`).join(' | '));
       if (snap.flags && Object.keys(snap.flags).length) lines.push(Object.entries(snap.flags).map(([t, f]) => `Flag ${TEAM_NAMES[t]}: ${f.c ? 'carried' : f.d ? 'dropped' : 'home'}`).join(' | '));
       lines.push(`Time ${fmtTime(ctl.matchTime)} / ${fmtTime(ctl.timeLimit)}`);
-    } else if (ctl.kind === 'raid') {
-      lines.push(`<b>${race ? 'Dungeon Race' : 'Dungeon'}: ${esc(ctl.team)}</b>`);
+    } else if (ctl.kind === 'instance') {
+      lines.push(`<b>${race ? 'Dungeon Race' : ctl.instanceKind === 'raid' ? 'Raid' : 'Dungeon'}: ${esc(ctl.instanceName)}</b>`);
+      lines.push(esc(ctl.team));
       if (ctl.cleared) lines.push(`Cleared in ${fmtTime(ctl.clearTime)}`);
-      else {
-        lines.push(`Boss ${ctl.bossNumber}/${ctl.totalBosses}: ${esc(ctl.boss || 'none')} ${ctl.phase ? `&middot; Phase ${ctl.phase}` : ''}`);
-        lines.push(`HP ${Math.round((ctl.hpFraction || 0) * 100)}% &middot; Bosses down ${ctl.bossesDown}/${ctl.totalBosses}`);
+      else if (!ctl.engaged) {
+        lines.push(ctl.stage && ctl.stage !== 'boss' ? `Clear ${esc(ctl.stage)}: ${ctl.trashLeft} left` : `Move up to ${esc(ctl.boss)}`);
+        lines.push(`<span class="muted">Next: boss ${ctl.bossNumber}/${ctl.totalBosses} ${esc(ctl.boss)} (${esc(ARCHETYPE_LABEL[ctl.archetype] || '')})</span>`);
+      } else {
+        lines.push(`Boss ${ctl.bossNumber}/${ctl.totalBosses}: ${esc(ctl.boss)} &middot; ${esc(ARCHETYPE_LABEL[ctl.archetype] || '')}`);
+        lines.push(`Phase ${ctl.phase}${ctl.section ? ` &middot; ${esc(ctl.section)}` : ''} &middot; HP ${Math.round((ctl.hpFraction || 0) * 100)}%${ctl.shielded ? ' &middot; shielded' : ''}${ctl.enraged ? ' &middot; <b>ENRAGED</b>' : ''}`);
+        lines.push(`Fight ${fmtTime(ctl.fightTime)}${ctl.enrageAt ? ` / enrage ${fmtTime(ctl.enrageAt)}` : ''}${ctl.adds ? ` &middot; adds ${ctl.adds}` : ''}`);
+        if (ctl.split) lines.push(`Split: ${ctl.split.map((x) => `${x.side} ${x.alive ? `${Math.round(x.hp * 100)}%` : 'down'}`).join(' / ')}${view.myGroup ? ` &middot; <b>you: ${esc(view.myGroup)}</b>` : ''}`);
       }
-      lines.push(`Attempt ${ctl.attempt} &middot; Wipes ${ctl.wipes} &middot; ${fmtTime(ctl.raidTime)}`);
+      lines.push(`Bosses down ${ctl.bossesDown}/${ctl.totalBosses} &middot; Wipes ${ctl.wipes} &middot; ${fmtTime(ctl.raidTime)}`);
       if (race) {
         lines.push(`<span class="muted">${esc(raceText(race))}</span>`);
         for (const r of view.raids || []) {
           if (r.squad === ctl.squad) continue;
-          lines.push(`vs ${esc(r.team)}: ${r.cleared ? 'cleared' : `boss ${r.bossNumber}/${r.totalBosses} &middot; ${Math.round((r.hpFraction || 0) * 100)}%`}`);
+          lines.push(`vs ${esc(progressText(r))}`);
         }
       }
     } else if (ctl.kind === 'zone') {

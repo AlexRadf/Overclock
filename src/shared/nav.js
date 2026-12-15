@@ -15,16 +15,38 @@ export class NavGrid {
     this.bounds = map.bounds;
     this.walls = inflate(map.walls || [], INFLATE);
     this.n = Math.ceil((this.bounds * 2) / CELL);
-    this.blocked = new Uint8Array(this.n * this.n);
-    for (let i = 0; i < this.n; i++) {
-      for (let j = 0; j < this.n; j++) {
+    const n = this.n;
+    this.blocked = new Uint8Array(n * n);
+    // Edge of the world, then each wall rasterised over just the cells it covers (fast on raid-sized maps).
+    const edge = this.bounds - INFLATE;
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
         const { x, z } = this.center(i, j);
-        const edge = this.bounds - INFLATE;
-        let b = Math.abs(x) > edge || Math.abs(z) > edge;
-        for (const w of this.walls) if (x >= w.minX && x <= w.maxX && z >= w.minZ && z <= w.maxZ) { b = true; break; }
-        this.blocked[i * this.n + j] = b ? 1 : 0;
+        if (Math.abs(x) > edge || Math.abs(z) > edge) this.blocked[i * n + j] = 1;
       }
     }
+    // Instance maps list their rooms; everything outside them is solid, so a failed search cannot flood
+    // the empty space around the instance.
+    if (map.walkable) {
+      const open = new Uint8Array(n * n);
+      for (const r of map.walkable) {
+        const i0 = Math.max(0, Math.ceil((r.minX + this.bounds) / CELL - 0.5)), i1 = Math.min(n - 1, Math.floor((r.maxX + this.bounds) / CELL - 0.5));
+        const j0 = Math.max(0, Math.ceil((r.minZ + this.bounds) / CELL - 0.5)), j1 = Math.min(n - 1, Math.floor((r.maxZ + this.bounds) / CELL - 0.5));
+        for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) open[i * n + j] = 1;
+      }
+      for (let k = 0; k < n * n; k++) if (!open[k]) this.blocked[k] = 1;
+    }
+    for (const w of this.walls) {
+      const i0 = Math.max(0, Math.ceil((w.minX + this.bounds) / CELL - 0.5)), i1 = Math.min(n - 1, Math.floor((w.maxX + this.bounds) / CELL - 0.5));
+      const j0 = Math.max(0, Math.ceil((w.minZ + this.bounds) / CELL - 0.5)), j1 = Math.min(n - 1, Math.floor((w.maxZ + this.bounds) / CELL - 0.5));
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) this.blocked[i * n + j] = 1;
+    }
+    // Search buffers, reused by every path query; `stamp` marks which entries belong to the current search.
+    this.g = new Float32Array(n * n);
+    this.from = new Int32Array(n * n);
+    this.seen = new Uint32Array(n * n);
+    this.done = new Uint32Array(n * n);
+    this.stamp = 0;
   }
 
   center(i, j) { return { x: -this.bounds + (i + 0.5) * CELL, z: -this.bounds + (j + 0.5) * CELL }; }
@@ -34,6 +56,9 @@ export class NavGrid {
     const j = Math.min(this.n - 1, Math.max(0, Math.floor((z + this.bounds) / CELL)));
     return [i, j];
   }
+
+  // Whether (x, z) is on open, walkable ground.
+  open(x, z) { const [i, j] = this.cellOf(x, z); return !this.blocked[i * this.n + j]; }
 
   // The nearest open cell to (x, z), searching outward in rings.
   openCellNear(x, z) {
@@ -63,43 +88,38 @@ export class NavGrid {
     const [si, sj] = this.openCellNear(ax, az);
     const [gi, gj] = this.openCellNear(bx, bz);
     const start = si * n + sj, goal = gi * n + gj;
-    const g = new Float32Array(n * n).fill(Infinity);
-    const from = new Int32Array(n * n).fill(-1);
-    const closed = new Uint8Array(n * n);
-    const open = [start];
-    const f = new Float32Array(n * n).fill(Infinity);
-    g[start] = 0;
-    f[start] = Math.hypot(gi - si, gj - sj);
-    const dirs = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]];
-    while (open.length) {
-      let bi = 0;
-      for (let k = 1; k < open.length; k++) if (f[open[k]] < f[open[bi]]) bi = k;
-      const cur = open[bi];
-      open[bi] = open[open.length - 1];
-      open.pop();
-      if (cur === goal) break;
-      if (closed[cur]) continue;
-      closed[cur] = 1;
+    const stamp = ++this.stamp;
+    const { g, from, seen, done } = this;
+    const heap = new MinHeap();
+    seen[start] = stamp; g[start] = 0; from[start] = -1;
+    heap.push(start, Math.hypot(gi - si, gj - sj));
+    const dirs = DIRS;
+    let found = start === goal;
+    while (heap.size && !found) {
+      const cur = heap.pop();
+      if (done[cur] === stamp) continue;
+      done[cur] = stamp;
+      if (cur === goal) { found = true; break; }
       const ci = Math.floor(cur / n), cj = cur % n;
       for (const [di, dj, cost] of dirs) {
         const ni = ci + di, nj = cj + dj;
         if (ni < 0 || nj < 0 || ni >= n || nj >= n) continue;
         const nk = ni * n + nj;
-        if (this.blocked[nk] || closed[nk]) continue;
+        if (this.blocked[nk] || done[nk] === stamp) continue;
         // No corner cutting past a blocked cell.
         if (di && dj && (this.blocked[ci * n + nj] || this.blocked[ni * n + cj])) continue;
         const ng = g[cur] + cost;
-        if (ng < g[nk]) {
+        if (seen[nk] !== stamp || ng < g[nk]) {
+          seen[nk] = stamp;
           g[nk] = ng;
-          f[nk] = ng + Math.hypot(gi - ni, gj - nj);
           from[nk] = cur;
-          open.push(nk);
+          heap.push(nk, ng + Math.hypot(gi - ni, gj - nj));
         }
       }
     }
-    if (from[goal] === -1 && goal !== start) return [];
+    if (!found) return [];
     const cells = [];
-    for (let k = goal; k !== -1 && k !== start; k = from[k]) cells.push(k);
+    for (let k = goal; k !== start && k !== -1; k = from[k]) cells.push(k);
     cells.reverse();
     const pts = cells.map((k) => this.center(Math.floor(k / n), k % n));
     pts.push({ x: bx, z: bz });
@@ -114,6 +134,44 @@ export class NavGrid {
       k = far + 1;
     }
     return out;
+  }
+}
+
+const DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]];
+
+// Binary min-heap of (cell, priority).
+class MinHeap {
+  constructor() { this.k = []; this.p = []; }
+  get size() { return this.k.length; }
+  push(key, pri) {
+    const k = this.k, p = this.p;
+    let i = k.length;
+    k.push(key); p.push(pri);
+    while (i > 0) {
+      const up = (i - 1) >> 1;
+      if (p[up] <= pri) break;
+      k[i] = k[up]; p[i] = p[up]; i = up;
+    }
+    k[i] = key; p[i] = pri;
+  }
+  pop() {
+    const k = this.k, p = this.p;
+    const top = k[0];
+    const lk = k.pop(), lp = p.pop();
+    if (k.length) {
+      let i = 0;
+      const n = k.length;
+      for (;;) {
+        const l = 2 * i + 1, r = l + 1;
+        let m = i, mp = lp;
+        if (l < n && p[l] < mp) { m = l; mp = p[l]; }
+        if (r < n && p[r] < mp) { m = r; mp = p[r]; }
+        if (m === i) break;
+        k[i] = k[m]; p[i] = p[m]; i = m;
+      }
+      k[i] = lk; p[i] = lp;
+    }
+    return top;
   }
 }
 

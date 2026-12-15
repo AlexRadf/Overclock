@@ -66,6 +66,10 @@
   --oc-scene-dummy: #888888;
   --oc-scene-hazard: #ff3b3b;
   --oc-scene-boss-telegraph: #ff8a3b;
+  --oc-scene-mark: #c06bff;
+  --oc-scene-buster: #ffd23b;
+  --oc-scene-zone-warn: #ff9a2e;
+  --oc-scene-void: #2a0608;
   --oc-scene-telegraph: #ffffff;
 
   --oc-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;

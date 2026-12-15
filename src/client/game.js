@@ -11,6 +11,7 @@ import { TICK_DT } from '../shared/constants.js';
 import { MAPS, stationNear } from '../shared/maps.js';
 import { CLASSES } from '../shared/classes.js';
 import { TEAM_NAMES, isEnemy } from '../shared/teams.js';
+import { progressText } from '../shared/progress.js';
 import { DEFAULT_BINDS } from './profile.js';
 import { themeColor, teamColor } from './theme.js';
 
@@ -31,6 +32,7 @@ export class Game {
     this.input = new Input(canvas, () => this.getProfile().binds);
     this.actors = new Map();
     this.telegraphMeshes = new Map();
+    this.zoneMeshes = new Map();
     this.nameplates = new Map();
     this.inMatch = false;
     this.role = null;
@@ -140,11 +142,12 @@ export class Game {
   // Controllers in the latest snapshot: the main one for this viewer, the race (if any) and every squad's raid.
   controllers() {
     const all = (this.snap && this.snap.ctl) || [];
-    const raids = all.filter((c) => c.kind === 'raid');
+    const raids = all.filter((c) => c.kind === 'instance');
     const race = all.find((c) => c.kind === 'race') || null;
     const team = this.focusTeam();
     const ctl = raids.find((c) => c.squad === team) || raids[0] || all.find((c) => c.kind !== 'race') || race || null;
-    return { ctl, race, raids, team };
+    const me = this.me();
+    return { ctl, race, raids, team, myGroup: me && me.sg ? me.sg : null };
   }
 
   playerList() {
@@ -161,8 +164,7 @@ export class Game {
 
   async cutToTopTeam() {
     const { ctl } = this.controllers();
-    const bossId = ctl && ctl.bossId;
-    const key = bossId || 'raid_clear';
+    const key = ctl && ctl.instance ? `${ctl.instance}:${ctl.bossId && !ctl.cleared ? ctl.bossId : 'clear'}` : 'vault:clear';
     try {
       const res = await fetch(`/api/leaderboard?key=${encodeURIComponent(key)}`).then((r) => r.json());
       this.spec.lbTop = { key, top: res.top || [] };
@@ -290,6 +292,8 @@ export class Game {
     this.actors.clear();
     for (const m of this.telegraphMeshes.values()) this.scene.remove(m);
     this.telegraphMeshes.clear();
+    for (const m of this.zoneMeshes.values()) this.scene.remove(m);
+    this.zoneMeshes.clear();
     for (const el of this.nameplates.values()) el.remove();
     this.nameplates.clear();
     for (const el of this.stationTags.values()) el.remove();
@@ -323,6 +327,7 @@ export class Game {
     const me = this.me();
     if (me && this.predictor) this.predictor.reconcile(me);
     this.syncTelegraphs(snap.tel);
+    this.syncZones(snap.zones);
     for (const [id, h] of this.heat) { const n = h * 0.97; if (n < 0.05 || !this.ents.has(id)) this.heat.delete(id); else this.heat.set(id, n); }
     for (const ev of snap.ev || []) this.onEvent(ev);
     if (me) {
@@ -378,8 +383,20 @@ export class Game {
       this.hud.announce(mine ? 'Boss Down' : `${ev.team}: Boss Down`, mine ? 'big' : '');
     } else if (ev.type === 'wipe') {
       this.hud.announce(mine ? 'Control Lost' : `${ev.team} Wiped`, mine ? 'big' : '');
-    } else if (ev.type === 'raid_clear') {
+    } else if (ev.type === 'instance_clear') {
       if (mine) this.hud.announce('Sector Cleared', 'big');
+    } else if (ev.type === 'collapse') {
+      if (mine) this.hud.announce(`Platform ${ev.platform} is collapsing: move!`, 'big');
+    } else if (ev.type === 'split') {
+      if (mine) this.hud.announce(me && me.sg ? `Split! Your group: ${me.sg}` : 'The raid splits', 'big');
+    } else if (ev.type === 'split_revive') {
+      if (mine) this.hud.announce(`The ${ev.side} proxy stood back up`, '');
+    } else if (ev.type === 'split_done') {
+      if (mine) this.hud.announce('The Chairman is exposed', 'big');
+    } else if (ev.type === 'adds') {
+      if (mine) this.hud.announce('Adds incoming: the boss is shielded', '');
+    } else if (ev.type === 'enrage') {
+      if (mine) this.hud.announce('ENRAGE', 'big');
     } else if (ev.type === 'race_countdown') {
       this.hud.announce(`Race starts in ${ev.seconds}`, 'big');
     } else if (ev.type === 'race_start') {
@@ -397,7 +414,7 @@ export class Game {
       seen.add(t.id);
       let m = this.telegraphMeshes.get(t.id);
       if (!m) {
-        const color = t.kind === 'cast' ? (teamColor(t.team) ?? themeColor('scene-telegraph')) : t.kind === 'hazard' ? themeColor('scene-hazard') : t.kind === 'boss' ? themeColor('scene-boss-telegraph') : themeColor('scene-telegraph');
+        const color = t.kind === 'cast' ? (teamColor(t.team) ?? themeColor('scene-telegraph')) : t.kind === 'hazard' ? themeColor('scene-hazard') : t.kind === 'boss' ? themeColor('scene-boss-telegraph') : t.kind === 'mark' ? themeColor('scene-mark') : t.kind === 'buster' ? themeColor('scene-buster') : themeColor('scene-telegraph');
         const geo = new THREE.RingGeometry(Math.max(0.1, t.r - 0.25), t.r, 40);
         geo.rotateX(-Math.PI / 2);
         m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
@@ -405,12 +422,35 @@ export class Game {
         this.scene.add(m);
         this.telegraphMeshes.set(t.id, m);
       }
+      m.position.set(t.x, 0.06, t.z); // marks and tank busters follow their target
       const k = 1 - Math.max(0, t.rem) / Math.max(0.001, t.total);
       m.material.opacity = 0.25 + 0.5 * k;
       m.scale.set(1 + (1 - k) * 0.02, 1, 1 + (1 - k) * 0.02);
     }
     for (const [id, m] of this.telegraphMeshes) {
       if (!seen.has(id)) { this.scene.remove(m); m.geometry.dispose(); m.material.dispose(); this.telegraphMeshes.delete(id); }
+    }
+  }
+
+  // Floor zones: a platform about to collapse pulses orange; a void (fallen floor, crack) is dark red.
+  syncZones(list) {
+    const seen = new Set();
+    for (const z of list || []) {
+      seen.add(z.id);
+      let m = this.zoneMeshes.get(z.id);
+      if (!m) {
+        const geo = new THREE.PlaneGeometry(z.x1 - z.x0, z.z1 - z.z0);
+        geo.rotateX(-Math.PI / 2);
+        m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: themeColor('scene-zone-warn'), transparent: true, opacity: 0.35, depthWrite: false }));
+        m.position.set((z.x0 + z.x1) / 2, 0.05, (z.z0 + z.z1) / 2);
+        this.scene.add(m);
+        this.zoneMeshes.set(z.id, m);
+      }
+      if (z.s === 'void') { m.material.color.set(themeColor('scene-void')); m.material.opacity = 0.85; }
+      else m.material.opacity = 0.2 + 0.3 * Math.abs(Math.sin(performance.now() / 150));
+    }
+    for (const [id, m] of this.zoneMeshes) {
+      if (!seen.has(id)) { this.scene.remove(m); m.geometry.dispose(); m.material.dispose(); this.zoneMeshes.delete(id); }
     }
   }
 
@@ -631,14 +671,10 @@ export class Game {
   setSpectatorShowNameplates(v) { this.spectatorShowNameplates = v; }
 }
 
-// One line of a squad's dungeon run: which boss it is on, the phase and the boss's health.
+// One line of a squad's run: where it is, the boss, phase, section, health, adds, split and wipes.
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export function squadLine(r) {
-  if (r.cleared) return `${esc(r.team)}: cleared in ${fmtTime(r.clearTime)}`;
-  const wipes = r.wipes ? ` &middot; ${r.wipes} wipe${r.wipes > 1 ? 's' : ''}` : '';
-  return `${esc(r.team)}: boss ${r.bossNumber}/${r.totalBosses} ${esc(r.boss)} &middot; phase ${r.phase} &middot; ${Math.round((r.hpFraction || 0) * 100)}%${wipes}`;
-}
+export function squadLine(r) { return esc(progressText(r)); }
 
 export function raceStatus(race) {
   if (race.state === 'countdown') return `Race starts in ${Math.ceil(race.countdown)}`;
@@ -649,9 +685,9 @@ export function raceStatus(race) {
 
 function matchInfo(map, ctl, race) {
   if (map && map.safe) return `<b>${esc(map.name)}</b> <span>safe zone</span>`;
-  if (race) return `<b>Dungeon Race</b> <span>${race.state === 'countdown' ? `starts in ${Math.ceil(race.countdown)}` : fmtTime(ctl && ctl.raidTime)}</span>`;
+  if (race) return `<b>Dungeon Race: ${esc(race.instanceName)}</b> <span>${race.state === 'countdown' ? `starts in ${Math.ceil(race.countdown)}` : fmtTime(ctl && ctl.raidTime)}</span>`;
   if (ctl && ctl.kind === 'mode') return `<b>${ctl.modeName}</b> <span>${fmtTime(ctl.matchTime)}</span>`;
-  if (ctl && ctl.kind === 'raid') return `<b>Dungeon</b> <span>${fmtTime(ctl.raidTime)}</span>`;
+  if (ctl && ctl.kind === 'instance') return `<b>${ctl.instanceKind === 'raid' ? 'Raid' : 'Dungeon'}: ${esc(ctl.instanceName)}</b> <span>${fmtTime(ctl.raidTime)}</span>`;
   return `<b>${map ? map.name : ''}</b>`;
 }
 

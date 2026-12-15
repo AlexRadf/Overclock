@@ -10,7 +10,9 @@ import { CLASSES, CLASS_IDS } from '../shared/classes.js';
 import { availableTalents, availableVariants, availableCosmetics, resolveLoadout, GEAR, VARIANTS, COSMETICS, unlockGear } from '../shared/unlocks.js';
 import { setVolume } from './audio.js';
 import { keyLabel } from './hud.js';
-import { RAID_BOSSES } from '../shared/raid.js';
+import { INSTANCES, bossesOf } from '../shared/instances.js';
+import { ARCHETYPE_LABEL } from '../shared/encounters.js';
+import { progressText, fmtTime } from '../shared/progress.js';
 import { MODES } from '../shared/modes.js';
 import { exerciseClips } from './render/actors.js';
 
@@ -72,11 +74,12 @@ function renderLoadoutSelects() {
 function renderQueues() {
   const items = [
     ...Object.values(MODES).map((m) => ({ kind: 'pvp', mode: m.id, title: m.name, sub: `PvP &middot; 2&ndash;8 players, bots fill slots &middot; respawn 3s` })),
-    { kind: 'raid', title: 'Dungeon: Vault Chamber', sub: `PvE &middot; your squad of up to 5, bots fill to 4 &middot; ${RAID_BOSSES.length} bosses &middot; clear time on the leaderboard` },
-    { kind: 'race', title: 'Dungeon Race', sub: 'Two squads race the same bosses in mirrored wings &middot; bots fill both &middot; first full clear wins' },
+    ...Object.values(INSTANCES).filter((d) => d.kind === 'dungeon').map((d) => ({ kind: 'dungeon', instance: d.id, title: `Dungeon: ${d.name}`, sub: `PvE &middot; squad of up to ${d.max}, bots fill to ${d.size} &middot; hallways of trash, ${bossesOf(d).length} bosses (${bossesOf(d).map((b) => ARCHETYPE_LABEL[b.archetype].toLowerCase()).join(', ')})` })),
+    ...Object.values(INSTANCES).filter((d) => d.kind === 'dungeon').map((d) => ({ kind: 'race', instance: d.id, title: `Dungeon Race: ${d.name}`, sub: 'Two squads race the same dungeon in mirrored wings &middot; bots fill both &middot; first full clear wins' })),
+    ...Object.values(INSTANCES).filter((d) => d.kind === 'raid').map((d) => ({ kind: 'raid', instance: d.id, title: `Raid: ${d.name}`, sub: `${d.size} contractors, bots fill the group &middot; ${bossesOf(d).length} bosses, about 8 minutes each, a 12-minute final boss &middot; ${esc(d.blurb)}` })),
     { kind: 'world', title: 'Open World: Sump Yard', sub: 'PvE zone &middot; 2 monster spawns &middot; aggro, leash, respawn &middot; also through the concourse gate' },
   ];
-  $('queue-list').innerHTML = items.map((it, i) => `<div class="item ${lastQueue.kind === it.kind && lastQueue.mode === it.mode ? 'selected' : ''}" data-q="${i}"><div>${it.title}<small>${it.sub}</small></div><span class="badge">Queue</span></div>`).join('');
+  $('queue-list').innerHTML = items.map((it, i) => `<div class="item ${lastQueue.kind === it.kind && lastQueue.mode === it.mode && lastQueue.instance === it.instance ? 'selected' : ''}" data-q="${i}"><div>${it.title}<small>${it.sub}</small></div><span class="badge">Queue</span></div>`).join('');
   $('queue-list').dataset.items = JSON.stringify(items);
 }
 
@@ -111,15 +114,16 @@ function commonJoin() {
 }
 
 async function deploy(override = null) {
-  const { kind, mode } = override || lastQueue;
+  const { kind, mode, instance } = override || lastQueue;
   $('hub-msg').textContent = 'Deploying...';
   const common = commonJoin();
   inHub = false;
   try {
     await enterSession(async (n) => {
       if (kind === 'pvp') return n.joinOrCreate('pvp', { ...common, mode });
-      if (kind === 'raid') return n.joinOrCreate('raid', { ...common, teamName: $('squad-name').value || 'Squad Alpha' });
-      if (kind === 'race') return n.joinOrCreate('race', { ...common, teamName: $('squad-name').value || 'Contract Party' });
+      if (kind === 'dungeon') return n.joinOrCreate('dungeon', { ...common, instance, teamName: $('squad-name').value || 'Squad Alpha' });
+      if (kind === 'race') return n.joinOrCreate('race', { ...common, instance, teamName: $('squad-name').value || 'Contract Party' });
+      if (kind === 'raid') return n.joinOrCreate('raid', { ...common, instance, teamName: $('squad-name').value || 'Raid Group' });
       return n.joinOrCreate('world', common);
     }, { role: 'player', mapKind: kind });
   } catch (err) {
@@ -194,10 +198,10 @@ async function enterSession(join, { role }) {
 let pendingRole = null;
 let pendingMap = null;
 
-const MAP_FOR_KIND = { raid: 'vault', race: 'vault_race', world: 'sump_yard', hub: 'hub', pvp: 'arena' };
+const MAP_FOR_KIND = { dungeon: 'vault', race: 'vault_race', raid: 'helix_spire', world: 'sump_yard', hub: 'hub', pvp: 'arena' };
 
 function onRole(m) {
-  const mapId = MAP_FOR_KIND[m.kind] || 'arena';
+  const mapId = m.map || MAP_FOR_KIND[m.kind] || 'arena';
   if (m.role === 'player') {
     game.startSession({ net, role: m, mapId });
     game.setSpectatorBoard(false);
@@ -219,9 +223,11 @@ function onMatchEnd(m) {
   if (m.race) {
     const r = m.race;
     text = `<div>${esc(r.winner ? `${r.winner} won the race in ${r.clearTime.toFixed(1)}s` : 'Race ended')}</div>`
-      + r.raids.map((x) => `<div>${esc(x.team)}: ${x.cleared ? `cleared in ${x.clearTime.toFixed(1)}s` : `boss ${x.bossNumber}/${x.totalBosses} (${x.boss})`} &middot; wipes ${x.wipes}</div>`).join('');
+      + r.raids.map((x) => `<div>${esc(progressText(x))}</div>`).join('');
   } else if (m.raid) {
-    text = `<div>${esc(m.raid.team)}: ${m.raid.clearTime != null ? `cleared in ${m.raid.clearTime.toFixed(1)}s` : 'instance ended'}</div><div>Wipes: ${m.raid.wipes} &middot; Attempts: ${m.raid.attempt}</div>`;
+    const x = m.raid;
+    text = `<div>${esc(x.team)}: ${x.cleared ? `cleared ${esc(x.instanceName)} in ${fmtTime(x.clearTime)}` : 'instance ended'} &middot; wipes ${x.wipes}</div>`
+      + (x.bossTimes || []).map((b) => `<div>${esc(b.name)}: ${fmtTime(b.fightTime)}${b.attempts > 1 ? ` (${b.attempts} pulls)` : ''}</div>`).join('');
   } else {
     text = `<div>Winner: ${m.winnerName || 'Draw'}</div><div>Score ${scores}</div>`;
   }
@@ -248,12 +254,9 @@ function leaveToMenu() {
 }
 
 // ---------- Spectate ----------
-const KIND_LABEL = { pvp: 'PvP', raid: 'Dungeon', race: 'Dungeon Race', world: 'Open World' };
+const KIND_LABEL = { pvp: 'PvP', dungeon: 'Dungeon', race: 'Dungeon Race', raid: 'Raid', world: 'Open World' };
 
-function progressLine(p) {
-  if (p.cleared) return `${esc(p.team)}: cleared`;
-  return `${esc(p.team)}: boss ${p.bossNumber}/${p.totalBosses} ${esc(p.boss)} &middot; phase ${p.phase} &middot; ${Math.round((p.hpFraction || 0) * 100)}% &middot; ${p.alive}/${p.members} up${p.wipes ? ` &middot; ${p.wipes} wipe(s)` : ''}`;
-}
+const progressLine = (p) => esc(progressText(p));
 
 async function refreshRooms() {
   const list = $('room-list');
@@ -354,7 +357,7 @@ function boot() {
     if (q) {
       const items = JSON.parse($('queue-list').dataset.items);
       const it = items[Number(q.dataset.q)];
-      lastQueue = { kind: it.kind, mode: it.mode || null };
+      lastQueue = { kind: it.kind, mode: it.mode || null, instance: it.instance || null };
       profile.lastMode = it.mode || it.kind;
       persist();
       renderQueues();
@@ -372,6 +375,7 @@ function boot() {
   $('deploy').addEventListener('click', () => deploy());
   $('hub-close').addEventListener('click', () => { if (!closeStation()) showScreen('screen-main'); });
   $('rooms-refresh').addEventListener('click', refreshRooms);
+  $('watch-bot-dungeon').addEventListener('click', () => watchBotRun('dungeon'));
   $('watch-bot-raid').addEventListener('click', () => watchBotRun('raid'));
   $('watch-bot-race').addEventListener('click', () => watchBotRun('race'));
   $('watch-bot-pvp').addEventListener('click', () => watchBotRun('pvp'));

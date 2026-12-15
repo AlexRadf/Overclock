@@ -28,6 +28,8 @@ export class World {
     this.nextTelegraph = 1;
     this.entities = new Map();
     this.telegraphs = [];
+    this.zones = []; // floor zones: collapsing platforms and cracks (warn, then void)
+    this.nextZone = 1;
     this.controllers = [];
     this.killFeed = [];
     this.matchState = 'live';
@@ -221,8 +223,11 @@ export class World {
     let vx = t.x - fx, vz = t.z - fz;
     const d = Math.hypot(vx, vz) || 1;
     vx /= d; vz /= d;
-    const nx = clamp(t.x + vx * amount, -this.bounds, this.bounds);
-    const nz = clamp(t.z + vz * amount, -this.bounds, this.bounds);
+    // Stop short of the first wall: a long shove used to tunnel through thin walls (instance hallways).
+    const tEnd = segmentWallT(t.x, t.z, t.x + vx * amount, t.z + vz * amount, this.walls);
+    const len = amount * Math.max(0, tEnd - 0.1);
+    const nx = clamp(t.x + vx * len, -this.bounds, this.bounds);
+    const nz = clamp(t.z + vz * len, -this.bounds, this.bounds);
     const p = resolveWalls(nx, nz, t.radius, this.walls);
     t.x = p.x; t.z = p.z;
   }
@@ -233,6 +238,8 @@ export class World {
     if (!t || !t.alive || t.invulnerable || t.returning) return 0;
     let amt = amount;
     if (src && src.buffMult) amt *= src.buffMult;
+    // Shielded bosses take less (adds alive), exposed ones take more.
+    if (t.damageTaken !== undefined && t.damageTaken !== 1) amt *= t.damageTaken;
     amt = Math.round(amt);
     let absorbed = 0;
     if (t.shield > 0) {
@@ -271,7 +278,7 @@ export class World {
     v.buffMult = 1;
     v.buffTimer = 0;
     if (v.kind === 'mob') v.respawnTimer = v.respawnTime;
-    else if (v.kind === 'player' || v.kind === 'bot') v.respawnTimer = RESPAWN_SECONDS;
+    else if (v.kind === 'player' || v.kind === 'bot') v.respawnTimer = this.respawnTimeFor(v);
     else v.respawnTimer = 0;
     if (src && src.id !== v.id && src.team !== v.team) src.kills++;
     const entry = { t: round2(this.time), killer: src ? src.name : 'Environment', victim: v.name, weapon: def ? def.name || def.id : '?', killerTeam: src ? src.team : null, victimTeam: v.team };
@@ -306,24 +313,89 @@ export class World {
       e.pendingClass = null;
       e.hp = e.maxHp;
     }
-    const pts = this.map.spawns[e.team] || this.map.spawns[Object.keys(this.map.spawns)[0]];
     const c = (this.spawnCursor[e.team] = (this.spawnCursor[e.team] || 0) + 1);
-    const p = pts[c % pts.length];
-    e.x = p.x; e.z = p.z;
+    const at = this.spawnPointFor(e, c);
+    if (at) { e.x = at.x; e.z = at.z; } else {
+      const pts = this.map.spawns[e.team] || this.map.spawns[Object.keys(this.map.spawns)[0]];
+      const p = pts[c % pts.length];
+      e.x = p.x; e.z = p.z;
+    }
     this.log.add('spawn', this.time, { id: e.id });
   }
 
   // Projects a telegraph (visual warning). Optional onResolve runs when it expires.
   addTelegraph(t) {
-    const tel = { id: this.nextTelegraph++, x: t.x, z: t.z, r: t.r, rem: t.rem, total: t.total || t.rem, kind: t.kind || 'cast', team: t.team, owner: t.owner || null, onResolve: t.onResolve || null };
+    const tel = { id: this.nextTelegraph++, x: t.x, z: t.z, r: t.r, rem: t.rem, total: t.total || t.rem, kind: t.kind || 'cast', team: t.team, owner: t.owner || null, follow: t.follow || null, squad: t.squad ?? null, onResolve: t.onResolve || null };
     this.telegraphs.push(tel);
     return tel;
   }
 
+  // A floor zone (rectangle). state 'warn' turns 'void' after rem seconds; a void hurts whoever stands in it
+  // (dps per second) and lasts `secs` seconds, or for good when secs is not given.
+  addZone(z) {
+    const zone = { id: this.nextZone++, minX: z.minX, maxX: z.maxX, minZ: z.minZ, maxZ: z.maxZ, state: z.state || 'warn', rem: z.rem ?? 0, secs: z.secs ?? null, dps: z.dps || 0, big: !!z.big, squad: z.squad ?? null, owner: z.owner || null, label: z.label || null };
+    this.zones.push(zone);
+    return zone;
+  }
+
+  zoneAt(x, z, states = ['void']) {
+    for (const zn of this.zones) if (states.includes(zn.state) && x >= zn.minX && x <= zn.maxX && z >= zn.minZ && z <= zn.maxZ) return zn;
+    return null;
+  }
+
+  stepZones(dt) {
+    for (let i = this.zones.length - 1; i >= 0; i--) {
+      const zn = this.zones[i];
+      if (zn.state === 'warn') {
+        zn.rem -= dt;
+        if (zn.rem <= 0) { zn.state = 'void'; this.log.add('zone_void', this.time, { id: zn.id, label: zn.label }); }
+        continue;
+      }
+      if (zn.secs !== null) {
+        zn.secs -= dt;
+        if (zn.secs <= 0) { this.zones.splice(i, 1); continue; }
+      }
+    }
+    for (const e of this.entities.values()) {
+      if (!e.alive || (e.kind !== 'player' && e.kind !== 'bot')) continue;
+      const zn = this.zoneAt(e.x, e.z);
+      if (zn && (zn.squad === null || zn.squad === e.team)) this.damage(null, e, zn.dps * dt, { id: 'void', name: zn.big ? 'The Fall' : 'Broken Floor' });
+    }
+  }
+
+  // Controller hooks. Instances keep the dead down longer during a boss fight and respawn them at the
+  // encounter's checkpoint; bots ask for a focus target (adds first) and a safe spot to retreat to.
+  respawnTimeFor(e) {
+    for (const c of this.controllers) if (c.respawnTimeFor) { const t = c.respawnTimeFor(this, e); if (t !== null && t !== undefined) return t; }
+    return RESPAWN_SECONDS;
+  }
+
+  spawnPointFor(e, n) {
+    for (const c of this.controllers) if (c.spawnPointFor) { const p = c.spawnPointFor(this, e, n); if (p) return p; }
+    return null;
+  }
+
+  focusFor(e) {
+    for (const c of this.controllers) if (c.focusFor) { const f = c.focusFor(this, e); if (f) return f; }
+    return null;
+  }
+
+  labelFor(e) {
+    for (const c of this.controllers) if (c.labelFor) { const l = c.labelFor(this, e); if (l) return l; }
+    return null;
+  }
+
+  safePointFor(e) {
+    for (const c of this.controllers) if (c.safePointFor) { const p = c.safePointFor(this, e); if (p) return p; }
+    return null;
+  }
+
+  // Nearest enemy worth fighting: never a sealed or untouchable boss, nor another squad's monsters.
   nearestEnemy(e, range) {
     let best = null, bd = range;
     for (const o of this.entities.values()) {
-      if (!o.alive || !isEnemy(e, o)) continue;
+      if (!o.alive || !isEnemy(e, o) || o.invulnerable) continue;
+      if (o.squad !== undefined && o.squad !== null && o.squad !== e.team) continue;
       const d = dist(e.x, e.z, o.x, o.z);
       if (d <= bd) { best = o; bd = d; }
     }
@@ -347,21 +419,24 @@ export class World {
     return null;
   }
 
-  // Stuck detection for bots and mobs: one that has tried to move for STUCK_WINDOW seconds but covered
-  // less than STUCK_DIST metres is flagged (e.stuck) and a 'stuck' event is logged once per episode.
+  // Stuck detection for bots and mobs: one that has tried to move for STUCK_WINDOW seconds but travelled
+  // less than STUCK_DIST metres in all (summed tick by tick, so turning back is not "stuck") is flagged
+  // (e.stuck) and a 'stuck' event is logged once per episode.
   trackStuck(e, inp, dt) {
-    if (!inp.dx && !inp.dz) { e.stuckFrom = null; e.stuck = false; return; }
-    if (!e.stuckFrom) { e.stuckFrom = { x: e.x, z: e.z, t: 0 }; return; }
-    e.stuckFrom.t += dt;
-    if (e.stuckFrom.t < STUCK_WINDOW) return;
-    const moved = dist(e.x, e.z, e.stuckFrom.x, e.stuckFrom.z);
-    if (moved < STUCK_DIST) {
+    if ((!inp.dx && !inp.dz) || !e.speed) { e.stuckFrom = null; e.stuck = false; return; }
+    const sf = e.stuckFrom;
+    if (!sf) { e.stuckFrom = { x: e.x, z: e.z, t: 0, travel: 0 }; return; }
+    sf.travel += dist(e.x, e.z, sf.x, sf.z);
+    sf.x = e.x; sf.z = e.z;
+    sf.t += dt;
+    if (sf.t < STUCK_WINDOW) return;
+    if (sf.travel < STUCK_DIST) {
       if (!e.stuck) this.log.add('stuck', this.time, { id: e.id, kind: e.kind, name: e.name, x: round2(e.x), z: round2(e.z), intent: e.intent || null });
       e.stuck = true;
     } else {
       e.stuck = false;
     }
-    e.stuckFrom = { x: e.x, z: e.z, t: 0 };
+    e.stuckFrom = { x: e.x, z: e.z, t: 0, travel: 0 };
   }
 
   // How far a bot will divert from its objective to fight. Modes may narrow it (CTF runners).
@@ -417,12 +492,17 @@ export class World {
     }
     for (let i = this.telegraphs.length - 1; i >= 0; i--) {
       const t = this.telegraphs[i];
+      if (t.follow) {
+        const f = this.entities.get(t.follow);
+        if (f && f.alive) { t.x = f.x; t.z = f.z; }
+      }
       t.rem -= dt;
       if (t.rem <= 0) {
         this.telegraphs.splice(i, 1);
         if (t.onResolve) t.onResolve();
       }
     }
+    if (this.zones.length) this.stepZones(dt);
     for (const p of this.pickups) {
       if (!p.active) {
         p.timer -= dt;
@@ -456,6 +536,7 @@ export class World {
       cos: e.cosmetics,
       in: e.kind === 'bot' || e.kind === 'mob' || e.kind === 'boss' ? e.intent || null : undefined,
       sk: e.stuck ? 1 : 0,
+      sg: e.splitGroup || undefined,
     };
   }
 
@@ -471,7 +552,8 @@ export class World {
       winner: this.winner,
       winnerName: this.winner === null || this.winner === undefined ? null : this.teamNames[this.winner],
       ents,
-      tel: this.telegraphs.map((t) => ({ id: t.id, x: round2(t.x), z: round2(t.z), r: t.r, rem: round2(t.rem), total: round2(t.total), kind: t.kind, team: t.team })),
+      tel: this.telegraphs.map((t) => ({ id: t.id, x: round2(t.x), z: round2(t.z), r: t.r, rem: round2(t.rem), total: round2(t.total), kind: t.kind, team: t.team, f: t.follow || undefined })),
+      zones: this.zones.map((z) => ({ id: z.id, x0: z.minX, x1: z.maxX, z0: z.minZ, z1: z.maxZ, s: z.state, rem: round2(z.rem), big: z.big ? 1 : 0 })),
       pk: this.pickups.map((p) => ({ id: p.id, x: p.x, z: p.z, a: p.active ? 1 : 0 })),
       flags: Object.fromEntries(Object.entries(this.flags).map(([k, f]) => [k, { x: round2(f.x), z: round2(f.z), c: f.carrier, h: f.atHome ? 1 : 0, d: f.dropped ? 1 : 0 }])),
       feed: this.killFeed.slice(-6),

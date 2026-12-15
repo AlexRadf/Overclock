@@ -1,5 +1,5 @@
 // Headless smoke test. Connects two clients, plays one TDM match with bots, completes KOTH, CTF and Conquest,
-// runs a raid through its phase transitions, triggers every animation clip, and checks the version label,
+// runs a bot squad through a dungeon (trash, three bosses, phase transitions), joins the ten-player raid, triggers every animation clip, and checks the version label,
 // the walkable concourse (walk to a station, press E), the full hub loop (match, dungeon, dungeon race, open
 // world through the gate), cosmetics, the spectator HUD (match, dungeon, bot run with boss progress),
 // the leaderboard cut and keybind persistence.
@@ -81,50 +81,28 @@ for (const mode of ['koth', 'ctf', 'conquest']) {
   spectator.leave();
 }
 
-// ---------- 3. Raid: three players attack Foreman Vex. Each phase transition fires exactly once per attempt ----------
+// ---------- 3. Dungeon: a bot squad clears Vault Chamber (trash hallways, three bosses). Foreman Vex's phase
+// transitions each fire exactly once per attempt. ----------
 {
-  const clients = [];
-  const classes = ['juggernaut', 'breacher', 'gunner'];
-  let roomId = null;
-  const latest = {};
-  for (let i = 0; i < 3; i++) {
-    const c = await new Client(url).joinOrCreate('raid', { name: `Raider${i}`, classId: classes[i], teamName: 'Smoke Squad', stepsPerTick: 40 });
-    roomId = c.roomId;
-    c.onMessage('snap', (m) => { latest[i] = m; });
-    clients.push(c);
-  }
-  // Attack loop: walk to the boss, then fire the strongest abilities that are ready.
-  let seq = 0;
-  const loop = setInterval(() => {
-    clients.forEach((c, i) => {
-      const s = latest[i];
-      if (!s) return;
-      const me = s.ents.find((e) => e.n === `Raider${i}`);
-      const boss = s.ents.find((e) => e.k === 'boss' && e.a);
-      if (!me || !boss) return;
-      if (!me.a) return;
-      const dx = boss.x - me.x, dz = boss.z - me.z, d = Math.hypot(dx, dz) || 1;
-      const stop = i === 0 ? 2.5 : i === 1 ? 2.6 : 12;
-      const move = d > stop ? { dx: dx / d, dz: dz / d } : { dx: 0, dz: 0 };
-      c.send('input', { seq: ++seq, ...move, jump: false });
-      if (d <= 14) c.send('ability', { key: i === 2 ? '1' : '1', targetId: boss.id });
-      if (d <= 14 && i === 2) c.send('ability', { key: '3', targetId: boss.id });
-    });
-  }, 60);
-  const rec = await waitFor(() => {
-    const r = records.get(roomId);
-    return r && r.events.some((e) => e.type === 'phase' && e.phase === 3) ? r : null;
-  }, 90000, 'phase 3').then((r) => r, () => null);
-  clearInterval(loop);
-  const r = records.get(roomId);
-  const phases = r ? r.events.filter((e) => e.type === 'phase') : [];
+  const { roomId } = await fetch(`${base}/api/botrun`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'dungeon', instance: 'vault', stepsPerTick: 300 }) }).then((r) => r.json());
+  const r = await waitFor(() => {
+    const rec = records.get(roomId);
+    return rec && rec.events.some((e) => e.type === 'instance_clear') ? rec : null;
+  }, 90000, 'dungeon clear').then((v) => v, () => records.get(roomId));
+  const ev = r ? r.events : [];
+  const downs = ev.filter((e) => e.type === 'boss_down');
+  check('dungeon: a bot squad clears the trash hallways and all three bosses', ev.some((e) => e.type === 'instance_clear') && downs.length === 3 && ev.some((e) => e.type === 'stage_clear'), `${downs.length} bosses down`);
+  // An attempt is everything between two wipes of the squad.
+  let attempt = 1;
   const byAttempt = {};
-  for (const p of phases) byAttempt[`${p.attempt}:${p.phase}`] = (byAttempt[`${p.attempt}:${p.phase}`] || 0) + 1;
-  const once = Object.values(byAttempt).every((n) => n === 1);
-  check('raid: phase 2 (66%) and phase 3 (33%) both fired', phases.some((p) => p.phase === 2) && phases.some((p) => p.phase === 3), JSON.stringify(byAttempt));
-  check('raid: each phase transition fires exactly once per attempt', once, JSON.stringify(byAttempt));
-  check('raid: hazard, proc or crit events were recorded', r && r.events.some((e) => ['hazard', 'proc', 'crit'].includes(e.type)));
-  for (const c of clients) c.leave();
+  for (const e of ev) {
+    if (e.type === 'wipe') attempt++;
+    if (e.type === 'phase' && e.boss === 'foreman_vex') byAttempt[`${attempt}:${e.phase}`] = (byAttempt[`${attempt}:${e.phase}`] || 0) + 1;
+  }
+  const keys = Object.keys(byAttempt);
+  check('dungeon: Foreman Vex phase 2 (66%) and phase 3 (33%) both fired', keys.some((k) => k.endsWith(':2')) && keys.some((k) => k.endsWith(':3')), JSON.stringify(byAttempt));
+  check('dungeon: each phase transition fires exactly once per attempt', keys.length && Object.values(byAttempt).every((n) => n === 1), JSON.stringify(byAttempt));
+  check('dungeon: boss mechanics, procs or crits were recorded', ev.some((e) => ['mech', 'hazard', 'proc', 'crit'].includes(e.type)));
 }
 
 // ---------- 4. Browser checks: version label, hub loop, spectator HUD, leaderboard cut, keybind persistence ----------
@@ -206,7 +184,8 @@ try {
   const inRaid = await waitFor(async () => page.evaluate(() => {
     const g = window.__overclock.game;
     const me = g.me();
-    if (!me || !document.getElementById('objective-panel').innerText.includes('Dungeon: Browser Squad')) return null;
+    const text = document.getElementById('objective-panel').innerText;
+    if (!me || g.map.id !== 'vault' || !text.includes('Dungeon: Vault Chamber') || !text.includes('Browser Squad')) return null;
     return [...g.ents.values()].filter((e) => e.k === 'bot' && e.tm === me.tm).length;
   }), 15000, 'dungeon entry').then((v) => v, () => null);
   check('deploy from the concourse enters the dungeon, with bots filling the squad', inRaid === 3, `bots=${inRaid}`);
@@ -217,7 +196,7 @@ try {
 
   // Hub loop, dungeon race: two squads, the player's and a rival, both topped up with bots.
   await page.evaluate(() => window.__overclock.openStation('queue'));
-  await page.click('[data-q="5"]');
+  await page.click('[data-q="6"]');
   await page.click('#deploy');
   const inRace = await waitFor(async () => page.evaluate(() => {
     const g = window.__overclock.game;
@@ -228,6 +207,24 @@ try {
   await page.keyboard.press('KeyP');
   await page.click('#pause-leave');
   await waitFor(onConcourse, 8000, 'hub after race');
+
+  // Hub loop, raid: a ten-contractor group on Helix Spire, bots filling the other nine places.
+  await page.evaluate(() => window.__overclock.openStation('queue'));
+  await page.click('[data-q="8"]');
+  await page.click('#deploy');
+  const inRaidGroup = await waitFor(async () => page.evaluate(() => {
+    const g = window.__overclock.game;
+    const me = g.me();
+    const text = document.getElementById('objective-panel').innerText;
+    if (!me || g.map.id !== 'helix_spire' || !text.includes('Helix Spire')) return null;
+    const bots = [...g.ents.values()].filter((e) => e.k === 'bot' && e.tm === me.tm).length;
+    return bots === 9 ? text : null;
+  }), 15000, 'raid entry').then((v) => v, () => null);
+  check('deploy from the concourse enters the Helix Spire raid, with nine bots filling the group', !!inRaidGroup, inRaidGroup ? inRaidGroup.split('\n').slice(0, 3).join(' | ') : '');
+  await page.screenshot({ path: join(SHOTS, 'raid.png') });
+  await page.keyboard.press('KeyP');
+  await page.click('#pause-leave');
+  await waitFor(onConcourse, 8000, 'hub after raid');
 
   // Hub loop, open world through the concourse gate: both monster spawns render, the tracker shows contracts.
   await page.evaluate(() => window.__overclock.openStation('gate'));
@@ -247,11 +244,11 @@ try {
   // Broadcast booth: start a bot dungeon run and watch it; the list and the HUD show which boss the squad is on.
   await page.evaluate(() => window.__overclock.openStation('spectate'));
   await waitFor(async () => page.isVisible('#screen-spectate'), 5000, 'booth');
-  await page.click('#watch-bot-raid');
+  await page.click('#watch-bot-dungeon');
   const botHud = await waitFor(async () => page.evaluate(() => {
     const g = window.__overclock.game;
     const text = document.getElementById('spectator-hud').innerText;
-    return g.isSpectator() && g.snap && g.snap.room.botOnly && /boss \d\/2/.test(text) && g.spec.followId ? text : null;
+    return g.isSpectator() && g.snap && g.snap.room.botOnly && /boss \d\/3/.test(text) && g.spec.followId ? text : null;
   }), 15000, 'bot run spectate').then((v) => v, () => null);
   check('spectator watches a bot dungeon run and sees which boss the squad is on', !!botHud, botHud ? botHud.split('\n').slice(0, 3).join(' | ') : '');
   const watch = await waitFor(async () => page.evaluate(() => {
@@ -265,7 +262,7 @@ try {
   await page.click('#pause-leave');
   await waitFor(onConcourse, 8000, 'hub after bot run');
   await page.evaluate(() => window.__overclock.openStation('spectate'));
-  const listed = await waitFor(async () => page.evaluate(() => { const t = document.getElementById('room-list').innerText; return /bot run/.test(t) && /boss \d\/2/.test(t) ? t : null; }), 6000, 'room list progress').then((v) => v, () => null);
+  const listed = await waitFor(async () => page.evaluate(() => { const t = document.getElementById('room-list').innerText; return /bot run/.test(t) && /boss \d\/3/.test(t) ? t : null; }), 6000, 'room list progress').then((v) => v, () => null);
   check('the spectate list shows each dungeon squad\'s current boss', !!listed);
   const observer = await fetch(`${base}/observe`).then((r) => r.text());
   const obsJson = await fetch(`${base}/api/observe`).then((r) => r.json());
@@ -293,11 +290,11 @@ try {
   check('spectator broadcast HUD shows the follow target and scoreboard', hudText.includes('Following') && sbText.length > 10);
   humanRoom.leave();
 
-  // Raid: a squad fights Vex in another room. The spectator cuts to the top team on the current boss.
+  // Raid: a squad of three (bots fill the group of ten) in Helix Spire. The spectator cuts to the top team on the current boss.
   const raidSquad = [];
   for (let i = 0; i < 3; i++) raidSquad.push(await new Client(url).joinOrCreate('raid', { name: `Sq${i}`, classId: 'juggernaut', teamName: 'Cut Squad' }));
-  leaderboard.record({ key: 'foreman_vex', team: 'Cut Squad', members: ['Sq0', 'Sq1', 'Sq2'], time: 73.5 });
-  leaderboard.record({ key: 'foreman_vex', team: 'Someone Else', members: ['Nobody'], time: 99 });
+  leaderboard.record({ key: 'helix_spire:lobby_sentinel', team: 'Cut Squad', members: ['Sq0', 'Sq1', 'Sq2'], time: 473.5 });
+  leaderboard.record({ key: 'helix_spire:lobby_sentinel', team: 'Someone Else', members: ['Nobody'], time: 499 });
   await page.goto(`${base}/?spectate=${raidSquad[0].roomId}`, { waitUntil: 'load' });
   await waitFor(async () => page.evaluate(() => window.__overclock && window.__overclock.game.isSpectator() && window.__overclock.game.ents.size >= 3), 12000, 'raid spectator').then(() => check('spectator joins a raid and sees the squad', true), () => check('spectator joins a raid and sees the squad', false));
   const raiders = await page.evaluate(() => [...window.__overclock.game.ents.values()].filter((e) => e.k === 'player').map((e) => e.id));

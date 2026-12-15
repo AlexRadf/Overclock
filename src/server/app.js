@@ -10,7 +10,7 @@ import { createRoomClass } from './room.js';
 import { leaderboard, rooms, records, publicRooms } from './registry.js';
 import { Showcase, startBotRun } from './showcase.js';
 import { observeRooms, observePage } from './observe.js';
-import { RAID_BOSSES } from '../shared/raid.js';
+import { INSTANCES, bossesOf } from '../shared/instances.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(here, '..', '..');
@@ -23,17 +23,17 @@ export async function createGameServer({ port = 2567, distDir = join(ROOT, 'dist
   app.get('/api/leaderboard', (req, res) => {
     const key = req.query.key ? String(req.query.key) : null;
     if (key) return res.json({ key, top: leaderboard.top(key, 10) });
-    res.json({ keys: leaderboard.keys(), bosses: RAID_BOSSES.map((b) => b.id) });
+    res.json({ keys: leaderboard.keys(), instances: Object.values(INSTANCES).map((i) => ({ id: i.id, kind: i.kind, name: i.name, bosses: bossesOf(i).map((b) => b.id) })) });
   });
   app.get('/api/rooms', (_req, res) => res.json({ rooms: publicRooms() }));
   // Live observer: every bot, mob and player in every room, with what each is doing and whether it is stuck.
   app.get('/api/observe', (_req, res) => res.json({ rooms: observeRooms() }));
   app.get('/observe', (_req, res) => res.type('html').send(observePage(observeRooms())));
-  // Starts a bot-only dungeon run or race for spectators: POST /api/botrun { kind: 'raid' | 'race' }.
+  // Starts a bot-only run for spectators: POST /api/botrun { kind: 'dungeon' | 'race' | 'raid' | 'pvp' | 'world', mode?, instance? }.
   app.post('/api/botrun', async (req, res) => {
     try {
       const body = req.body || {};
-      const roomId = await startBotRun(String(body.kind || 'raid'), { mode: body.mode ? String(body.mode) : undefined, stepsPerTick: fastForward ? Number(body.stepsPerTick) || undefined : undefined });
+      const roomId = await startBotRun(String(body.kind || 'dungeon'), { mode: body.mode ? String(body.mode) : undefined, instance: body.instance ? String(body.instance) : undefined, stepsPerTick: fastForward ? Number(body.stepsPerTick) || undefined : undefined });
       res.json({ roomId });
     } catch (err) {
       res.status(400).json({ error: err.message });
@@ -57,8 +57,9 @@ export async function createGameServer({ port = 2567, distDir = join(ROOT, 'dist
   const httpServer = http.createServer(app);
   const gameServer = new Server({ transport: new WebSocketTransport({ server: httpServer }), greet: false });
   gameServer.define('pvp', createRoomClass('pvp', { fastForward })).filterBy(['mode']);
+  gameServer.define('dungeon', createRoomClass('dungeon', { fastForward })).filterBy(['teamName', 'instance']);
   gameServer.define('raid', createRoomClass('raid', { fastForward })).filterBy(['teamName']);
-  gameServer.define('race', createRoomClass('race', { fastForward }));
+  gameServer.define('race', createRoomClass('race', { fastForward })).filterBy(['instance']);
   gameServer.define('world', createRoomClass('world', { fastForward }));
   gameServer.define('hub', createRoomClass('hub', { fastForward }));
 

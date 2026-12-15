@@ -1,6 +1,7 @@
 // Gameplay playtest. Plays every mode headless with bots across several seeds, reads the event logs and
 // reports how the game actually plays: match pacing, team and class balance, which abilities bots use,
-// stuck bots and mobs, dungeon clears, wipes and what kills the squad, race fairness, and the open world.
+// stuck bots and mobs, dungeon and raid clears, boss fight lengths against their targets, wipes and what kills
+// the squad, how often bots stand in avoidable mechanics, race fairness, and the open world.
 // Findings are graded (bug, balance, pacing, ai, note). Each run is appended to playtest/history.jsonl and
 // the report compares it with the previous run, so you can see where things are going.
 //
@@ -17,12 +18,14 @@ import { MAPS } from '../src/shared/maps.js';
 import { createRng } from '../src/shared/rng.js';
 import { EventLog } from '../src/shared/events.js';
 import { ModeController, MODES } from '../src/shared/modes.js';
-import { RaidController, RAID_BOSSES } from '../src/shared/raid.js';
+import { InstanceRun } from '../src/shared/instance.js';
+import { INSTANCES, DUNGEON_IDS, RAID_IDS } from '../src/shared/instances.js';
+import { BOSSES } from '../src/shared/encounters.js';
 import { DungeonRace } from '../src/shared/race.js';
 import { ZoneContracts } from '../src/shared/contracts.js';
 import { CLASSES, CLASS_IDS } from '../src/shared/classes.js';
 import { botClassFor } from '../src/shared/ai.js';
-import { TICK_DT } from '../src/shared/constants.js';
+import { TICK_DT, RAID_COMP, DUNGEON_COMBAT_RESPAWN, RAID_COMBAT_RESPAWN } from '../src/shared/constants.js';
 import { TEAM_NAMES as TEAMS } from '../src/shared/teams.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -47,7 +50,7 @@ function addBots(w, team, n, prefix = 'Bot') {
   return out;
 }
 
-function run(w, maxSeconds, done) {
+function run_(w, maxSeconds, done) {
   const ticks = Math.round(maxSeconds / TICK_DT);
   for (let i = 0; i < ticks && !done(); i++) w.step(TICK_DT);
   return w;
@@ -57,27 +60,35 @@ function pvp(mode, seed) {
   const w = world('arena', seed);
   const ctl = w.addController(new ModeController(mode));
   for (let i = 0; i < 8; i++) addBots(w, i % 2, 1, `Bot${i}`);
-  run(w, MODES[mode].timeLimit + 5, () => w.matchState !== 'live');
+  run_(w, MODES[mode].timeLimit + 5, () => w.matchState !== 'live');
   return { w, ctl };
 }
 
-function dungeon(seed) {
-  const w = world('vault', seed);
-  const raid = w.addController(new RaidController({ team: 2, teamName: 'Squad' }));
-  addBots(w, 2, 4);
-  raid.start(w);
-  run(w, 600, () => raid.cleared);
-  return { w, raid };
+// One squad of bots through an instance (a dungeon or the raid), from the entrance to the last boss.
+function instanceRun(id, seed, maxMinutes) {
+  const inst = INSTANCES[id];
+  const map = MAPS[id];
+  const w = world(id, seed);
+  const raid = inst.kind === 'raid';
+  const run = w.addController(new InstanceRun({ instance: inst, stages: map.wings[0].stages, team: 2, teamName: 'Squad', combatRespawn: raid ? RAID_COMBAT_RESPAWN : DUNGEON_COMBAT_RESPAWN }));
+  for (let i = 0; i < inst.size; i++) {
+    const b = w.spawnEntity({ name: `Bot-2-${i}`, team: 2, kind: 'bot', classId: raid ? RAID_COMP[i % RAID_COMP.length] : botClassFor(w, 2) });
+    w.respawn(b);
+  }
+  run.start(w);
+  run_(w, maxMinutes * 60, () => run.cleared);
+  return { w, run };
 }
 
 function race(seed) {
-  const w = world('vault_race', seed);
-  const map = MAPS.vault_race;
-  const r = w.addController(new DungeonRace({ countdown: 0.1, squads: [{ team: 2, teamName: 'West wing', bossAt: map.bosses[2] }, { team: 3, teamName: 'East wing', bossAt: map.bosses[3] }] }));
-  addBots(w, 2, 4);
-  addBots(w, 3, 4);
+  const id = 'vault';
+  const map = MAPS[`${id}_race`];
+  const w = world(`${id}_race`, seed);
+  const r = w.addController(new DungeonRace({ instance: INSTANCES[id], countdown: 0.1, combatRespawn: DUNGEON_COMBAT_RESPAWN,
+    squads: map.wings.map((wg, i) => ({ team: wg.team, teamName: i ? 'East wing' : 'West wing', stages: wg.stages })) }));
+  for (const wg of map.wings) addBots(w, wg.team, INSTANCES[id].size);
   r.arm();
-  run(w, 600, () => w.matchState === 'ended');
+  run_(w, 40 * 60, () => w.matchState === 'ended');
   return { w, race: r };
 }
 
@@ -91,7 +102,7 @@ function openWorld(seed, seconds = 240) {
     }
   }
   addBots(w, 2, 3);
-  run(w, seconds, () => false);
+  run_(w, seconds, () => false);
   return { w, zone };
 }
 
@@ -170,7 +181,7 @@ function classFindings(area, perClass, { damage = true } = {}) {
 }
 
 // ---------- PvP ----------
-const summary = { at: new Date().toISOString(), seeds: SEEDS, commit: gitCommit(), label: LABEL, pvp: {}, dungeon: {}, race: {}, world: {} };
+const summary = { at: new Date().toISOString(), seeds: SEEDS, commit: gitCommit(), label: LABEL, pvp: {}, instances: {}, race: {}, world: {} };
 const sections = [];
 const pvpClass = {};
 
@@ -208,39 +219,71 @@ for (const mode of Object.keys(MODES)) {
 classFindings('PvP', pvpClass);
 sections.push(classTable('PvP classes (all modes)', pvpClass));
 
-// ---------- Dungeon ----------
-{
+// ---------- Dungeons and the raid ----------
+// Fight-length targets: a dungeon boss is a 1.5-3.5 minute fight for four bots; a raid boss is about 8 minutes
+// for ten (6.5-10 is on target) and the raid's final boss about 12 (10-14).
+function fightTarget(inst, bossId) {
+  if (inst.kind !== 'raid') return { lo: 90, hi: 210, label: '1:30-3:30' };
+  return BOSSES[bossId].final ? { lo: 600, hi: 840, label: '10:00-14:00' } : { lo: 390, hi: 600, label: '6:30-10:00' };
+}
+const AVOIDABLE = ['whirl', 'slam', 'hazard'];
+
+function instanceSection(id) {
+  const inst = INSTANCES[id];
+  const raid = inst.kind === 'raid';
+  const area = inst.name;
+  const capMin = raid ? 150 : 30;
   const rows = [];
-  const dClass = {};
+  const iClass = {};
   const deathCause = {};
+  const fights = {}; // bossId -> [fightTime]
   let rangedCleaved = 0;
+  const avoid = { casts: 0, hits: 0 };
+  const marks = { casts: 0, extra: 0 };
   for (let s = 1; s <= SEEDS; s++) {
-    const { w, raid } = dungeon(s);
+    const { w, run } = instanceRun(id, s, capMin);
     const a = analyse(w);
-    mergeClass(dClass, a.perClass);
-    stuckAll.push(...a.stuck.map((x) => ({ ...x, where: `Dungeon seed ${s}` })));
-    for (const k of a.byType('kill')) if (w.entities.get(k.victim)?.kind === 'bot') deathCause[k.weapon] = (deathCause[k.weapon] || 0) + 1;
+    mergeClass(iClass, a.perClass);
+    stuckAll.push(...a.stuck.map((x) => ({ ...x, where: `${area} seed ${s}` })));
+    const botKills = a.byType('kill').filter((k) => w.entities.get(k.victim)?.kind === 'bot');
+    for (const k of botKills) deathCause[k.weapon] = (deathCause[k.weapon] || 0) + 1;
     for (const h of a.byType('hit')) { const v = w.entities.get(h.dst); if (h.weapon === 'cleave' && v && !['juggernaut', 'breacher'].includes(v.classId)) rangedCleaved++; }
-    const spills = a.byType('hazard');
-    const downs = a.byType('boss_down');
-    rows.push({ seed: s, cleared: raid.cleared, time: raid.cleared ? raid.clearTime : null, wipes: raid.wipes, deaths: a.byType('kill').filter((k) => w.entities.get(k.victim)?.kind === 'bot').length,
-      spills: spills.length, spillHits: spills.reduce((x, e) => x + e.hit, 0), splits: downs.map((d) => d.sinceStart), stuck: a.stuck.length, reached: raid.bossIndex });
+    for (const t of AVOIDABLE) for (const e of a.byType(t)) { avoid.casts++; avoid.hits += e.hit; }
+    for (const e of a.byType('mark')) { marks.casts++; marks.extra += Math.max(0, e.hit - 1); }
+    for (const b of run.bossTimes) (fights[b.bossId] = fights[b.bossId] || []).push(b.fightTime);
+    rows.push({ seed: s, cleared: run.cleared, time: run.cleared ? run.clearTime : null, wipes: run.wipes, deaths: botKills.length,
+      bosses: run.bossTimes.length, total: run.bossStages.length, stage: run.stage ? (run.stage.bossId ? BOSSES[run.stage.bossId].name : run.stage.name) : '-',
+      fights: run.bossTimes.map((b) => b.fightTime), stuck: a.stuck.length, collapses: a.byType('collapse').length, splits: a.byType('split').length, cracks: a.byType('crack').length });
   }
   const clears = rows.filter((r) => r.cleared);
   const avgClear = mean(clears.map((r) => r.time));
-  const spillRate = rows.reduce((a, r) => a + r.spillHits, 0) / Math.max(1, rows.reduce((a, r) => a + r.spills, 0));
-  summary.dungeon = { clearRate: clears.length / rows.length, avgClear: r1(avgClear), wipes: rows.reduce((a, r) => a + r.wipes, 0), deaths: r1(mean(rows.map((r) => r.deaths))), spillHitRate: r1(spillRate), rangedCleaved, stuck: rows.reduce((a, r) => a + r.stuck, 0) };
-  if (clears.length < rows.length) find('bug', 'Dungeon', `Bot squads cleared ${clears.length}/${rows.length} runs within 10 minutes.`);
-  if (avgClear && avgClear < 120) find('pacing', 'Dungeon', `A bot squad clears both bosses in ${r1(avgClear)}s on average: the bosses may be too easy to watch a long fight.`);
-  if (spillRate > 0.2) find('ai', 'Dungeon', `${pct(spillRate)} of coolant spills hit someone: bots are not dodging well.`);
-  if (rangedCleaved > 0) find('ai', 'Dungeon', `Ranged and healer bots took ${rangedCleaved} cleaves: they stand inside the boss's melee reach.`);
-  if (!rows.some((r) => r.wipes)) find('note', 'Dungeon', 'No bot squad ever wiped, so the wipe-and-reset path is not exercised by bot runs.');
-  classFindings('Dungeon', dClass);
-  sections.push(`### Dungeon (4-bot squad)\n\n| Seed | Result | Clear time | Boss splits | Wipes | Bot deaths | Spills hit/total | Stuck |\n|---|---|---|---|---|---|---|---|\n` +
-    rows.map((r) => `| ${r.seed} | ${r.cleared ? 'cleared' : `stopped at boss ${r.reached + 1}`} | ${r.time ? fmt(r.time) : '-'} | ${r.splits.map((x) => fmt(x)).join(', ')} | ${r.wipes} | ${r.deaths} | ${r.spillHits}/${r.spills} | ${r.stuck} |`).join('\n') +
-    `\n\nWhat killed bots: ${Object.entries(deathCause).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ') || 'nothing'}.`);
-  sections.push(classTable('Dungeon classes', dClass));
+  const offTarget = [];
+  const bossRows = run0Bosses(id).map((bossId) => {
+    const xs = fights[bossId] || [];
+    const tg = fightTarget(inst, bossId);
+    const avg = mean(xs);
+    if (xs.length && (avg < tg.lo || avg > tg.hi)) offTarget.push(`${BOSSES[bossId].name} ${fmt(avg)}`);
+    return `| ${BOSSES[bossId].name} | ${BOSSES[bossId].archetype} | ${xs.length}/${rows.length} | ${xs.length ? fmt(avg) : '-'} | ${xs.length ? `${fmt(Math.min(...xs))}-${fmt(Math.max(...xs))}` : '-'} | ${tg.label} |`;
+  });
+  summary.instances[id] = { kind: inst.kind, clearRate: clears.length / rows.length, avgClear: r1(avgClear), wipes: rows.reduce((x, r) => x + r.wipes, 0), deaths: r1(mean(rows.map((r) => r.deaths))),
+    avoidHitRate: r1(avoid.hits / Math.max(1, avoid.casts)), markExtra: r1(marks.extra / Math.max(1, marks.casts)), rangedCleaved, stuck: rows.reduce((x, r) => x + r.stuck, 0),
+    fights: Object.fromEntries(Object.entries(fights).map(([k, v]) => [k, r1(mean(v))])) };
+  if (clears.length < rows.length) find('bug', area, `Bot squads cleared ${clears.length}/${rows.length} runs within ${capMin} minutes.`);
+  if (offTarget.length) find('pacing', area, `Boss fights off their target length: ${offTarget.join(', ')}.`);
+  if (avoid.casts && avoid.hits / avoid.casts > 1) find('ai', area, `Avoidable attacks (whirl, slam, spill) hit ${r1(avoid.hits / avoid.casts)} bots per cast: bots are slow to step out.`);
+  if (marks.casts && marks.extra / marks.casts > 0.5) find('ai', area, `Detonating marks caught ${r1(marks.extra / marks.casts)} allies per mark besides the marked bot.`);
+  if (rangedCleaved > 0) find('ai', area, `Ranged and healer bots took ${rangedCleaved} cleaves: they stand inside the boss's melee reach.`);
+  if (!rows.some((r) => r.wipes)) find('note', area, 'No bot squad wiped, so the wipe-and-reset path is not exercised by bot runs.');
+  classFindings(area, iClass);
+  sections.push(`### ${area} (${inst.size}-bot ${raid ? 'raid group' : 'squad'}, ${inst.kind})\n\n| Seed | Result | Clear time | Boss fights | Wipes | Bot deaths | ${raid ? 'Collapses / splits / cracks | ' : ''}Stuck |\n|---|---|---|---|---|---|${raid ? '---|' : ''}---|\n` +
+    rows.map((r) => `| ${r.seed} | ${r.cleared ? 'cleared' : `stopped at ${r.stage} (${r.bosses}/${r.total} bosses down)`} | ${r.time ? fmt(r.time) : '-'} | ${r.fights.map((x) => fmt(x)).join(', ')} | ${r.wipes} | ${r.deaths} | ${raid ? `${r.collapses} / ${r.splits} / ${r.cracks} | ` : ''}${r.stuck} |`).join('\n') +
+    `\n\n| Boss | Archetype | Killed | Average fight | Range | Target |\n|---|---|---|---|---|---|\n${bossRows.join('\n')}` +
+    `\n\nAvoidable attacks: ${avoid.hits} hits from ${avoid.casts} casts. Marks: ${marks.extra} extra allies caught by ${marks.casts} marks. What killed bots: ${Object.entries(deathCause).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${k} ${n}`).join(', ') || 'nothing'}.`);
+  sections.push(classTable(`${area} classes`, iClass));
 }
+function run0Bosses(id) { return MAPS[id].wings[0].stages.filter((st) => st.type === 'boss').map((st) => st.bossId); }
+
+for (const id of [...DUNGEON_IDS, ...RAID_IDS]) instanceSection(id);
 
 // ---------- Dungeon Race ----------
 {
@@ -252,14 +295,15 @@ sections.push(classTable('PvP classes (all modes)', pvpClass));
     const won = a.byType('race_won')[0];
     const crossHits = a.byType('hit').filter((h) => (w.entities.get(h.src)?.team ?? -9) >= 2 && (w.entities.get(h.dst)?.team ?? -9) >= 2).length;
     const loser = r.raids.find((x) => x.team !== r.winner?.team);
-    rows.push({ seed: s, winner: won ? won.team : null, time: won ? won.clearTime : null, loserAt: loser ? `boss ${loser.bossIndex + 1} at ${Math.round((loser.boss.hp / loser.boss.maxHp) * 100)}%` : '-', crossHits, stuck: a.stuck.length });
+    const ls = loser && loser.stage;
+    rows.push({ seed: s, winner: won ? won.team : null, time: won ? won.clearTime : null, loserAt: ls ? `${ls.bossId ? BOSSES[ls.bossId].name : ls.name} (${loser.bossTimes.length}/${loser.bossStages.length} bosses down)` : '-', crossHits, stuck: a.stuck.length });
   }
   const west = rows.filter((r) => r.winner === 'West wing').length;
   summary.race = { westWinRate: west / rows.length, avgWin: r1(mean(rows.filter((r) => r.time).map((r) => r.time))), crossHits: rows.reduce((a, r) => a + r.crossHits, 0) };
-  if (rows.some((r) => !r.winner)) find('bug', 'Dungeon Race', 'A race ended without a winner within 10 minutes.');
+  if (rows.some((r) => !r.winner)) find('bug', 'Dungeon Race', 'A race ended without a winner within 40 minutes.');
   if (rows.some((r) => r.crossHits)) find('bug', 'Dungeon Race', 'The two squads damaged each other.');
   if (lopsided(west, rows.length)) find('balance', 'Dungeon Race', `The west wing won ${west}/${rows.length}: the wings may not be mirror-fair.`);
-  sections.push(`### Dungeon Race (4 bots per squad)\n\n| Seed | Winner | Winning time | Loser was on | Squad-vs-squad hits | Stuck |\n|---|---|---|---|---|---|\n` +
+  sections.push(`### Dungeon Race: Vault Chamber (4 bots per squad)\n\n| Seed | Winner | Winning time | Loser was on | Squad-vs-squad hits | Stuck |\n|---|---|---|---|---|---|\n` +
     rows.map((r) => `| ${r.seed} | ${r.winner || 'none'} | ${r.time ? fmt(r.time) : '-'} | ${r.loserAt} | ${r.crossHits} | ${r.stuck} |`).join('\n'));
 }
 
@@ -347,12 +391,15 @@ function trendTable(a, b) {
     row(`${MODES[m].name}: time-limit endings`, a.pvp?.[m]?.timeoutRate, b.pvp[m].timeoutRate, '%', 'down');
     row(`${MODES[m].name}: stuck episodes`, a.pvp?.[m]?.stuck, b.pvp[m].stuck, '', 'down');
   }
-  row('Dungeon: clear rate', a.dungeon?.clearRate, b.dungeon.clearRate, '%', 'up');
-  row('Dungeon: average clear', a.dungeon?.avgClear, b.dungeon.avgClear, 's');
-  row('Dungeon: spill hit rate', a.dungeon?.spillHitRate, b.dungeon.spillHitRate, '%', 'down');
-  row('Dungeon: cleaves on ranged bots', a.dungeon?.rangedCleaved, b.dungeon.rangedCleaved, '', 'down');
-  row('Dungeon: bot deaths per run', a.dungeon?.deaths, b.dungeon.deaths, '', 'down');
-  row('Dungeon: stuck episodes', a.dungeon?.stuck, b.dungeon.stuck, '', 'down');
+  for (const [id, x] of Object.entries(b.instances)) {
+    const p = a.instances?.[id];
+    const n = INSTANCES[id].name;
+    row(`${n}: clear rate`, p?.clearRate, x.clearRate, '%', 'up');
+    row(`${n}: average clear`, p?.avgClear, x.avgClear, 's');
+    row(`${n}: avoidable hits per cast`, p?.avoidHitRate, x.avoidHitRate, '', 'down');
+    row(`${n}: bot deaths per run`, p?.deaths, x.deaths, '', 'down');
+    row(`${n}: stuck episodes`, p?.stuck, x.stuck, '', 'down');
+  }
   row('Race: west wing win rate', a.race?.westWinRate, b.race.westWinRate, '%');
   row('Open world: monsters killed', a.world?.mobKills, b.world.mobKills, '');
   row('Open world: stuck episodes', a.world?.stuck, b.world.stuck, '', 'down');

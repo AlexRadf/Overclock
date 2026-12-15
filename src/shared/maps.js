@@ -1,4 +1,7 @@
 // Map data. Walls are axis-aligned boxes on the XZ plane. Placeholder geometry only.
+// Dungeon and raid maps are generated from their routes (instances.js); each dungeon also has a race map
+// with two mirrored wings.
+import { INSTANCES, layoutInstance } from './instances.js';
 export const MAPS = {
   arena: {
     id: 'arena',
@@ -23,41 +26,6 @@ export const MAPS = {
     ],
     flags: { 0: { x: -24, z: 0 }, 1: { x: 24, z: 0 } },
     pickups: [{ x: -18, z: 0 }, { x: 18, z: 0 }, { x: 0, z: -10 }, { x: 0, z: 10 }, { x: -10, z: 14 }, { x: 10, z: -14 }],
-  },
-  vault: {
-    id: 'vault',
-    name: 'Vault Chamber',
-    bounds: 22,
-    walls: [
-      { minX: -12, maxX: -10, minZ: -6, maxZ: -4 },
-      { minX: 10, maxX: 12, minZ: -6, maxZ: -4 },
-    ],
-    spawns: { 2: [{ x: -6, z: 16 }, { x: -2, z: 16 }, { x: 2, z: 16 }, { x: 6, z: 16 }, { x: 0, z: 18 }] },
-    boss: { x: 0, z: -6 },
-    points: [],
-    flags: {},
-    pickups: [{ x: -8, z: 10 }, { x: 8, z: 10 }],
-  },
-  // Dungeon Race: two copies of the vault, one wing per squad (x -28 and x +28), split by a sealed bulkhead.
-  vault_race: {
-    id: 'vault_race',
-    name: 'Vault Chamber: Race Wings',
-    bounds: 52,
-    walls: [
-      { minX: -1, maxX: 1, minZ: -52, maxZ: 52, h: 6 },
-      ...[-28, 28].flatMap((ox) => [
-        { minX: ox - 12, maxX: ox - 10, minZ: -6, maxZ: -4 },
-        { minX: ox + 10, maxX: ox + 12, minZ: -6, maxZ: -4 },
-      ]),
-    ],
-    spawns: {
-      2: [{ x: -34, z: 16 }, { x: -30, z: 16 }, { x: -26, z: 16 }, { x: -22, z: 16 }, { x: -28, z: 18 }],
-      3: [{ x: 22, z: 16 }, { x: 26, z: 16 }, { x: 30, z: 16 }, { x: 34, z: 16 }, { x: 28, z: 18 }],
-    },
-    bosses: { 2: { x: -28, z: -6 }, 3: { x: 28, z: -6 } },
-    points: [],
-    flags: {},
-    pickups: [{ x: -36, z: 10 }, { x: -20, z: 10 }, { x: 20, z: 10 }, { x: 36, z: 10 }],
   },
   // Hub district: a walkable concourse. Stations open the terminals; the portal deploys and the gate
   // leads out to the open world. No combat here.
@@ -115,6 +83,11 @@ export const MAPS = {
     ],
   },
 };
+
+for (const inst of Object.values(INSTANCES)) {
+  MAPS[inst.id] = layoutInstance(inst, 1);
+  if (inst.kind === 'dungeon') MAPS[`${inst.id}_race`] = layoutInstance(inst, 2);
+}
 
 export const STATION_RADIUS = 3;
 
