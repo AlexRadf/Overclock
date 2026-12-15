@@ -1,5 +1,5 @@
 // Colyseus room. One class per kind (pvp, raid, world). The room owns the authoritative World and ticks it at TICK_RATE.
-import { Room } from 'colyseus';
+import { Room } from '@colyseus/core';
 import { World } from '../shared/world.js';
 import { MAPS } from '../shared/maps.js';
 import { createRng } from '../shared/rng.js';

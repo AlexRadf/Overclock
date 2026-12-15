@@ -13,8 +13,9 @@
     "verify": "node scripts/verify.mjs"
   },
   "dependencies": {
+    "@colyseus/core": "^0.16.26",
+    "@colyseus/schema": "^3.0.76",
     "@colyseus/ws-transport": "^0.16.5",
-    "colyseus": "^0.16.5",
     "colyseus.js": "^0.16.22",
     "express": "^4.22.3",
     "three": "^0.187.0"

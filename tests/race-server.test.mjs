@@ -3,7 +3,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { Client } from 'colyseus.js';
-import { matchMaker } from 'colyseus';
+import { matchMaker } from '@colyseus/core';
 import { createGameServer } from '../src/server/app.js';
 
 let srv;

@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, dirname, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import { Server } from 'colyseus';
+import { Server } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { createRoomClass } from './room.js';
 import { leaderboard, race, rooms, records, publicRooms } from './registry.js';

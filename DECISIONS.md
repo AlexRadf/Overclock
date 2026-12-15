@@ -38,3 +38,4 @@ Scores 1 (poor) to 5 (strong). Criteria: headless server tests, multiplayer supp
 - Audio: placeholder beeps via WebAudio oscillators.
 - Art: every mesh is placeholder geometry.
 - Theme: every UI and 3D scene colour, and both font stacks, live in src/client/theme.css. The 3D code reads scene colours from those CSS variables through src/client/theme.js. Placeholder kit pieces (src/art/kit) keep default colours inside their own files because they stand in for final art; item colours for variants and cosmetics are part of the item data in src/shared/unlocks.js.
+- Server dependency: `@colyseus/core` and `@colyseus/ws-transport`, not the `colyseus` umbrella package. The umbrella package lists `@colyseus/uwebsockets-transport` as a peer, which npm installs automatically and which fetches `uWebSockets.js` from GitHub; newer npm versions refuse git dependencies (EALLOWGIT). Overclock only uses the WebSocket transport.
