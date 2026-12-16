@@ -209,15 +209,27 @@ export class Hud {
     else if (ctl && ctl.kind === 'mode') {
       const s0 = Math.floor(ctl.scores[0]), s1 = Math.floor(ctl.scores[1]);
       const names = ctl.teams || TEAM_NAMES;
-      const left = Math.max(0, (ctl.timeLimit || 0) - (ctl.matchTime || 0));
-      dyn = { s0, s1, clock: fmtTime(left) };
-      late = left < 30;
+      const ar = ctl.arena;
+      // Arena: the clock is the round's (or the prep countdown), the label names the round.
+      const as = ctl.assault;
+      const left = ar ? ar.timer : as ? as.timer : Math.max(0, (ctl.timeLimit || 0) - (ctl.matchTime || 0));
+      dyn = { s0, s1, clock: ar && ar.phase !== 'fight' ? `0:0${Math.ceil(ar.timer)}` : fmtTime(left) };
+      late = ar ? ar.phase === 'fight' && left < 15 : left < 30;
       html = `<div class="sb-row">`
         + `<div class="sb-team t0 ${s0 > s1 ? 'lead' : ''}"><span class="sb-name">${esc(names[0])}</span><span class="sb-score" data-f="s0"></span></div>`
-        + `<div class="sb-mid"><span class="sb-clock" data-f="clock"></span><span class="sb-mode">${esc(ctl.modeName)}${ctl.limit ? ` &middot; ${ctl.limit}` : ''}</span></div>`
+        + `<div class="sb-mid"><span class="sb-clock" data-f="clock"></span><span class="sb-mode">${ctl.arena ? `Round ${ctl.arena.round} &middot; first to ${ctl.arena.roundsToWin}` : ctl.lanes ? 'Conquest &middot; lanes' : as ? (as.phase === 'attack' ? `Assault &middot; ${esc((ctl.teams || TEAM_NAMES)[as.attacker].split(' ')[0])} attack` : `Assault &middot; ${as.round === 0 ? 'starts' : 'swap'} in ${Math.ceil(as.timer)}`) : `${esc(ctl.modeName)}${ctl.limit ? ` &middot; ${ctl.limit}` : ''}`}</span></div>`
         + `<div class="sb-team t1 ${s1 > s0 ? 'lead' : ''}"><span class="sb-score" data-f="s1"></span><span class="sb-name">${esc(names[1])}</span></div></div>`
         + this.modeStrip(ctl);
       for (const p of ctl.points || []) dyn[`p:${p.id}`] = Math.min(100, (p.prog / 2) * 100);
+      if (as) {
+        dyn.objective = as.round === 0 ? 'Get ready' : as.phase !== 'attack' ? 'Swap sides' : as.current ? (as.planted ? `Charge planted \u00b7 ${Math.ceil(as.fuse)}s` : as.current) : 'Attack over';
+        const cur = as.stages[as.stage];
+        dyn['p:obj'] = cur && cur.kind === 'destroy' && as.power ? (1 - as.power.hp / as.power.mhp) * 100 : Math.min(100, ((as.planted ? as.defuse : as.prog) / (as.need || 1)) * 100);
+      }
+      if (ctl.lanes) {
+        for (const t of [0, 1]) { const c = ctl.lanes.cores[t]; dyn[`core${t}`] = `${Math.round((c.hp / c.mhp) * 100)}%`; }
+        dyn.wave = `Wave in ${Math.ceil(ctl.lanes.wave)}`;
+      }
     } else if (ctl && ctl.kind === 'instance') {
       const kind = race ? 'Dungeon Race' : ctl.instanceKind === 'raid' ? 'Raid' : 'Dungeon';
       const clock = race && race.state === 'countdown' ? `0:0${Math.ceil(race.countdown)}` : fmtTime(ctl.raidTime);
@@ -230,7 +242,7 @@ export class Hud {
     if (html !== this.bugHtml) { this.bugHtml = html; el.innerHTML = html; }
     // Scores, clock and capture progress change in place; a changed score or boss count bumps.
     for (const [k, v] of Object.entries(dyn)) {
-      if (k.startsWith('p:')) { const i = el.querySelector(`[data-p="${k.slice(2)}"] i`); if (i) i.style.height = `${v.toFixed(0)}%`; continue; }
+      if (k.startsWith('p:')) { const i = el.querySelector(`[data-p="${k.slice(2)}"] i`); if (i) i.style[i.parentElement.classList.contains('sb-objbar') ? 'width' : 'height'] = `${v.toFixed(0)}%`; continue; }
       const f = el.querySelector(`[data-f="${k}"]`);
       if (!f) continue;
       const text = String(v);
@@ -252,6 +264,29 @@ export class Hud {
     const flags = this.flags || {};
     const pts = (ctl.points || []).map((p) => `<span class="sb-pt o${p.owner === null ? 'n' : p.owner}" data-p="${esc(p.id)}"><i></i><b>${esc(p.id)}</b></span>`).join('');
     const fl = Object.entries(flags).map(([t, f]) => `<span class="sb-flag t${t} ${f.c ? 'carried' : f.d ? 'dropped' : 'home'}">&#9873;<em>${f.c ? 'Taken' : f.d ? 'Dropped' : 'Home'}</em></span>`).join('');
+    // Arena: who is still standing on each side, and the round's phase between them.
+    if (ctl.arena) {
+      const a = ctl.arena;
+      const size = this.arenaSize || Math.max(a.alive[0], a.alive[1], 1);
+      const pips = (t) => Array.from({ length: size }, (_, i) => `<i class="sb-life t${t} ${i < a.alive[t] ? 'up' : 'down'}"></i>`).join('');
+      const phase = a.phase === 'prep' ? `Round ${a.round} in ${Math.ceil(a.timer)}` : a.phase === 'fight' ? 'Fight' : a.last && a.last.winner !== null ? `${esc((ctl.teams || TEAM_NAMES)[a.last.winner])} take the round` : 'Round drawn';
+      return `<div class="sb-strip arena"><span class="sb-lives">${pips(0)}</span><span class="sb-phase ${a.phase}">${phase}</span><span class="sb-lives">${pips(1)}</span></div>`;
+    }
+    // Assault: the attack's objectives in order (done, current, to come), the current one's progress, and in
+    // the second round the result to beat.
+    if (ctl.assault) {
+      const A = ctl.assault;
+      const pips = A.stages.map((x, i) => `<i class="sb-obj ${x.done ? 'done' : i === A.stage && A.phase === 'attack' ? 'now' : ''} t${A.attacker}">${i + 1}</i>`).join('');
+      const beat = A.toBeat ? `<span class="sb-beat">To beat: ${A.toBeat.stages}/${A.stages.length}${A.toBeat.stages >= A.stages.length ? ` in ${fmtTime(A.toBeat.time)}` : ''}</span>` : '';
+      return `<div class="sb-strip assault"><span class="sb-objs">${pips}</span><span class="sb-objbar" data-p="obj"><i></i></span><span class="sb-phase" data-f="objective"></span>${beat}</div>`;
+    }
+    // Conquest: each side's lane turrets (standing or down) and its core, shielded until a turret falls.
+    if (ctl.lanes) {
+      const L = ctl.lanes;
+      const towers = (t) => ['top', 'mid', 'bot'].map((ln) => { const x = L.turrets.find((q) => q.team === t && q.lane === ln); return `<i class="sb-tower t${t} ${x && x.a ? 'up' : 'down'}" title="${ln}">${ln[0].toUpperCase()}</i>`; }).join('');
+      const core = (t) => `<span class="sb-core t${t} ${L.cores[t].iv ? 'shielded' : 'exposed'} ${L.cores[t].a ? '' : 'down'}"><b data-f="core${t}"></b></span>`;
+      return `<div class="sb-strip lanes"><span class="sb-towers">${core(0)}${towers(0)}</span><span class="sb-phase" data-f="wave"></span><span class="sb-towers">${towers(1)}${core(1)}</span></div>`;
+    }
     return pts || fl ? `<div class="sb-strip">${pts}${fl}</div>` : '';
   }
 
@@ -396,11 +431,15 @@ export class Hud {
 
   // Death screen, esports style: ELIMINATED, who did it and with what (class tag, name, their health left),
   // and a large redeploy countdown. killer: { n, tm, c, k, weapon, hp, mhp } or null.
-  setDeath(seconds, visible, killer = null) {
+  // watching: in a one-life round, the teammate the camera follows (null when nobody is left).
+  setDeath(seconds, visible, killer = null, oneLife = false, watching = null) {
     const el = $('death-overlay');
     el.classList.toggle('hidden', !visible);
     if (!visible) return;
-    el.querySelector('.respawn').innerHTML = `<span>Redeploying in</span><b>${Math.max(0, seconds).toFixed(1)}</b>`;
+    el.classList.toggle('one-life', oneLife);
+    el.querySelector('.respawn').innerHTML = oneLife
+      ? `<span>Out for this round</span><b class="watch">${watching ? `Watching ${esc(watching)}` : 'Next round soon'}</b>`
+      : `<span>Redeploying in</span><b>${Math.max(0, seconds).toFixed(1)}</b>`;
     const k = killer
       ? `<div class="by">Eliminated by</div><div class="killer"><span class="ctag t${killer.tm}">${tag(killer) || '??'}</span><b class="kt-${killer.tm ?? 'x'}">${esc(killer.n)}</b><span class="kw">${esc(killer.weapon)}</span>${killer.hp !== null && killer.hp !== undefined ? `<div class="hpbar thin"><i style="width:${Math.max(0, (killer.hp / killer.mhp) * 100).toFixed(0)}%"></i></div>` : ''}</div>`
       : '';

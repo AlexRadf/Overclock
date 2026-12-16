@@ -2,6 +2,19 @@
 
 Milestones follow the brief (G0, M0 to M13). Check results are from `npm run verify` on 2026-12-15 unless noted.
 
+## PvP: class lock, Arena, Conquest lanes, Assault, fairness (2026-12-16)
+From user feedback: no class swapping mid-match, a one-life Arena mode, Conquest that feels like League of Legends or Dota, and an Assault mode like Wolfenstein, Unreal Tournament or Jedi Academy.
+- **Class lock:** PvP matches and Dungeon Races lock the class you deployed with (the swap buttons are hidden and the server refuses a change). Dungeons, raids and the open world still allow a swap on respawn.
+- **Arena (new):** 3v3, one life per round, mirrored class picks, 5 seconds of prep pinned near your start, a 90-second round with a health-share tiebreak, first to three. Everyone is reset between rounds; the dead watch a teammate. Scorebug pips show who is still standing.
+- **Conquest is now a lane war** on a new map, Tri-Spire Lanes: three lanes, jungle blocks, minion waves every 30 seconds, a turret per lane per side (minions first, but it turns on a contractor who hits its team's contractors nearby), a core per base shielded until a turret falls, empowered waves down a broken lane, respawns growing with match time. Destroy the core to win. Bots hold lanes behind their wave and stay out of turret range unless their minions are soaking it. The point-capture Conquest is gone.
+- **Assault (new)** on a new map, Kappa Gatehouse: plant a breach charge at the gate (defenders can defuse), destroy the power core, hold the vault terminal; spawns move up; swap sides; beat the first attack's result.
+- **Respawn waves:** the fallen join their team's next wave instead of trickling back one by one.
+- **PvP taunt:** taunted enemy contractors deal 30% less damage to anyone but the Juggernaut for 3 seconds (4 for the ultimate), and bots turn on the Juggernaut.
+- **Fair update order:** entities act in alternating order each tick. A fixed order gave the side whose bots were added first the first shot in every mirrored exchange.
+- **What the measurements showed** (bot probe, 8 seeds, before and after; playtest 6 seeds): KOTH stomps (a gap over 50 points) fell from 6 of 8 matches to 3, and four now end within 12 points; every CTF match ends on captures (3 of 8 timed out before); Medic deaths fell from 617 to 166; Conquest matches run 9 to 13.5 minutes, Assault 4.5 to 10, Arena 1.5 to 6. The side added first now wins 33 of 64 sims (CTF, Assault, TDM, KOTH). Not fixed: Breachers die within 8 seconds of respawning more often (44 to 69), because the fastest melee class reaches the fight ahead of its wave.
+- **Loot pacing** updated for the new modes and lengths: every PvP mode still earns within 10% of the others per hour.
+- **Checks:** tests/arena (8), tests/lanes (9), tests/assault (6), tests/pvp-fairness (2), tests/pvp-server (1), tests/modes (Conquest and Assault bot matches finish), tests/pacing (all six PvP modes); smoke 61/61 (Arena, Conquest and Assault matches finish with their own events; deploying into each shows its scorebug strip and locks the class; queue entries are looked up by mode, not position).
+
 ## Loot tuning (2026-12-16)
 From user feedback: tune loot before moving on to the open world. A pacing model now plays fresh profiles through every activity with the real reward code and loot tables (`npm run pacing`, report in playtest/loot-pacing.md), and the numbers were tuned against it.
 - **What the model found:** Conquest paid 1.7 times what King of the Hill and Capture the Flag did per hour (a match paid the same whatever its length); the raid, the hardest content, paid the least XP per hour; drops came at about 10 an hour for a 17-piece collection, so commons were done in about an hour and most drops after that were duplicates; a mixed player never finished the collection in 200 hours, and a raider needed a median of 51 hours for the three legendaries.

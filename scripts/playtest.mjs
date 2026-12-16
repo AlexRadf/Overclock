@@ -17,7 +17,7 @@ import { World } from '../src/shared/world.js';
 import { MAPS } from '../src/shared/maps.js';
 import { createRng } from '../src/shared/rng.js';
 import { EventLog } from '../src/shared/events.js';
-import { ModeController, MODES } from '../src/shared/modes.js';
+import { ModeController, MODES, arenaComp } from '../src/shared/modes.js';
 import { InstanceRun } from '../src/shared/instance.js';
 import { INSTANCES, DUNGEON_IDS, RAID_IDS } from '../src/shared/instances.js';
 import { BOSSES } from '../src/shared/encounters.js';
@@ -57,10 +57,17 @@ function run_(w, maxSeconds, done) {
 }
 
 function pvp(mode, seed) {
-  const w = world('arena', seed);
+  const w = world(MODES[mode].map || 'arena', seed);
   const ctl = w.addController(new ModeController(mode));
-  for (let i = 0; i < 8; i++) addBots(w, i % 2, 1, `Bot${i}`);
-  run_(w, MODES[mode].timeLimit + 5, () => w.matchState !== 'live');
+  const slots = MODES[mode].slots || 8;
+  // Arena: a mirrored composition, as the server fields it.
+  const comp = mode === 'arena' ? arenaComp(createRng(seed * 31), slots / 2) : null;
+  for (let i = 0; i < slots; i++) {
+    if (!comp) { addBots(w, i % 2, 1, `Bot${i}`); continue; }
+    const b = w.spawnEntity({ name: `Bot${i}-${i % 2}`, team: i % 2, kind: 'bot', classId: comp[Math.floor(i / 2)] });
+    w.respawn(b);
+  }
+  run_(w, MODES[mode].timeLimit + 5, () => w.matchState === 'ended');
   return { w, ctl };
 }
 
@@ -196,8 +203,9 @@ for (const mode of Object.keys(MODES)) {
     const timeout = ctl.matchTime >= MODES[mode].timeLimit - 0.01;
     rows.push({
       seed: s, winner: w.winner, time: ctl.matchTime, timeout, score: { ...ctl.teamScore },
-      kills: a.byType('kill').length, captures: a.byType('capture').length, returns: a.byType('flag_return').length,
+      kills: a.byType('kill').filter((k) => k.victimKind === 'player' || k.victimKind === 'bot').length, captures: a.byType('capture').length, returns: a.byType('flag_return').length,
       stuck: a.stuck.length, firstKill: (a.byType('kill')[0] || {}).t ?? null,
+      rounds: a.byType('round_end').length, timeRounds: a.byType('round_end').filter((e) => e.reason === 'time').length,
     });
   }
   mergeClass(pvpClass, modeClass);
@@ -213,8 +221,10 @@ for (const mode of Object.keys(MODES)) {
   const dry = rows.filter((r) => mode === 'ctf' ? r.captures === 0 : false);
   if (dry.length) find('ai', name, `${dry.length} match(es) had no capture at all (seeds ${dry.map((r) => r.seed).join(', ')}).`);
   if (timeouts && timeouts / rows.length <= 0.5) find('note', name, `${timeouts}/${rows.length} matches ran to the time limit (seeds ${rows.filter((r) => r.timeout).map((r) => r.seed).join(', ')}).`);
-  sections.push(`### ${name}\n\n| Seed | Winner | Length | Score | Kills | ${mode === 'ctf' ? 'Captures / returns | ' : ''}Stuck | First kill |\n|---|---|---|---|---|${mode === 'ctf' ? '---|' : ''}---|---|\n` +
-    rows.map((r) => `| ${r.seed} | ${r.winner === null || r.winner === undefined ? 'draw' : TEAMS[r.winner]} | ${fmt(r.time)}${r.timeout ? ' (time limit)' : ''} | ${Math.floor(r.score[0])}-${Math.floor(r.score[1])} | ${r.kills} | ${mode === 'ctf' ? `${r.captures} / ${r.returns} | ` : ''}${r.stuck} | ${r.firstKill === null ? '-' : fmt(r.firstKill)} |`).join('\n'));
+  const extra = mode === 'ctf' ? 'Captures / returns' : mode === 'arena' ? 'Rounds (by time)' : null;
+  const extraCell = (r) => (mode === 'ctf' ? `${r.captures} / ${r.returns} | ` : mode === 'arena' ? `${r.rounds} (${r.timeRounds}) | ` : '');
+  sections.push(`### ${name}\n\n| Seed | Winner | Length | Score | Kills | ${extra ? `${extra} | ` : ''}Stuck | First kill |\n|---|---|---|---|---|${extra ? '---|' : ''}---|---|\n` +
+    rows.map((r) => `| ${r.seed} | ${r.winner === null || r.winner === undefined ? 'draw' : TEAMS[r.winner]} | ${fmt(r.time)}${r.timeout ? ' (time limit)' : ''} | ${Math.floor(r.score[0])}-${Math.floor(r.score[1])} | ${r.kills} | ${extraCell(r)}${r.stuck} | ${r.firstKill === null ? '-' : fmt(r.firstKill)} |`).join('\n'));
 }
 classFindings('PvP', pvpClass);
 sections.push(classTable('PvP classes (all modes)', pvpClass));

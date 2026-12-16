@@ -66,6 +66,19 @@ export function buildArena(scene, map) {
     m.castShadow = false;
     group.add(m);
   }
+  // Conquest lanes: a darker strip along each lane's path, so the three lanes read from above.
+  for (const pts of Object.values(map.lanes || {})) {
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i];
+      const len = Math.hypot(b.x - a.x, b.z - a.z);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(6, len + 6), new THREE.MeshStandardMaterial({ color: themeColor('scene-lane'), roughness: 0.9 }));
+      m.rotation.x = -Math.PI / 2;
+      m.rotation.z = Math.atan2(b.x - a.x, b.z - a.z);
+      m.position.set((a.x + b.x) / 2, 0.03, (a.z + b.z) / 2);
+      m.name = 'lane';
+      group.add(m);
+    }
+  }
   const points = new Map();
   for (const p of map.points || []) {
     const m = buildPoint(THREE, { radius: p.r, color: themeColor('scene-point') });
@@ -108,7 +121,7 @@ export function buildArena(scene, map) {
       group.add(gate);
     }
   }
-  if (!map.stations && !map.instance) {
+  if (!map.stations && !map.instance && !map.lanes) {
     for (const p of [[-8, -10], [8, 10]]) {
       const pillar = buildPillar(THREE, { radius: 0.5, height: 4 });
       pillar.position.set(p[0], 2, p[1]);

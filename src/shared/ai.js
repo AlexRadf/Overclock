@@ -25,7 +25,8 @@ export function botThink(w, e) {
 
   // In an instance the squad's priority (adds, a split proxy, the boss) comes first; else the nearest enemy.
   const focus = w.focusFor(e);
-  const enemy = focus && dist(e.x, e.z, focus.x, focus.z) <= 30 ? focus : w.nearestEnemy(e, 30);
+  const picked = focus ? undefined : w.targetFor(e, 30);
+  const enemy = focus && dist(e.x, e.z, focus.x, focus.z) <= 30 ? focus : picked !== undefined ? picked : w.nearestEnemy(e, 30);
   // A Juggernaut about to take a tank buster raises Iron Guard.
   if (e.classId === 'juggernaut' && w.canUse(e, '3') && w.telegraphs.some((t) => t.kind === 'buster' && t.follow === e.id)) w.useAbility(e.id, '3', {});
   if (enemy) {

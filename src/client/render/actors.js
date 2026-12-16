@@ -104,6 +104,8 @@ export class ActorView {
     this.flashColor = new THREE.Color(themeColor('fx-flash'));
     this.loadout = loadoutKey(e);
     this.attachments = buildAttachments(this.rig, e);
+    // Lane minions are small troopers, so contractors stand out among a wave.
+    if (kindOf(e) === 'minion') this.root.scale.setScalar(e.ar === 'spotter' ? 0.6 : 0.68);
   }
 
   // Rebuilds weapon and cosmetic attachments when the loadout changes (for example a class swap on respawn).
@@ -209,4 +211,61 @@ export function exerciseClips() {
     view.dispose(scene);
   }
   return out;
+}
+
+// Lane structures (Conquest turrets and cores): a static placeholder in the team's colour, no rig. The same
+// interface as ActorView so the game loop treats them alike. A fallen structure sinks into rubble.
+export class StructureView {
+  constructor(scene, e) {
+    this.id = e.id;
+    this.rigType = 'structure';
+    this.root = new THREE.Group();
+    const color = teamColor(e.tm) ?? themeColor('scene-neutral');
+    const core = e.k === 'core';
+    const body = core ? new THREE.CylinderGeometry(1.6, 2.2, 3.2, 8) : new THREE.CylinderGeometry(0.9, 1.3, 3.6, 6);
+    const mesh = new THREE.Mesh(body, new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.4, emissive: color, emissiveIntensity: 0.12 }));
+    mesh.position.y = core ? 1.6 : 1.8;
+    mesh.name = `structure:${e.k}`;
+    this.root.add(mesh);
+    // The turret's head turns to its target; the core's crystal turns slowly.
+    const headGeo = core ? new THREE.OctahedronGeometry(1.1) : new THREE.BoxGeometry(1.1, 0.7, 1.6);
+    this.head = new THREE.Mesh(headGeo, new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: core ? 0.6 : 0.3 }));
+    this.head.position.y = core ? 4.4 : 4;
+    this.root.add(this.head);
+    this.rig = { mesh, type: 'structure' };
+    this.root.position.set(e.x, 0, e.z);
+    scene.add(this.root);
+    this.x = e.x; this.z = e.z; this.yaw = e.yaw || 0;
+    this.core = core;
+    this.dead = false;
+    this.hitFlash = 0;
+    this.baseEmissive = mesh.material.emissive.clone();
+    this.flashColor = new THREE.Color(themeColor('fx-flash'));
+    this.shieldColor = new THREE.Color(themeColor('scene-core-shield'));
+  }
+
+  refreshLoadout() {}
+
+  sync(e, x, z, y, yaw, dt) {
+    const m = this.rig.mesh.material;
+    if (!e.a && !this.dead) { this.dead = true; this.head.visible = false; this.rig.mesh.scale.set(1.2, 0.25, 1.2); this.rig.mesh.position.y = 0.4; }
+    if (this.core) this.head.rotation.y += dt * 0.6;
+    else if (!this.dead) this.head.rotation.y = yaw;
+    this.hitFlash = Math.max(0, this.hitFlash - dt * 7);
+    // An invulnerable core glows with its shield colour.
+    const base = e.iv ? this.shieldColor : this.baseEmissive;
+    m.emissive.copy(base).lerp(this.flashColor, this.hitFlash);
+    m.emissiveIntensity = e.iv ? 0.45 : 0.12;
+  }
+
+  flash(k) { if (!this.dead) this.hitFlash = Math.max(this.hitFlash, k * 0.6); }
+  freeze() {}
+  swing() {}
+  setCasting() {}
+  playOnce() {}
+
+  dispose(scene) {
+    scene.remove(this.root);
+    for (const o of [this.rig.mesh, this.head]) { o.geometry.dispose(); o.material.dispose(); }
+  }
 }

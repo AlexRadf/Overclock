@@ -8,7 +8,7 @@ import { ACTIVITIES, playMany, only, mixed } from '../scripts/pacing-model.mjs';
 const players = 60;
 const rate = {};
 for (const id of Object.keys(ACTIVITIES)) rate[id] = playMany(only(id), { players, measure: 5 }).rate;
-const pvpIds = ['tdm', 'koth', 'ctf', 'conquest'];
+const pvpIds = ['tdm', 'koth', 'ctf', 'conquest', 'assault', 'arena'];
 const pvp = pvpIds.reduce((a, id) => a + rate[id].xp, 0) / pvpIds.length;
 
 test('pacing: every PvP mode earns XP at the same rate per hour, whatever its match length', () => {

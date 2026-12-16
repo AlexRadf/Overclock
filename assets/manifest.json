@@ -698,6 +698,38 @@
       "status": "placeholder",
       "code": "src/client/render/actors.js",
       "path": "assets/models/cosmetics/crest_crown.glb"
+    },
+    {
+      "id": "model.lane.minion_lancer",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/client/render/actors.js",
+      "path": "assets/models/lanes/minion_lancer.glb",
+      "note": "Conquest lane unit: lancer. Placeholder is a scaled humanoid rig."
+    },
+    {
+      "id": "model.lane.minion_spotter",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/client/render/actors.js",
+      "path": "assets/models/lanes/minion_spotter.glb",
+      "note": "Conquest lane unit: spotter. Placeholder is a scaled humanoid rig."
+    },
+    {
+      "id": "model.lane.turret",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/client/render/actors.js",
+      "path": "assets/models/lanes/turret.glb",
+      "note": "Conquest lane unit: turret. Placeholder is a team-coloured primitive."
+    },
+    {
+      "id": "model.lane.core",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/client/render/actors.js",
+      "path": "assets/models/lanes/core.glb",
+      "note": "Conquest lane unit: core. Placeholder is a team-coloured primitive."
     }
   ]
 }

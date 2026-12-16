@@ -34,10 +34,12 @@ function dungeonRun(rng, owned, id, count = 3, clear = true) {
 }
 
 export const ACTIVITIES = {
-  tdm: { name: 'PvP: Team Deathmatch', ...pvp(3.0, 6) },
-  koth: { name: 'PvP: King of the Hill', ...pvp(5.6, 13) },
-  ctf: { name: 'PvP: Capture the Flag', ...pvp(6.0, 14) },
-  conquest: { name: 'PvP: Conquest', ...pvp(2.2, 5) },
+  tdm: { name: 'PvP: Team Deathmatch', ...pvp(3.4, 6) },
+  koth: { name: 'PvP: King of the Hill', ...pvp(6.0, 11) },
+  ctf: { name: 'PvP: Capture the Flag', ...pvp(3.4, 6) },
+  conquest: { name: 'PvP: Conquest (lanes)', ...pvp(10.9, 13) },
+  assault: { name: 'PvP: Assault', ...pvp(8.2, 13) },
+  arena: { name: 'PvP: Arena', ...pvp(3.6, 2) },
   vault: { name: 'Dungeon: Vault Chamber', minutes: 7.9 + OVERHEAD, run: (rng, owned) => dungeonRun(rng, owned, 'vault') },
   coolant: { name: 'Dungeon: Coolant Works', minutes: 8.5 + OVERHEAD, run: (rng, owned) => dungeonRun(rng, owned, 'coolant_works') },
   race: {
@@ -62,7 +64,7 @@ export const ACTIVITIES = {
 };
 
 // A mixed player's share of play time by activity.
-export const MIX = { tdm: 0.12, koth: 0.1, ctf: 0.1, conquest: 0.08, vault: 0.12, coolant: 0.12, race: 0.1, raid: 0.16, world: 0.1 };
+export const MIX = { tdm: 0.08, koth: 0.07, ctf: 0.07, conquest: 0.07, assault: 0.06, arena: 0.05, vault: 0.12, coolant: 0.12, race: 0.1, raid: 0.16, world: 0.1 };
 
 export const LOOT_IDS = [...Object.keys(VARIANTS).filter((id) => VARIANTS[id].loot), ...Object.keys(COSMETICS).filter((id) => COSMETICS[id].rarity)];
 const GEAR_IDS = Object.keys(GEAR);

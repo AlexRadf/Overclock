@@ -75,9 +75,15 @@ function renderLoadoutSelects() {
   }
 }
 
+const PVP_SUB = {
+  conquest: 'PvP &middot; 4v4, bots fill slots &middot; three lanes, minion waves, a turret per lane &middot; break a turret to expose their core, destroy it to win &middot; class locked',
+  assault: 'PvP &middot; 4v4, bots fill slots &middot; attack a chain of objectives (plant a charge, destroy the power core, hold the vault terminal), then defend &middot; beat their result to win &middot; class locked',
+  arena: 'PvP &middot; 3v3, bots fill slots &middot; one life per round, last team standing &middot; first to 3 rounds &middot; class locked',
+};
+
 function renderQueues() {
   const items = [
-    ...Object.values(MODES).map((m) => ({ kind: 'pvp', mode: m.id, title: m.name, sub: `PvP &middot; 2&ndash;8 players, bots fill slots &middot; respawn 3s` })),
+    ...Object.values(MODES).map((m) => ({ kind: 'pvp', mode: m.id, title: m.name, sub: PVP_SUB[m.id] || 'PvP &middot; 2&ndash;8 players, bots fill slots &middot; respawn 3s' })),
     ...Object.values(INSTANCES).filter((d) => d.kind === 'dungeon').map((d) => ({ kind: 'dungeon', instance: d.id, title: `Dungeon: ${d.name}`, sub: `PvE &middot; squad of up to ${d.max}, bots fill to ${d.size} &middot; hallways of trash, ${bossesOf(d).length} bosses (${bossesOf(d).map((b) => ARCHETYPE_LABEL[b.archetype].toLowerCase()).join(', ')})` })),
     ...Object.values(INSTANCES).filter((d) => d.kind === 'dungeon').map((d) => ({ kind: 'race', instance: d.id, title: `Dungeon Race: ${d.name}`, sub: 'Two squads race the same dungeon in mirrored wings &middot; bots fill both &middot; first full clear wins' })),
     ...Object.values(INSTANCES).filter((d) => d.kind === 'raid').map((d) => ({ kind: 'raid', instance: d.id, title: `Raid: ${d.name}`, sub: `${d.size} contractors, bots fill the group &middot; ${bossesOf(d).length} bosses, about 8 minutes each, a 12-minute final boss &middot; ${esc(d.blurb)}` })),
@@ -268,7 +274,7 @@ async function enterSession(join, { role }) {
       const REASON = { stunned: 'Stunned!', 'out of range': 'Out of range', 'no target': 'No target', 'invalid target': 'That is not a valid target' };
       if (!m.ok && m.reason && !['cooldown', 'busy', 'dead'].includes(m.reason)) game.toast(REASON[m.reason] || m.reason);
     })
-    .on('class_result', () => {});
+    .on('class_result', (m) => { if (m && m.ok === false && m.reason && game) game.toast(m.reason); });
   pendingRole = role;
   await join(net);
   $('loading').classList.add('hidden');
@@ -279,7 +285,11 @@ let pendingMap = null;
 
 const MAP_FOR_KIND = { dungeon: 'vault', race: 'vault_race', raid: 'helix_spire', world: 'sump_yard', hub: 'hub', pvp: 'arena' };
 
+// PvP matches and races lock the class you deployed with; the death screen only offers a swap elsewhere.
+const CLASS_LOCKED = new Set(['pvp', 'race']);
+
 function onRole(m) {
+  $('swap-buttons').classList.toggle('hidden', CLASS_LOCKED.has(m.kind));
   const mapId = m.map || MAP_FOR_KIND[m.kind] || 'arena';
   if (m.role === 'player') {
     game.startSession({ net, role: m, mapId });

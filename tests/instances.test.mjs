@@ -258,9 +258,11 @@ test('bots walk around broken floor instead of through it', () => {
 test('boss fights roll crits and damage variance, and fire their mechanics', () => {
   const { w, run } = setup('vault', { seed: 2 });
   skipTo(w, run, 'foreman_vex');
-  until(w, () => false, 90);
-  const bossHits = w.log.items.filter((e) => e.type === 'hit' && e.src === bossStage(run, 'foreman_vex').boss.id);
-  assert.ok(bossHits.some((h) => h.crit), 'a boss hit crit');
+  // Enough boss hits that a 10% crit chance shows up (no crit in 80 hits is a 1-in-4000 chance).
+  const hitsOf = () => w.log.items.filter((e) => e.type === 'hit' && e.src === bossStage(run, 'foreman_vex').boss.id);
+  until(w, () => hitsOf().length >= 80, 240);
+  const bossHits = hitsOf();
+  assert.ok(bossHits.some((h) => h.crit), `a boss hit crit (${bossHits.length} hits)`);
   assert.ok(new Set(bossHits.map((h) => Math.round(h.amount + (h.absorbed || 0)))).size > 3, 'boss damage varies');
   assert.ok(events(w, 'mech').length > 0 && events(w, 'phase').length > 0, 'mechanics and a phase change fired');
 });

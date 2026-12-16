@@ -20,7 +20,7 @@ export function botRunCount() {
 }
 
 export const BOT_RUN_KINDS = ['dungeon', 'race', 'raid', 'pvp', 'world'];
-const PVP_ROTATION = ['tdm', 'koth', 'ctf', 'conquest'];
+const PVP_ROTATION = ['tdm', 'koth', 'ctf', 'conquest', 'assault', 'arena'];
 let pvpTurn = 0;
 let dungeonTurn = 0;
 

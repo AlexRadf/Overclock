@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { createRenderer, createScene, buildArena, buildHub, OrbitCamera, Atmosphere } from './render/scene.js';
 import { BIOMES } from '../shared/biomes.js';
-import { ActorView } from './render/actors.js';
+import { ActorView, StructureView } from './render/actors.js';
 import { CombatFx } from './render/fx.js';
 import { rankTargets, hostile } from './targeting.js';
 import { telegraphLabel, worstDanger, zoneDanger, bossFrame, pickBoss } from './bossui.js';
@@ -48,7 +48,7 @@ export class Game {
     // Where effects attach: an actor's chest (a boss mech stands taller).
     this.fx = new CombatFx(this.scene, this.camera, fxLayer, (id) => {
       const v = id && this.actors.get(id);
-      return v ? { x: v.x, y: v.root.position.y + (v.rigType === 'mech' ? 2.4 : 1.25), z: v.z } : null;
+      return v ? { x: v.x, y: v.root.position.y + (v.rigType === 'mech' ? 2.4 : v.rigType === 'structure' ? 4 : 1.25), z: v.z } : null;
     });
     this.buffered = null; // an ability press waiting to fire
     this.sentAt = {}; // when each ability was last sent, so its cooldown and cast show before the snapshot confirms
@@ -346,6 +346,20 @@ export class Game {
     this.toastTimer = setTimeout(() => el.classList.add('hidden'), 1800);
   }
 
+  // The Arena mode controller in the latest snapshot, or null outside Arena.
+  arenaCtl() {
+    const c = this.snap && (this.snap.ctl || []).find((x) => x.kind === 'mode');
+    return c && c.arena ? c : null;
+  }
+
+  // In an Arena round, the living teammate a dead player watches (the one with the most health).
+  arenaMate(me) {
+    if (!me || !this.arenaCtl()) return null;
+    let best = null;
+    for (const e of this.ents.values()) if (e.a && e.tm === me.tm && e.id !== me.id && (e.k === 'player' || e.k === 'bot') && (!best || e.hp > best.hp)) best = e;
+    return best;
+  }
+
   // Starts a match or spectate session. Builds the arena from the map and creates the actors on the first snapshot.
   startSession({ net, role, mapId }) {
     this.endSession();
@@ -425,7 +439,7 @@ export class Game {
     this.snapAt = performance.now();
     this.ents = new Map(snap.ents.map((e) => [e.id, e]));
     for (const e of snap.ents) {
-      if (!this.actors.has(e.id)) this.actors.set(e.id, new ActorView(this.scene, e));
+      if (!this.actors.has(e.id)) this.actors.set(e.id, e.k === 'turret' || e.k === 'core' ? new StructureView(this.scene, e) : new ActorView(this.scene, e));
     }
     for (const [id, v] of this.actors) {
       if (!this.ents.has(id)) { v.dispose(this.scene); this.actors.delete(id); }
@@ -480,12 +494,13 @@ export class Game {
     const team = this.focusTeam();
     const mine = ev.squad === undefined || team === null || ev.squad === team;
     // The audience reacts to the big moments, and groans at a wipe.
-    const CHEER = { boss_engage: 0.6, phase: 0.7, split: 0.7, split_done: 0.8, boss_down: 1, instance_clear: 1, race_start: 0.8, race_won: 1, capture: 0.8, enrage: 0.6, collapse: 0.7 };
+    const CHEER = { objective_done: 0.9, charge_planted: 0.6, charge_defused: 0.8, boss_engage: 0.6, phase: 0.7, split: 0.7, split_done: 0.8, boss_down: 1, instance_clear: 1, race_start: 0.8, race_won: 1, capture: 0.8, enrage: 0.6, collapse: 0.7 };
     const crowd = this.arena && this.arena.dressing;
     if (crowd) {
       if (ev.type === 'wipe') crowd.cheer(-1);
       else if (CHEER[ev.type]) crowd.cheer(CHEER[ev.type]);
-      else if (ev.type === 'kill' && !this.map.vibe) crowd.cheer(0.3);
+      else if (ev.type === 'kill' && !this.map.vibe && ev.victimKind !== 'minion') crowd.cheer(0.3);
+      else if (ev.type === 'structure_down') crowd.cheer(ev.kind === 'core' ? 1 : 0.8);
     }
     if (ev.type === 'empowered' && ev.src === myId) { this.hud.flashDrive(); sfx.crit(); }
     if (ev.type === 'kill') {
@@ -502,8 +517,29 @@ export class Game {
         const now = performance.now();
         if (contractor) { st.n += 1; st.times = st.times.filter((t) => now - t < 4000); st.times.push(now); }
         const call = contractor ? killCallout(st.times.length, st.n) : null;
-        this.hud.announce(call ? call.text : 'Terminated', call ? `big streak ${call.tier}` : 'big');
+        // Lane minions are routine: no callout for a last hit.
+        if (ev.victimKind !== 'minion') this.hud.announce(call ? call.text : 'Terminated', call ? `big streak ${call.tier}` : 'big');
       }
+    } else if (ev.type === 'structure_down') {
+      const ours = me && ev.team === me.tm;
+      const what = ev.kind === 'core' ? 'Core' : `${{ top: 'Top', mid: 'Mid', bot: 'Bottom' }[ev.lane] || ''} Turret`;
+      this.hud.announce(me ? (ours ? `Our ${what} Destroyed` : `Enemy ${what} Destroyed`) : `${ev.name} Destroyed`, 'big');
+    } else if (ev.type === 'assault_round') {
+      const attacking = me && me.tm === ev.attacker;
+      this.hud.announce(me ? (attacking ? 'Attack!' : 'Defend!') : `${ev.attackerName} attack`, 'big streak gold');
+      sfx.crit();
+    } else if (ev.type === 'assault_stage') {
+      this.hud.announce(`Objective: ${ev.name}`, '');
+    } else if (ev.type === 'charge_planted') {
+      this.hud.announce(me && me.tm !== ev.attacker ? 'Charge planted: defuse it!' : 'Charge planted', 'big');
+    } else if (ev.type === 'charge_defused') {
+      this.hud.announce('Charge defused', 'big');
+    } else if (ev.type === 'objective_done') {
+      this.hud.announce(me ? (me.tm === ev.attacker ? 'Objective taken' : 'Objective lost') : `${ev.name}: done`, 'big');
+    } else if (ev.type === 'assault_end') {
+      if (ev.round === 1) this.hud.announce(`Attack over: ${ev.result.stages} objective${ev.result.stages === 1 ? '' : 's'}. Swap sides`, 'big');
+    } else if (ev.type === 'core_exposed') {
+      this.hud.announce(me && ev.team === me.tm ? 'Our Core Is Exposed' : `${ev.teamName} Core Exposed`, 'big');
     } else if (ev.type === 'capture') {
       if (ev.team !== undefined && me && ev.team !== me.tm) this.hud.announce('Control Lost', 'big');
     } else if (ev.type === 'phase') {
@@ -538,6 +574,14 @@ export class Game {
       this.hud.announce('Go!', 'big');
     } else if (ev.type === 'contract_complete') {
       this.hud.announce('Contract Fulfilled', 'big');
+    } else if (ev.type === 'round_prep') {
+      this.hud.announce(`Round ${ev.round}`, 'big');
+    } else if (ev.type === 'round_fight') {
+      this.hud.announce('Fight!', 'big streak gold');
+      sfx.crit();
+    } else if (ev.type === 'round_end') {
+      const mineWon = me && ev.winner === me.tm;
+      this.hud.announce(ev.winner === null ? 'Round drawn' : me ? (mineWon ? 'Round won' : 'Round lost') : `${ev.winnerName} take the round`, 'big');
     } else if (ev.type === 'race_won') {
       this.hud.announce(me && ev.squad === me.tm ? 'Race Won' : `${ev.team} Wins the Race`, 'big');
     }
@@ -808,6 +852,15 @@ export class Game {
       }
       return;
     }
+    // Arena: out for the round, the camera watches a living teammate.
+    const me = this.me();
+    const mate = me && !me.a ? this.arenaMate(me) : null;
+    if (mate) {
+      const v = this.actors.get(mate.id);
+      this.camSubject = true;
+      this.orbit.update(v ? v.x : mate.x, v ? v.z : mate.z, dt);
+      return;
+    }
     const pred = this.predictor && this.predictor.state;
     if (pred && this.faceCenter) {
       // Stand behind the player, looking toward the middle of the map (the yard, the arena, the concourse).
@@ -827,8 +880,11 @@ export class Game {
     for (const t of (this.snap && this.snap.tel) || []) if (t.f && (t.kind === 'mark' || t.kind === 'buster')) marks.set(t.f, t.kind);
     let shielded = false;
     for (const e of this.ents.values()) if (e.k === 'boss' && e.a && e.dt !== undefined && e.dt < 1) shielded = true;
+    // Lane units are many and spread over a big map: only the ones near the action get a plate.
+    const near = this.me() || (this.spec && this.spec.followId ? this.ents.get(this.spec.followId) : null);
     for (const e of this.ents.values()) {
       if (!e.a || e.k === 'dummy') continue;
+      if ((e.k === 'minion' || e.k === 'turret' || e.k === 'core') && near && Math.hypot(e.x - near.x, e.z - near.z) > (e.k === 'minion' ? 22 : 30)) continue;
       seen.add(e.id);
       let el = this.nameplates.get(e.id);
       if (!el) {
@@ -838,11 +894,12 @@ export class Game {
         this.nameplates.set(e.id, el);
       }
       const v = this.actors.get(e.id);
-      const p = new THREE.Vector3(v ? v.x : e.x, (e.y || 0) + 2.1, v ? v.z : e.z).project(this.camera);
+      const lift = e.k === 'minion' ? 1.4 : e.k === 'turret' ? 5 : e.k === 'core' ? 5.8 : 2.1;
+      const p = new THREE.Vector3(v ? v.x : e.x, (e.y || 0) + lift, v ? v.z : e.z).project(this.camera);
       const onScreen = p.z < 1 && Math.abs(p.x) < 1.1 && Math.abs(p.y) < 1.1;
       // Callout tags show even with nameplates off: a marked player, a tank buster target, an add to kill first.
       const mk = marks.get(e.id);
-      const tag = mk === 'mark' ? '<div class="np-tag mark">MARKED</div>' : mk === 'buster' ? '<div class="np-tag buster">TANK BUSTER</div>' : e.ad && shielded ? '<div class="np-tag add">KILL FIRST</div>' : '';
+      const tag = e.tt ? '<div class="np-tag taunted">TAUNTED</div>' : mk === 'mark' ? '<div class="np-tag mark">MARKED</div>' : mk === 'buster' ? '<div class="np-tag buster">TANK BUSTER</div>' : e.ad && shielded ? '<div class="np-tag add">KILL FIRST</div>' : '';
       el.style.display = (show || tag) && onScreen ? 'block' : 'none';
       el.style.transform = `translate(${(p.x * 0.5 + 0.5) * w}px, ${(-p.y * 0.5 + 0.5) * h}px)`;
       const pct = Math.max(0, (e.hp / e.mhp) * 100);
@@ -853,7 +910,10 @@ export class Game {
       // more segments at a glance), shield over it.
       const seg = Math.max(2, Math.min(50, (25000 / e.mhp))).toFixed(2);
       const sh = e.sh ? `<b style="width:${Math.min(100, (e.sh / e.mhp) * 100).toFixed(0)}%"></b>` : '';
-      el.innerHTML = `${tag}<span>${esc(e.n)}</span><div class="np-bar" style="--seg:${seg}%"><i style="width:${pct.toFixed(0)}%"></i>${sh}</div>${intent}`;
+      // Lane minions get a bare health bar; a shielded core says so.
+      if (e.k === 'minion') { el.className = `nameplate minion t${e.tm}`; el.style.display = onScreen ? 'block' : 'none'; el.innerHTML = `<div class="np-bar"><i style="width:${pct.toFixed(0)}%"></i></div>`; continue; }
+      const shield = e.k === 'core' && e.iv ? '<div class="np-tag shielded">SHIELDED</div>' : '';
+      el.innerHTML = `${tag}${shield}<span>${esc(e.n)}</span><div class="np-bar" style="--seg:${seg}%"><i style="width:${pct.toFixed(0)}%"></i>${sh}</div>${intent}`;
     }
     for (const [id, el] of this.nameplates) if (!seen.has(id)) { el.remove(); this.nameplates.delete(id); }
     for (const st of (this.map && this.map.stations) || []) {
@@ -915,6 +975,7 @@ export class Game {
       // player); an observer sees both teams in full, team one always on the left. PvE: the squad on the left.
       const fighters = [...this.ents.values()].filter((e) => e.k === 'player' || e.k === 'bot');
       const pvp = ctl && ctl.kind === 'mode';
+      if (pvp && ctl.arena) this.hud.arenaSize = Math.max(...[0, 1].map((t) => fighters.filter((e) => e.tm === t).length), 1);
       const names = (ctl && ctl.teams) || TEAM_NAMES;
       const leftTeam = me ? me.tm : pvp ? 0 : unit ? unit.tm : null;
       const left = leftTeam === null || this.map.safe ? [] : fighters.filter((e) => e.tm === leftTeam);
@@ -929,7 +990,8 @@ export class Game {
           // Who took the player out: the latest killfeed line with the player as the victim.
           const kf = [...(this.snap.feed || [])].reverse().find((f) => f.victim === me.n);
           const ke = kf ? fighters.find((e) => e.n === kf.killer) || [...this.ents.values()].find((e) => e.n === kf.killer) : null;
-          this.hud.setDeath(me.rs, true, kf ? { n: kf.killer, tm: kf.killerTeam, c: ke && ke.c, k: ke && ke.k, weapon: kf.weapon, hp: ke && ke.a ? ke.hp : null, mhp: ke && ke.mhp } : null);
+          const mate = this.arenaMate(me);
+          this.hud.setDeath(me.rs, true, kf ? { n: kf.killer, tm: kf.killerTeam, c: ke && ke.c, k: ke && ke.k, weapon: kf.weapon, hp: ke && ke.a ? ke.hp : null, mhp: ke && ke.mhp } : null, !!this.arenaCtl(), mate ? mate.n : null);
         }
       }
       $('scoreboard').innerHTML = this.hud.renderScoreboard(fighters, ctl, names);

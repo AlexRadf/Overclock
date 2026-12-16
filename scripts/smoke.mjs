@@ -68,7 +68,7 @@ check('version file reads v0.1.0', ver.version === '0.1.0', ver.version);
 }
 
 // ---------- 2b. King of the Hill, Capture the Flag and Conquest each complete with a winner declared ----------
-for (const mode of ['koth', 'ctf', 'conquest']) {
+for (const mode of ['koth', 'ctf', 'conquest', 'assault', 'arena']) {
   const spectator = await new Client(url).joinOrCreate('pvp', { mode, stepsPerTick: 400, slots: 8, spectator: true, seed: 5 });
   let end = null;
   spectator.onMessage('snap', () => {});
@@ -78,6 +78,9 @@ for (const mode of ['koth', 'ctf', 'conquest']) {
   const extra = mode === 'ctf' ? `, captures ${ev.filter((e) => e.type === 'capture').length}` : '';
   check(`${mode.toUpperCase()} match with bots completes and declares a winner`, done && (end.winner === 0 || end.winner === 1), end ? `winner ${end.winnerName}, scores ${JSON.stringify(end.scores)}${extra}` : 'no match_end');
   if (mode === 'ctf') check('CTF bots capture flags during the match', ev.some((e) => e.type === 'capture'));
+  if (mode === 'conquest') check('Conquest: minion waves march and lane structures fall', ev.some((e) => e.type === 'wave') && ev.some((e) => e.type === 'structure_down'), `structures down ${ev.filter((e) => e.type === 'structure_down').length}`);
+  if (mode === 'assault') check('Assault: both sides attack in turn and objectives fall', ev.filter((e) => e.type === 'assault_round').length === 2 && ev.some((e) => e.type === 'objective_done'), `objectives ${ev.filter((e) => e.type === 'objective_done').length}`);
+  if (mode === 'arena') check('Arena: rounds are played to three', ev.filter((e) => e.type === 'round_end').length >= 3, `rounds ${ev.filter((e) => e.type === 'round_end').length}`);
   spectator.leave();
 }
 
@@ -157,9 +160,14 @@ try {
   await page.click('[data-class="juggernaut"]');
   await page.selectOption('#crest-select', 'crest_fin');
 
+  // Queue board entries are found by what they are, not by position (the list grows as modes are added).
+  const pickQueue = async (match) => {
+    await page.evaluate(() => window.__overclock.openStation('queue'));
+    const i = await page.evaluate((m) => JSON.parse(document.getElementById('queue-list').dataset.items).findIndex((it) => Object.entries(m).every(([k, v]) => it[k] === v)), match);
+    await page.click(`[data-q="${i}"]`);
+  };
   // Hub loop: concourse -> queue TDM -> deploy -> match HUD -> pause -> leave -> concourse
-  await page.evaluate(() => window.__overclock.openStation('queue'));
-  await page.click('[data-q="0"]');
+  await pickQueue({ kind: 'pvp', mode: 'tdm' });
   await page.click('#deploy');
   await waitFor(async () => page.isVisible('#match-hud') && page.evaluate(() => !!window.__overclock.game.me()), 15000, 'player entity').then(() => check('deploy from the hub starts a match with a player entity', true), () => check('deploy from the hub starts a match with a player entity', false));
   await page.waitForTimeout(800);
@@ -207,9 +215,25 @@ try {
   await page.click('#results-hub');
   await waitFor(onConcourse, 8000, 'hub after leaving').then(() => check('leaving a match returns to the concourse', true), () => check('leaving a match returns to the concourse', false));
 
+  // PvP modes with their own HUD: Arena (one life, rounds), Conquest (lanes) and Assault (objectives). The
+  // class is locked in each: the swap buttons are gone and a class change is refused.
+  for (const [mode, strip, map] of [['arena', '.sb-strip.arena', 'arena'], ['conquest', '.sb-strip.lanes', 'lanes'], ['assault', '.sb-strip.assault', 'assault']]) {
+    await pickQueue({ kind: 'pvp', mode });
+    await page.click('#deploy');
+    const ok = await waitFor(async () => page.evaluate(({ strip, map }) => {
+      const g = window.__overclock.game;
+      return g.me() && g.map.id === map && !!document.querySelector(`#match-info ${strip}`) ? document.getElementById('match-info').textContent : null;
+    }, { strip, map }), 15000, `${mode} HUD`).then((v) => v, () => null);
+    const locked = await page.evaluate(() => document.getElementById('swap-buttons').classList.contains('hidden'));
+    check(`${mode}: deploy shows its scorebug strip and locks the class`, !!ok && locked, (ok || '').replace(/\s+/g, ' ').slice(0, 120));
+    if (ok) { await page.waitForTimeout(mode === 'arena' ? 6500 : 4000); await page.screenshot({ path: join(SHOTS, `pvp-${mode}.png`) }); }
+    await page.keyboard.press('KeyP');
+    await page.click('#pause-leave');
+    await waitFor(onConcourse, 8000, `hub after ${mode}`);
+  }
+
   // Hub loop, dungeon: queue the PvE dungeon -> deploy -> bots fill the squad -> leave -> concourse
-  await page.evaluate(() => window.__overclock.openStation('queue'));
-  await page.click('[data-q="4"]');
+  await pickQueue({ kind: 'dungeon' });
   await page.fill('#squad-name', 'Browser Squad');
   await page.click('#deploy');
   const inRaid = await waitFor(async () => page.evaluate(() => {
@@ -265,8 +289,7 @@ try {
   await waitFor(onConcourse, 8000, 'hub after dungeon').then(() => check('leaving the dungeon returns to the concourse', true), () => check('leaving the dungeon returns to the concourse', false));
 
   // Hub loop, dungeon race: two squads, the player's and a rival, both topped up with bots.
-  await page.evaluate(() => window.__overclock.openStation('queue'));
-  await page.click('[data-q="6"]');
+  await pickQueue({ kind: 'race' });
   await page.click('#deploy');
   const inRace = await waitFor(async () => page.evaluate(() => {
     const g = window.__overclock.game;
@@ -279,8 +302,7 @@ try {
   await waitFor(onConcourse, 8000, 'hub after race');
 
   // Hub loop, raid: a ten-contractor group on Helix Spire, bots filling the other nine places.
-  await page.evaluate(() => window.__overclock.openStation('queue'));
-  await page.click('[data-q="8"]');
+  await pickQueue({ kind: 'raid' });
   await page.click('#deploy');
   const inRaidGroup = await waitFor(async () => page.evaluate(() => {
     const g = window.__overclock.game;

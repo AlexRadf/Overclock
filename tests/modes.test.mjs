@@ -2,11 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWorld, countEvents } from './helpers.mjs';
-import { ModeController } from '../src/shared/modes.js';
+import { ModeController, MODES } from '../src/shared/modes.js';
 import { botClassFor } from '../src/shared/ai.js';
 
 function botMatch(modeId, seed = 21) {
-  const w = makeWorld('arena', seed);
+  const w = makeWorld(MODES[modeId].map || 'arena', seed);
   w.addController(new ModeController(modeId));
   let n = 0;
   for (let i = 0; i < 8; i++) {
@@ -14,11 +14,11 @@ function botMatch(modeId, seed = 21) {
     const b = w.spawnEntity({ name: `Bot-${i}`, team, kind: 'bot', classId: botClassFor(w, team) });
     w.respawn(b);
   }
-  while (w.matchState === 'live' && n < 60000) { w.step(); n++; }
+  while (w.matchState !== 'ended' && n < 60000) { w.step(); n++; }
   return { w, steps: n };
 }
 
-for (const mode of ['tdm', 'koth', 'ctf', 'conquest']) {
+for (const mode of ['tdm', 'koth', 'ctf', 'conquest', 'assault']) {
   test(`${mode}: a match runs to completion with bots and declares a winner`, () => {
     const { w, steps: n } = botMatch(mode);
     assert.equal(w.matchState, 'ended', `${mode} did not end after ${n} steps (time ${w.time.toFixed(1)}s)`);

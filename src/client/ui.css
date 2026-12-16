@@ -127,6 +127,7 @@ input[type=range] { width: 200px; }
 .np-tag.mark { color: var(--oc-callout-mark); }
 .np-tag.buster { color: var(--oc-callout-buster); }
 .np-tag.add { color: var(--oc-danger); }
+.np-tag.taunted { color: var(--oc-callout-buster); }
 .nameplate.tag-only span, .nameplate.tag-only .np-bar { display: none; }
 @keyframes oc-pulse { from { opacity: 0.55; } to { opacity: 1; } }
 
@@ -478,3 +479,38 @@ body { font-family: var(--oc-font-hud); }
 .rw-total span:nth-child(2) { color: var(--oc-scrip); }
 .rw-total span:nth-child(3) { color: var(--oc-text); }
 .rw { background: var(--oc-hud-plate-2); padding: 6px 10px; margin: 4px 0; }
+
+/* Arena: lives left on each side around the round's phase; the death screen says you are out for the round. */
+.sb-strip.arena { align-items: center; gap: 10px; }
+.sb-lives { display: inline-flex; gap: 4px; }
+.sb-life { width: 10px; height: 16px; transform: skewX(-12deg); background: var(--oc-hud-line); }
+.sb-life.t0.up { background: var(--oc-team0); }
+.sb-life.t1.up { background: var(--oc-team1); }
+.sb-life.down { opacity: 0.35; }
+.sb-phase { font-family: var(--oc-font-hud); font-size: 11px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: var(--oc-muted); min-width: 140px; text-align: center; }
+.sb-phase.fight { color: var(--oc-hud-clock); }
+/* Assault: numbered objectives (done, current), the current one's progress bar and the result to beat. */
+.sb-strip.assault { align-items: center; gap: 10px; }
+.sb-objs { display: inline-flex; gap: 4px; }
+.sb-obj { width: 18px; height: 18px; font-style: normal; font-size: 11px; font-weight: 900; line-height: 18px; text-align: center; color: var(--oc-muted); border: 2px solid var(--oc-hud-line); }
+.sb-obj.done { opacity: 0.45; text-decoration: line-through; }
+.sb-obj.now.t0 { color: var(--oc-team0); border-color: var(--oc-team0); }
+.sb-obj.now.t1 { color: var(--oc-team1); border-color: var(--oc-team1); }
+.sb-objbar { width: 90px; height: 6px; background: var(--oc-hp-lost); }
+.sb-objbar i { display: block; height: 100%; width: 0; background: var(--oc-hud-clock); }
+.sb-beat { font-family: var(--oc-font-hud); font-size: 11px; font-weight: 800; letter-spacing: 1px; color: var(--oc-accent); text-transform: uppercase; }
+/* Conquest: each side's core (health, shielded until a turret falls) and its three lane turrets. */
+.sb-strip.lanes { align-items: center; gap: 10px; }
+.sb-towers { display: inline-flex; gap: 4px; align-items: center; }
+.sb-tower { width: 16px; height: 16px; font-style: normal; font-size: 10px; font-weight: 900; line-height: 16px; text-align: center; color: var(--oc-hud-plate); background: var(--oc-hud-line); }
+.sb-tower.t0.up { background: var(--oc-team0); }
+.sb-tower.t1.up { background: var(--oc-team1); }
+.sb-tower.down { opacity: 0.3; text-decoration: line-through; }
+.sb-core { font-family: var(--oc-font-hud); font-size: 12px; font-weight: 900; padding: 0 6px; border: 2px solid var(--oc-hud-line); }
+.sb-core.t0 { color: var(--oc-team0); } .sb-core.t1 { color: var(--oc-team1); }
+.sb-core.shielded { border-color: var(--oc-scene-core-shield); }
+.sb-core.exposed { border-color: var(--oc-danger); }
+.sb-core.down { opacity: 0.35; }
+.nameplate.minion .np-bar { width: 34px; height: 4px; }
+.np-tag.shielded { color: var(--oc-scene-core-shield); }
+#death-overlay.one-life .respawn b.watch { font-size: 22px; letter-spacing: 1px; color: var(--oc-text); }

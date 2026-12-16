@@ -7,7 +7,7 @@ import { World } from '../shared/world.js';
 import { MAPS } from '../shared/maps.js';
 import { createRng } from '../shared/rng.js';
 import { EventLog } from '../shared/events.js';
-import { ModeController, MODES } from '../shared/modes.js';
+import { ModeController, MODES, arenaComp } from '../shared/modes.js';
 import { InstanceRun } from '../shared/instance.js';
 import { INSTANCES, DUNGEON_IDS, RAID_IDS } from '../shared/instances.js';
 import { DungeonRace } from '../shared/race.js';
@@ -69,12 +69,14 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
 
     setupPvp(options) {
       this.modeId = MODES[options.mode] ? options.mode : 'tdm';
-      this.map = MAPS.arena;
+      this.map = MAPS[MODES[this.modeId].map || 'arena'];
       this.world = new World({ map: this.map, rng: this.rng, log: this.log });
       this.world.addController(new ModeController(this.modeId));
-      this.slots = Math.max(PVP_MIN_SLOTS, Math.min(8, Number(options.slots) || PVP_SLOTS));
+      this.slots = Math.max(PVP_MIN_SLOTS, Math.min(8, Number(options.slots) || MODES[this.modeId].slots || PVP_SLOTS));
       this.maxClients = this.slots + 8; // humans are capped by onAuth; the rest is spectator headroom
-      for (let i = 0; i < this.slots; i++) this.addBot(i % 2);
+      // Arena teams are small, so bots play a mirrored composition drawn per room: both sides field the same classes.
+      const comp = this.modeId === 'arena' ? arenaComp(this.rng, this.slots / 2) : null;
+      for (let i = 0; i < this.slots; i++) this.addBot(i % 2, comp ? comp[Math.floor(i / 2) % comp.length] : undefined);
     }
 
     // Dungeon (PvE): one squad through a dungeon's hallways and three bosses. Bots fill the squad to
@@ -178,6 +180,8 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
       this.onMessage('class', (client, m = {}) => {
         const e = this.world.getEntity(this.entityBySession.get(client.sessionId));
         if (!e || !CLASSES[m.classId]) return;
+        // Competitive matches lock the class you deployed with: no swapping mid-match.
+        if (this.classLocked()) { client.send('class_result', { ok: false, reason: 'Class is locked for this match' }); return; }
         const pending = { classId: m.classId, talentId: m.talentId || null, variant: VARIANTS[m.variant] ? m.variant : 'standard' };
         if (this.map.safe && e.alive) {
           // Nobody dies on the concourse, so a class change there applies at once.
@@ -207,7 +211,8 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
       return this.world ? this.world.players().filter((e) => e.kind === 'bot').length : 0;
     }
 
-    addBot(team, classId = botClassFor(this.world, team)) {
+    addBot(team, classId) {
+      classId = classId || botClassFor(this.world, team);
       const n = this.world.entities.size;
       const bot = this.world.spawnEntity({ name: `${BOT_PREFIX}-${n}`, team, kind: 'bot', classId });
       this.world.respawn(bot);
@@ -259,6 +264,8 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
       if (humans >= cap) throw new Error('room full');
       return true;
     }
+
+    classLocked() { return this.kind === 'pvp' || this.kind === 'race'; }
 
     squadMax() { return this.kind === 'raid' ? RAID_SIZE : DUNGEON_MAX; }
 

@@ -184,3 +184,13 @@ Evidence keys: `t:file` is a test in `tests/`, `smoke:` is a check in `scripts/s
 |---|---|---|
 | Tune loot before moving on | PASS | pacing model and report (`npm run pacing`, playtest/loot-pacing.md); PvP pays by time played (modes within 3%), raid pays most per hour, duplicate protection, fewer drops, Chairman legendary odds, legendary trim at rank 30, scrip lowered; mixed play: rank 30 about 21 h, all gear about 1.4 h, collection median 31 h (90%: 66 h); t:pacing (4 tests), t:progression (11 tests), t:rewards-server (2 tests) |
 
+## User feedback, 2026-12-16 (PvP)
+
+| Request | Result | Evidence |
+|---|---|---|
+| No class swapping mid-game | PASS | PvP and Dungeon Races lock the class (server refuses, swap buttons hidden); t:pvp-server (class change refused in Arena); smoke (each new mode deploys with the class locked) |
+| An Arena mode with one life | PASS | 3v3 rounds, one life, prep, health-share tiebreak, first to three, reset between rounds, watch a teammate; t:arena (8 tests); smoke (bot Arena match plays at least three rounds; deploy shows the round strip); playtest (Arena 1:17 to 5:49) |
+| Conquest should feel like LoL or Dota | PASS | three-lane map, minion waves, turrets with dive aggro, shielded cores, empowered waves down a broken lane, growing respawns, bots that lane and respect turrets; t:lanes (9 tests), t:modes (bot match finishes); smoke (waves march, structures fall; deploy shows the lane strip); playtest (9:02 to 13:26, no time-outs, no stuck bots) |
+| An Assault mode (Wolfenstein, Unreal Tournament, Jedi Academy) | PASS | plant/defuse, destroy and hold objectives in order, moving spawns, swap sides, result to beat; t:assault (6 tests), t:modes (bot match finishes); smoke (both sides attack, objectives fall; deploy shows the objective strip); playtest (4:28 to 10:09) |
+| PvP fairness (from the analysis) | PASS | team respawn waves and a PvP taunt (t:pvp-fairness, 2 tests); alternating update order removes the first-added side's edge (33 of 64 sims won by the side added first); KOTH stomps 6 of 8 down to 3, CTF time-outs 3 of 8 down to 0. Known gap, not a failure: Breachers die soon after respawning more often (CHANGELOG) |
+

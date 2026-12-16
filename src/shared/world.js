@@ -14,6 +14,8 @@ import { outgoingMult, incomingMult, healMult, onDealt, onTaken, onHealed, spend
 export const shieldCap = (e) => Math.round(e.maxHp * 0.5);
 
 const STUCK_WINDOW = 3;
+// PvP taunt: how long a contractor stays goaded, and how much less damage it deals to anyone else meanwhile.
+export const TAUNT = { seconds: 3, ultSeconds: 4, cut: 0.3 };
 const STUCK_DIST = 0.75;
 
 export class World {
@@ -73,6 +75,7 @@ export class World {
     } else {
       const hp = o.hp || 1000;
       Object.assign(e, { radius: o.radius || 0.6, speed: o.speed || 0, hp, maxHp: hp, ai: false });
+      if (o.kind === 'minion' || o.kind === 'turret' || o.kind === 'core') e.respawnTime = 0;
     }
     this.entities.set(id, e);
     return e;
@@ -215,6 +218,9 @@ export class World {
           if (def.stun) this.stunEnt(o, def.stun);
           // A taunt turns monsters on the caster (bosses already go for the tank).
           if (def.taunt && o.kind === 'mob' && o.alive && !o.returning) o.target = c.id;
+          // In PvP a taunted contractor is goaded: for a few seconds it deals less damage to anyone but the
+          // taunter (and bots turn on the taunter).
+          if (def.taunt && (o.kind === 'player' || o.kind === 'bot') && o.alive) { o.tauntedBy = c.id; o.tauntUntil = this.time + (def.id === 'bastion' ? TAUNT.ultSeconds : TAUNT.seconds); }
         } else if (def.hits === 'ally' && o.team === c.team) {
           healed(o, def.heal || 0);
         }
@@ -245,7 +251,7 @@ export class World {
 
   // Bosses are unstoppable: they cannot be knocked back or stunned (they would otherwise be shoved into the backline).
   shove(t, fx, fz, amount) {
-    if (t.unstoppable) return;
+    if (t.unstoppable || t.anchored) return;
     let vx = t.x - fx, vz = t.z - fz;
     const d = Math.hypot(vx, vz) || 1;
     vx /= d; vz /= d;
@@ -264,6 +270,7 @@ export class World {
     if (!t || !t.alive || t.invulnerable || t.returning) return 0;
     let amt = amount;
     if (src && src.buffMult) amt *= src.buffMult;
+    if (src && src.tauntUntil > this.time && t.id !== src.tauntedBy) amt *= 1 - TAUNT.cut;
     amt *= outgoingMult(src) * incomingMult(t);
     // Shielded bosses take less (adds alive), exposed ones take more.
     if (t.damageTaken !== undefined && t.damageTaken !== 1) amt *= t.damageTaken;
@@ -275,6 +282,7 @@ export class World {
       amt -= absorbed;
     }
     t.hp -= amt;
+    for (const c of this.controllers) if (c.onDamage) c.onDamage(this, src, t, amt + absorbed);
     onDealt(src, t, amt + absorbed, def);
     onTaken(t, amt + absorbed);
     this.log.add('hit', this.time, { src: src ? src.id : null, dst: t.id, amount: amt, absorbed, weapon: def.id, crit: !!extra.crit });
@@ -312,10 +320,13 @@ export class World {
     if (v.kind === 'mob') v.respawnTimer = v.respawnTime;
     else if (v.kind === 'player' || v.kind === 'bot') v.respawnTimer = this.respawnTimeFor(v);
     else v.respawnTimer = 0;
-    if (src && src.id !== v.id && src.team !== v.team) src.kills++;
+    // Lane minions and structures give no kill credit; minions stay out of the killfeed.
+    if (src && src.id !== v.id && src.team !== v.team && !v.noCredit) src.kills++;
     const entry = { t: round2(this.time), killer: src ? src.name : 'Environment', victim: v.name, weapon: def ? def.name || def.id : '?', killerTeam: src ? src.team : null, victimTeam: v.team };
-    this.killFeed.push(entry);
-    if (this.killFeed.length > 12) this.killFeed.shift();
+    if (!v.quiet) {
+      this.killFeed.push(entry);
+      if (this.killFeed.length > 12) this.killFeed.shift();
+    }
     this.log.add('kill', this.time, { killer: src ? src.id : null, victim: v.id, weapon: entry.weapon, killerTeam: entry.killerTeam, victimTeam: v.team, victimKind: v.kind });
     for (const c of this.controllers) if (c.onKill) c.onKill(this, src, v);
   }
@@ -407,7 +418,19 @@ export class World {
     return null;
   }
 
+  thinkFor(e, dt) {
+    for (const c of this.controllers) if (c.think) return c.think(this, e, dt);
+    return null;
+  }
+
+  // Who a bot fights, when a controller picks it (Conquest keeps bots out of turret range). undefined: no opinion.
+  targetFor(e, range) {
+    for (const c of this.controllers) if (c.targetFor) { const t = c.targetFor(this, e, range); if (t !== undefined) return t; }
+    return undefined;
+  }
+
   focusFor(e) {
+    if (e.tauntUntil > this.time) { const t = this.entities.get(e.tauntedBy); if (t && t.alive) return t; }
     for (const c of this.controllers) if (c.focusFor) { const f = c.focusFor(this, e); if (f) return f; }
     return null;
   }
@@ -481,7 +504,12 @@ export class World {
     this.time += dt;
     this.tick++;
     const live = this.live;
-    for (const e of this.entities.values()) {
+    // Entities act in insertion order on even ticks and in reverse on odd ones, so in a mirrored fight
+    // neither side always gets the first shot (bots are added team by team, alternating).
+    const order = [...this.entities.values()];
+    if (this.tick % 2) order.reverse();
+    for (const e of order) {
+      if (!this.entities.has(e.id)) continue;
       for (const k of Object.keys(e.cooldowns)) e.cooldowns[k] = Math.max(0, e.cooldowns[k] - dt);
       if (e.stun > 0) e.stun = Math.max(0, e.stun - dt);
       if (e.buffTimer > 0) {
@@ -500,6 +528,9 @@ export class World {
         if (live) { const inp = botThink(this, e); stepMotion(e, inp, dt, this.map); this.trackStuck(e, inp, dt); }
       } else if (e.kind === 'mob') {
         if (live) { const inp = mobThink(this, e, dt); stepMotion(e, inp, dt, this.map); this.trackStuck(e, inp, dt); }
+      } else if (e.kind === 'minion' || e.kind === 'turret' || e.kind === 'core') {
+        // Lane units (Conquest) are driven by the mode controller.
+        if (live) { const inp = this.thinkFor(e, dt); if (inp && e.speed) stepMotion(e, inp, dt, this.map); }
       } else if (e.kind === 'player') {
         let inp = { dx: 0, dz: 0, jump: false };
         if (e.connected) {
@@ -557,6 +588,8 @@ export class World {
   }
 
   describeEntity(e) {
+    // Lane minions are numerous: a short record keeps the snapshot small.
+    if (e.kind === 'minion') return { id: e.id, n: e.name, k: 'minion', tm: e.team, ar: e.minion, x: round2(e.x), z: round2(e.z), y: 0, yaw: round2(e.yaw), sp: e.speed, rd: e.radius, hp: Math.round(e.hp), mhp: e.maxHp, sh: 0, a: e.alive ? 1 : 0, cd: {}, rs: 0, kills: 0, deaths: 0, score: 0 };
     const cd = {};
     for (const k of Object.keys(e.cooldowns)) if (e.cooldowns[k] > 0) cd[k] = round2(e.cooldowns[k]);
     return {
@@ -570,6 +603,9 @@ export class World {
       cos: e.cosmetics,
       in: e.kind === 'bot' || e.kind === 'mob' || e.kind === 'boss' ? e.intent || null : undefined,
       sk: e.stuck ? 1 : 0,
+      iv: e.invulnerable ? 1 : undefined,
+      tt: e.tauntUntil > this.time ? 1 : undefined, // taunted (PvP): deals less damage to anyone but the taunter
+      ln: e.lane || undefined,
       dr: e.classId ? Math.round(e.drive || 0) : undefined, // class drive meter (drive.js)
       sg: e.splitGroup || undefined,
       ad: e.add ? 1 : undefined, // a boss add (kill it first: it shields the boss)
