@@ -11,6 +11,7 @@
     "test": "node --test --test-concurrency=1 tests/*.test.mjs",
     "smoke": "node scripts/smoke.mjs",
     "playtest": "node scripts/playtest.mjs",
+    "pacing": "node scripts/loot-pacing.mjs",
     "verify": "node scripts/verify.mjs"
   },
   "dependencies": {

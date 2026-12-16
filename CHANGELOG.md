@@ -2,6 +2,17 @@
 
 Milestones follow the brief (G0, M0 to M13). Check results are from `npm run verify` on 2026-12-15 unless noted.
 
+## Loot tuning (2026-12-16)
+From user feedback: tune loot before moving on to the open world. A pacing model now plays fresh profiles through every activity with the real reward code and loot tables (`npm run pacing`, report in playtest/loot-pacing.md), and the numbers were tuned against it.
+- **What the model found:** Conquest paid 1.7 times what King of the Hill and Capture the Flag did per hour (a match paid the same whatever its length); the raid, the hardest content, paid the least XP per hour; drops came at about 10 an hour for a 17-piece collection, so commons were done in about an hour and most drops after that were duplicates; a mixed player never finished the collection in 200 hours, and a raider needed a median of 51 hours for the three legendaries.
+- **PvP pays by time played** (40 XP and 7 scrip a minute, plus a minute for the queue; a win adds 30%; 5 XP a kill, up to 15). All four modes now earn within 3% of each other.
+- **Harder content pays more per hour:** open world about 80% of PvP, dungeons and races 5-15% more, the raid about 28% more (raid boss 470 XP, clear 1400). Rank 30 takes about 21 hours of mixed play, all gear about 1.4 hours.
+- **Duplicate protection:** a drop picks an item you do not own of the rolled rarity, so a duplicate only comes once that rarity is complete in that table. The server knows what you own from your profile and what it handed out.
+- **Fewer, better drops:** dungeon bosses 25% (the last boss 50%), arena crates 50% on a win and 20% on a loss, a race win 50%, contracts 10%. Mixed play gets about 5 drops an hour.
+- **Legendaries:** the Chairman rolls epic or legendary evenly, and Chairman's gilt is now the rank 30 reward (Boardroom black stays a raid drop). A raider gets all three in a median of 5 raids (90%: 9); a mixed player finishes the collection in a median of 31 hours (90%: 66).
+- **Scrip** lowered by about 40%, so gear is bought over the first hour or two rather than in 45 minutes.
+- **Checks:** tests/pacing (4: PvP modes earn alike, harder content pays more, mixed-player milestones, raider legendaries), tests/progression (11: plus time-played PvP pay, duplicate protection, table weights), tests/rewards-server (duplicate protection and time played on the real server).
+
 ## Loot and progression (2026-12-16)
 From the gameplay priority list (combat feel, bosses and class identity are done): loot and progression. It stays horizontal, as DESIGN.md requires: nothing you earn changes a number.
 - **Rank and scrip:** every match, boss, clear, race win and open-world contract gives rank XP and scrip (the vendor's currency). 30 ranks; each needs 150 XP more than the last (400 for rank 2). Some ranks pay scrip, others an item (Veteran bronze at 3, Hostile horns at 5, Ion coil finish at 8, Cryo shell finish at 20, Boardroom black at 30).

@@ -14,7 +14,7 @@ import { DungeonRace } from '../shared/race.js';
 import { CLASSES, CLASS_IDS } from '../shared/classes.js';
 import { TICK_DT, TICK_RATE, PVP_SLOTS, PVP_MIN_SLOTS, DUNGEON_FILL, DUNGEON_MAX, RAID_SIZE, WORLD_MAX, HUB_MAX, DUNGEON_COMBAT_RESPAWN, RAID_COMBAT_RESPAWN, EVENT_LOG_CAP, RAID_COMP } from '../shared/constants.js';
 import { resolveLoadout, VARIANTS } from '../shared/unlocks.js';
-import { makeReward, rollLoot, seedFrom } from '../shared/progression.js';
+import { makeReward, rollLoot, seedFrom, CRATES } from '../shared/progression.js';
 import { BOSSES } from '../shared/encounters.js';
 import { botClassFor } from '../shared/ai.js';
 import { ZoneContracts } from '../shared/contracts.js';
@@ -37,6 +37,8 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
       this.rng = createRng(this.seed);
       this.log = new EventLog({ cap: EVENT_LOG_CAP });
       this.entityBySession = new Map();
+      this.owned = new Map(); // entity id -> loot ids the contractor has (from their profile, plus drops here)
+      this.joinedAt = new Map(); // entity id -> world time they joined (PvP pays by time played)
       this.stepsPerTick = fastForward ? Math.max(1, Math.min(400, Number(options.stepsPerTick) || 1)) : 1;
       this.endTimer = null;
       this.ended = false;
@@ -279,6 +281,9 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
       const e = this.world.spawnEntity({ name, team, kind: 'player', classId: loadout.classId, talentId: loadout.talent, variant: loadout.variant, cosmetics: loadout.cosmetics });
       e.connected = true;
       this.entityBySession.set(client.sessionId, e.id);
+      const had = options.profile && Array.isArray(options.profile.unlocked) ? options.profile.unlocked : [];
+      this.owned.set(e.id, new Set(had.filter((id) => typeof id === 'string').slice(0, 500)));
+      this.joinedAt.set(e.id, this.world.time);
       this.world.respawn(e);
       this.log.add('join', this.world.time, { id: e.id, name, team });
       if (this.kind === 'dungeon' || this.kind === 'raid') this.startRaid();
@@ -335,12 +340,14 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
     humansOn(team) { return this.world.players().filter((p) => p.kind === 'player' && (team === undefined || p.team === team)); }
 
     sendReward(e, reward) {
+      const own = this.owned.get(e.id);
+      if (own) for (const id of reward.loot) own.add(id);
       for (const c of this.clients) if (this.entityBySession.get(c.sessionId) === e.id) c.send('reward', reward);
     }
 
     roll(e, table, chance, ...key) {
       const rng = createRng(seedFrom(this.roomId, e.name, e.id, ...key));
-      return rng() < chance ? rollLoot(table, rng) : null;
+      return rng() < chance ? rollLoot(table, rng, [...(this.owned.get(e.id) || [])]) : null;
     }
 
     rewardFor(ev) {
@@ -354,9 +361,9 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
       } else if (ev.type === 'instance_clear') {
         for (const e of this.humansOn(ev.squad)) this.sendReward(e, makeReward(raidKind ? 'raid_clear' : 'dungeon_clear', `${this.instance.name} cleared`));
       } else if (ev.type === 'race_won') {
-        for (const e of this.humansOn(ev.squad)) this.sendReward(e, makeReward('race_win', 'Race won', { loot: [this.roll(e, 'arena_crate', 1, 'race')] }));
+        for (const e of this.humansOn(ev.squad)) this.sendReward(e, makeReward('race_win', 'Race won', { loot: [this.roll(e, CRATES.race_win.table, CRATES.race_win.chance, 'race')] }));
       } else if (ev.type === 'contract_complete') {
-        for (const e of this.humansOn()) this.sendReward(e, makeReward('contract', `Contracts: ${ev.zone}`, { loot: [this.roll(e, 'zone_crate', 0.3, 'contract', ev.cycle)] }));
+        for (const e of this.humansOn()) this.sendReward(e, makeReward('contract', `Contracts: ${ev.zone}`, { loot: [this.roll(e, CRATES.contract.table, CRATES.contract.chance, 'contract', ev.cycle)] }));
       }
     }
 
@@ -366,7 +373,7 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
         const w = this.world;
         for (const e of this.humansOn()) {
           const won = w.winner === e.team;
-          this.sendReward(e, makeReward('pvp_match', won ? 'Victory' : w.winner === null || w.winner === undefined ? 'Draw' : 'Defeat', { kills: e.kills, won, loot: [this.roll(e, 'arena_crate', won ? 1 : 0.35, 'match')] }));
+          this.sendReward(e, makeReward('pvp_match', won ? 'Victory' : w.winner === null || w.winner === undefined ? 'Draw' : 'Defeat', { kills: e.kills, won, minutes: (w.time - (this.joinedAt.get(e.id) ?? 0)) / 60, loot: [this.roll(e, CRATES[won ? 'pvp_win' : 'pvp_loss'].table, CRATES[won ? 'pvp_win' : 'pvp_loss'].chance, 'match')] }));
         }
       }
       this.lock(); // matchmaking skips a finished room; new players get a fresh one

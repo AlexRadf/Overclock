@@ -30,6 +30,8 @@ npm run verify     # build + tests + smoke + required documents; exits 0 only if
 npm run playtest   # gameplay playtest with bots across seeds; report to playtest/report.md
 ```
 
+**Loot pacing.** `npm run pacing` plays fresh profiles through every activity with the real reward code and loot tables and writes playtest/loot-pacing.md: XP, scrip and drops per hour, and when a player reaches each rank, owns all gear and finishes the collection.
+
 **Playtest.** `npm run playtest` plays bot matches headlessly: all four PvP modes (8 bots), both dungeons, the Dungeon Race, the Helix Spire raid (10 bots, about 80 minutes of game time, a few seconds of real time) and the open world, over several seeds (`--seeds N`, default 4; `--quick` for one; `--label "text"` names the run). It reports what works and what does not, including each boss's average fight length against its target (1:30-3:30 for a dungeon boss, about 8 minutes for a raid boss, about 12 for the final boss), graded bug, balance, pacing, ai and note, with per-class damage, healing, deaths and ability use, and where bots got stuck. Each run is appended to `playtest/history.jsonl`, and the report compares it with the previous run, so you can see whether a change made things better or worse (`--no-history` skips this).
 
 ## How to play

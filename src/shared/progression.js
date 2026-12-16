@@ -27,13 +27,13 @@ export function lootItem(id) {
 // chance: odds of a drop at all; min: the lowest rarity it can roll.
 export const LOOT_TABLES = {
   // Vault Chamber
-  dock_warden: { chance: 0.6, items: ['trim_dockside', 'trim_vault_steel', 'ion'] },
-  quartermaster_ilse: { chance: 0.6, items: ['trim_dockside', 'trim_vault_steel', 'crest_mohawk'] },
-  foreman_vex: { chance: 1, items: ['trim_vault_steel', 'crest_horns', 'ion', 'cryo'] },
+  dock_warden: { chance: 0.25, items: ['trim_dockside', 'trim_vault_steel', 'ion'] },
+  quartermaster_ilse: { chance: 0.25, items: ['trim_dockside', 'trim_vault_steel', 'crest_mohawk'] },
+  foreman_vex: { chance: 0.5, items: ['trim_vault_steel', 'crest_horns', 'ion', 'cryo'] },
   // Coolant Works
-  pump_golem: { chance: 0.6, items: ['trim_coolant', 'trim_hazard', 'ion'] },
-  brood_matron: { chance: 0.6, items: ['trim_coolant', 'trim_hazard', 'crest_mohawk'] },
-  chief_engineer_rusk: { chance: 1, items: ['trim_hazard', 'crest_horns', 'cryo', 'ion'] },
+  pump_golem: { chance: 0.25, items: ['trim_coolant', 'trim_hazard', 'ion'] },
+  brood_matron: { chance: 0.25, items: ['trim_coolant', 'trim_hazard', 'crest_mohawk'] },
+  chief_engineer_rusk: { chance: 0.5, items: ['trim_hazard', 'crest_horns', 'cryo', 'ion'] },
   // Helix Spire: every boss drops, rarer things deeper in.
   lobby_sentinel: { chance: 1, items: ['trim_vault_steel', 'trim_hazard', 'crest_horns', 'ion'] },
   compliance_officer: { chance: 1, items: ['crest_halo', 'trim_vault_steel', 'ion', 'crest_horns'] },
@@ -43,7 +43,7 @@ export const LOOT_TABLES = {
   liquidator: { chance: 1, items: ['cryo', 'crest_halo', 'trim_boardroom', 'crest_horns'] },
   synergy_collective: { chance: 1, items: ['trim_boardroom', 'crest_halo', 'cryo', 'crest_mohawk'] },
   coo_voss: { chance: 1, items: ['crest_halo', 'trim_boardroom', 'cryo', 'gilded'] },
-  chairman: { chance: 1, min: 'epic', items: ['crest_crown', 'trim_gilt', 'gilded', 'crest_halo', 'trim_boardroom'] },
+  chairman: { chance: 1, min: 'epic', weights: { epic: 1, legendary: 1 }, items: ['crest_crown', 'trim_gilt', 'gilded', 'crest_halo', 'trim_boardroom'] },
   // Crates: PvP matches, the open world, the vendor's requisition crate.
   arena_crate: { chance: 1, items: ['trim_arena_red', 'trim_arena_blue', 'trim_veteran', 'crest_mohawk', 'ion'] },
   zone_crate: { chance: 1, items: ['trim_moss', 'trim_dockside', 'trim_coolant', 'crest_horns', 'ion'] },
@@ -51,7 +51,10 @@ export const LOOT_TABLES = {
 };
 
 // Rolls one drop from a table, or null. rng() returns [0, 1).
-export function rollLoot(tableId, rng) {
+// owned: ids the contractor already has. Duplicate protection: once the rarity is rolled, an item of that rarity
+// they do not own is picked if the table has one, so a drop is only a duplicate when that rarity is complete.
+// A table can set its own rarity weights (weights) on top of RARITY_WEIGHT.
+export function rollLoot(tableId, rng, owned = []) {
   const t = LOOT_TABLES[tableId];
   if (!t || rng() >= t.chance) return null;
   const floor = t.min ? RARITIES.indexOf(t.min) : 0;
@@ -63,11 +66,13 @@ export function rollLoot(tableId, rng) {
   }
   const present = RARITIES.filter((r) => byRarity[r]);
   if (!present.length) return null;
-  const total = present.reduce((n, r) => n + RARITY_WEIGHT[r], 0);
+  const weight = (r) => (t.weights && t.weights[r] !== undefined ? t.weights[r] : RARITY_WEIGHT[r]);
+  const total = present.reduce((n, r) => n + weight(r), 0);
   let pick = rng() * total;
   let rarity = present[present.length - 1];
-  for (const r of present) { pick -= RARITY_WEIGHT[r]; if (pick < 0) { rarity = r; break; } }
-  const pool = byRarity[rarity];
+  for (const r of present) { pick -= weight(r); if (pick < 0) { rarity = r; break; } }
+  const fresh = byRarity[rarity].filter((id) => !owned.includes(id));
+  const pool = fresh.length ? fresh : byRarity[rarity];
   return pool[Math.floor(rng() * pool.length) % pool.length];
 }
 
@@ -89,30 +94,43 @@ export function rankFor(xp) {
 export const RANK_REWARDS = {
   2: { scrip: 100 }, 3: { item: 'trim_veteran' }, 4: { scrip: 150 }, 5: { item: 'crest_horns' },
   6: { scrip: 200 }, 8: { item: 'ion' }, 10: { scrip: 400 }, 12: { item: 'crest_mohawk' },
-  15: { scrip: 600 }, 20: { item: 'cryo' }, 25: { scrip: 1000 }, 30: { item: 'trim_boardroom' },
+  15: { scrip: 600 }, 20: { item: 'cryo' }, 25: { scrip: 1000 }, 30: { item: 'trim_gilt' },
 };
 
 // XP and scrip for each kind of result. Loot is rolled separately from LOOT_TABLES.
 export const REWARDS = {
-  pvp_match: { xp: 150, scrip: 50 },
-  pvp_win: { xp: 100, scrip: 50 },
-  pvp_kill: { xp: 10 }, // per kill, up to 15 kills
-  dungeon_boss: { xp: 120, scrip: 40 },
-  raid_boss: { xp: 300, scrip: 100 },
-  dungeon_clear: { xp: 300, scrip: 150 },
-  raid_clear: { xp: 1000, scrip: 500 },
-  race_win: { xp: 250, scrip: 150 },
-  contract: { xp: 100, scrip: 40 },
+  // PvP pays by the match's length (per minute, plus one minute for the queue), so short and long modes earn
+  // at the same rate; a win adds a share on top.
+  pvp_match: { xp: 40, scrip: 7, perMinute: true },
+  pvp_win: { share: 0.3 },
+  pvp_kill: { xp: 5 }, // per kill, up to 15 kills
+  dungeon_boss: { xp: 100, scrip: 15 },
+  raid_boss: { xp: 470, scrip: 65 },
+  dungeon_clear: { xp: 250, scrip: 55 },
+  raid_clear: { xp: 1400, scrip: 250 },
+  race_win: { xp: 250, scrip: 55 },
+  contract: { xp: 85, scrip: 12 },
 };
 
-// Builds a reward for one contractor. extra: { kills, loot: [ids] }.
+// Crates handed out with a result: which loot table and the chance of getting one.
+export const CRATES = {
+  pvp_win: { table: 'arena_crate', chance: 0.5 },
+  pvp_loss: { table: 'arena_crate', chance: 0.2 },
+  race_win: { table: 'arena_crate', chance: 0.5 },
+  contract: { table: 'zone_crate', chance: 0.1 },
+};
+
+// Builds a reward for one contractor. extra: { kills, won, minutes (PvP match length), loot: [ids] }.
 export function makeReward(kind, label, extra = {}) {
   const base = REWARDS[kind] || {};
   let xp = base.xp || 0;
   let scrip = base.scrip || 0;
   if (kind === 'pvp_match') {
+    const minutes = Math.min(15, Math.max(1, extra.minutes || 3)) + 1;
+    xp = Math.round(xp * minutes);
+    scrip = Math.round(scrip * minutes);
+    if (extra.won) { xp += Math.round(xp * REWARDS.pvp_win.share); scrip += Math.round(scrip * REWARDS.pvp_win.share); }
     xp += Math.min(15, extra.kills || 0) * REWARDS.pvp_kill.xp;
-    if (extra.won) { xp += REWARDS.pvp_win.xp; scrip += REWARDS.pvp_win.scrip; }
   }
   return { kind, label, xp, scrip, loot: (extra.loot || []).filter(Boolean) };
 }

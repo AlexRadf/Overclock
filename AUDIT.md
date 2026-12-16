@@ -178,3 +178,9 @@ Evidence keys: `t:file` is a test in `tests/`, `smoke:` is a check in `scripts/s
 | Requisitions use the economy | PASS | gear priced 300 scrip and rank-gated, requisition crate 150 scrip, collection with sources; t:progression (vendor and crates); smoke: Requisitions gated, reward then purchase; screenshots/loot-requisitions.png |
 | Missing art has a placeholder | PASS | 17 manifest slots (`model.weapon.*`, `model.cosmetic.*`) for the new pieces, built from primitives in actors.js until final models exist; t:progression checks every loot item has a slot |
 
+## User feedback, 2026-12-16 (loot tuning)
+
+| Request | Result | Evidence |
+|---|---|---|
+| Tune loot before moving on | PASS | pacing model and report (`npm run pacing`, playtest/loot-pacing.md); PvP pays by time played (modes within 3%), raid pays most per hour, duplicate protection, fewer drops, Chairman legendary odds, legendary trim at rank 30, scrip lowered; mixed play: rank 30 about 21 h, all gear about 1.4 h, collection median 31 h (90%: 66 h); t:pacing (4 tests), t:progression (11 tests), t:rewards-server (2 tests) |
+
