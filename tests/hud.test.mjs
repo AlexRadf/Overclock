@@ -40,3 +40,22 @@ test('every ability has an icon slot and every class a portrait slot, with the f
     }
   }
 });
+
+test('reward rows: gain, new and salvaged items with rarity, rank-ups with their payout', async () => {
+  const { rewardRows } = await import('../src/client/hud.js');
+  const { applyReward } = await import('../src/shared/progression.js');
+  const first = applyReward({ unlocked: [], xp: 0, scrip: 0 }, { kind: 'dungeon_boss', label: 'Foreman Vex', xp: 450, scrip: 40, loot: ['cryo'] });
+  const r = rewardRows(first.summary);
+  assert.equal(r.head, 'Foreman Vex');
+  assert.match(r.gain, /\+450 XP/);
+  assert.match(r.gain, /\+40 scrip/);
+  assert.equal(r.items[0].rarity, 'epic');
+  assert.equal(r.items[0].new, true);
+  assert.match(r.items[0].sub, /New epic weapon finish/);
+  assert.deepEqual(r.ranks.map((x) => x.rank), [2]);
+  assert.match(r.ranks[0].sub, /\+100 scrip/);
+  const again = rewardRows(applyReward(first.profile, { kind: 'crate', label: 'Crate', xp: 0, scrip: 0, loot: ['cryo'] }).summary);
+  assert.equal(again.items[0].new, false);
+  assert.match(again.items[0].sub, /salvaged for 150 scrip/);
+  assert.equal(again.gain, '');
+});

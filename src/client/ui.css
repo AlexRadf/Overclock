@@ -435,3 +435,46 @@ body { font-family: var(--oc-font-hud); }
 #match-hud.observer #chat { display: none; }
 #match-hud.observer #spectator-hud { top: auto; left: auto; right: 12px; bottom: 26px; }
 #match-hud.safe-zone #vitals { display: none; }
+
+/* ---------- Loot and progression ----------
+   Rarity reads by colour everywhere: the toast, the beam, the results screen, the vendor and the collection. */
+.r-common { --rar: var(--oc-rarity-common); }
+.r-rare { --rar: var(--oc-rarity-rare); }
+.r-epic { --rar: var(--oc-rarity-epic); }
+.r-legendary { --rar: var(--oc-rarity-legendary); }
+.rname { color: var(--rar, var(--oc-text)); font-weight: 800; }
+.rank-strip { display: flex; align-items: center; gap: 12px; width: min(1100px, 94vw); margin-bottom: 10px; padding: 6px 10px; background: var(--oc-hud-plate); font-family: var(--oc-font-hud); text-transform: uppercase; letter-spacing: 1px; font-size: 12px; }
+.rk-badge { display: inline-grid; place-items: center; min-width: 30px; height: 30px; background: var(--oc-xp); color: var(--oc-hud-plate); font-weight: 900; font-size: 16px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.rk-name { font-weight: 800; color: var(--oc-text); }
+.rk-bar { flex: 1; height: 6px; background: var(--oc-hud-line); position: relative; min-width: 80px; }
+.rk-bar i { position: absolute; inset: 0 auto 0 0; background: var(--oc-xp); }
+.rk-xp { color: var(--oc-muted); }
+.rk-scrip { color: var(--oc-scrip); font-weight: 800; }
+.rk-coll { color: var(--oc-muted); }
+.sub-title { font-family: var(--oc-font-hud); font-weight: 800; letter-spacing: 2px; text-transform: uppercase; font-size: 11px; color: var(--oc-accent-2); margin: 12px 0 4px; }
+.item.offer.locked { opacity: 0.55; }
+.item.coll { cursor: default; border-left-color: var(--rar); }
+.item.coll.missing { opacity: 0.45; }
+.item.coll.missing .rname { color: var(--oc-muted); }
+#vendor-msg { min-height: 18px; font-size: 13px; }
+#vendor-msg .warn { color: var(--oc-danger); }
+
+#loot-feed { position: absolute; right: 18px; top: 42%; width: 280px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+.loot-card { background: var(--oc-hud-plate); border-left: 4px solid var(--rar, var(--oc-xp)); padding: 6px 10px; animation: loot-in 0.35s ease-out; transition: opacity 0.5s, transform 0.5s; font-size: 12px; }
+.loot-card.out { opacity: 0; transform: translateX(30px); }
+.loot-card.r-legendary { box-shadow: 0 0 18px color-mix(in srgb, var(--oc-rarity-legendary) 55%, transparent); }
+.loot-card.r-epic { box-shadow: 0 0 12px color-mix(in srgb, var(--oc-rarity-epic) 45%, transparent); }
+.lc-head, .rw-head { display: flex; justify-content: space-between; gap: 8px; font-family: var(--oc-font-hud); text-transform: uppercase; letter-spacing: 1px; font-weight: 800; color: var(--oc-text); }
+.lc-head b, .rw-head b { color: var(--oc-xp); }
+.lc-item, .rw-item { margin-top: 3px; padding-left: 6px; border-left: 2px solid var(--rar); }
+.lc-name { color: var(--rar); font-weight: 800; font-size: 14px; }
+.lc-item small, .rw-item small, .lc-rank small, .rw-rank small { display: block; color: var(--oc-muted); }
+.lc-item.new .lc-name::after, .rw-item.new .rname::after { content: ' NEW'; font-size: 10px; color: var(--oc-good); letter-spacing: 1px; }
+.lc-rank, .rw-rank { margin-top: 3px; color: var(--oc-xp); font-weight: 800; font-family: var(--oc-font-hud); text-transform: uppercase; }
+@keyframes loot-in { from { opacity: 0; transform: translateX(40px) scale(0.96); } to { opacity: 1; transform: none; } }
+
+#results-rewards { margin-top: 12px; }
+.rw-total { display: flex; align-items: center; gap: 14px; font-family: var(--oc-font-hud); text-transform: uppercase; font-weight: 800; letter-spacing: 1px; padding: 6px 0; color: var(--oc-xp); }
+.rw-total span:nth-child(2) { color: var(--oc-scrip); }
+.rw-total span:nth-child(3) { color: var(--oc-text); }
+.rw { background: var(--oc-hud-plate-2); padding: 6px 10px; margin: 4px 0; }

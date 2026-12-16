@@ -17,21 +17,36 @@ export function buildAttachments(rig, e) {
   const group = [];
   if (rig.type !== 'humanoid' || (kindOf(e) !== 'player' && kindOf(e) !== 'bot')) return group;
   const bone = (n) => rig.skeleton.getBoneByName(n);
-  const add = (boneName, geo, color, pos, name) => {
-    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.3 }));
+  // Epic and legendary loot glows a little, so it reads across the arena.
+  const glow = (item) => (item && (item.rarity === 'epic' || item.rarity === 'legendary') ? (item.rarity === 'legendary' ? 0.55 : 0.3) : 0);
+  const add = (boneName, geo, color, pos, name, emissive = 0, rot = null) => {
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.3, emissive: emissive ? color : 0, emissiveIntensity: emissive }));
     m.position.set(...pos);
+    if (rot) m.rotation.set(...rot);
     m.name = name;
     bone(boneName).add(m);
     group.push(m);
   };
   const variant = VARIANTS[e.v] || VARIANTS.standard;
-  add('rLowerArm', new THREE.BoxGeometry(0.1, 0.12, 0.55), variant.color, [0, -0.3, 0.2], `weapon:${variant.id}`);
+  add('rLowerArm', new THREE.BoxGeometry(0.1, 0.12, 0.55), variant.color, [0, -0.3, 0.2], `weapon:${variant.id}`, glow(variant));
   const c = e.cos || {};
   const trim = COSMETICS[c.trim] || COSMETICS.trim_none;
-  add('chest', new THREE.BoxGeometry(0.54, 0.08, 0.34), trim.color, [0, 0.12, 0], `trim:${trim.id}`);
+  add('chest', new THREE.BoxGeometry(0.54, 0.08, 0.34), trim.color, [0, 0.12, 0], `trim:${trim.id}`, glow(trim));
   const crest = COSMETICS[c.crest] || COSMETICS.crest_none;
   if (crest.shape === 'fin') add('head', new THREE.BoxGeometry(0.05, 0.22, 0.34), crest.color, [0, 0.36, 0], `crest:${crest.id}`);
   if (crest.shape === 'antenna') add('head', new THREE.CylinderGeometry(0.02, 0.02, 0.45, 6), crest.color, [0.1, 0.45, 0], `crest:${crest.id}`);
+  const cn = `crest:${crest.id}`, g = glow(crest);
+  if (crest.shape === 'horns') {
+    for (const sx of [-1, 1]) add('head', new THREE.ConeGeometry(0.05, 0.26, 8), crest.color, [sx * 0.15, 0.3, 0.02], cn, g, [0, 0, -sx * 0.5]);
+  }
+  if (crest.shape === 'halo') add('head', new THREE.TorusGeometry(0.2, 0.025, 8, 24), crest.color, [0, 0.52, 0], cn, Math.max(g, 0.5), [Math.PI / 2, 0, 0]);
+  if (crest.shape === 'mohawk') {
+    for (let i = 0; i < 4; i++) add('head', new THREE.ConeGeometry(0.04, 0.16 + (i === 1 || i === 2 ? 0.05 : 0), 6), crest.color, [0, 0.32, 0.15 - i * 0.1], cn, g);
+  }
+  if (crest.shape === 'crown') {
+    add('head', new THREE.CylinderGeometry(0.17, 0.17, 0.07, 16, 1, true), crest.color, [0, 0.33, 0], cn, g);
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; add('head', new THREE.ConeGeometry(0.035, 0.1, 6), crest.color, [Math.cos(a) * 0.17, 0.41, Math.sin(a) * 0.17], cn, g); }
+  }
   return group;
 }
 

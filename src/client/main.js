@@ -8,9 +8,11 @@ import { Net } from './net.js';
 import { loadProfile, saveProfile, rebind, resetBinds, BIND_LABELS } from './profile.js';
 import { CLASSES, CLASS_IDS } from '../shared/classes.js';
 import { DRIVES } from '../shared/drive.js';
-import { availableTalents, availableVariants, availableCosmetics, resolveLoadout, GEAR, VARIANTS, COSMETICS, unlockGear } from '../shared/unlocks.js';
+import { availableTalents, availableVariants, availableCosmetics, resolveLoadout, GEAR, VARIANTS, COSMETICS } from '../shared/unlocks.js';
+import { applyReward, buy, OFFERS, rankFor, lootItem, lootSources, RANK_REWARDS, RARITIES, RARITY_NAME, MAX_RANK } from '../shared/progression.js';
+import { BOSSES } from '../shared/encounters.js';
 import { setVolume } from './audio.js';
-import { keyLabel } from './hud.js';
+import { keyLabel, rewardRows } from './hud.js';
 import { INSTANCES, bossesOf } from '../shared/instances.js';
 import { ARCHETYPE_LABEL } from '../shared/encounters.js';
 import { progressText, fmtTime } from '../shared/progress.js';
@@ -34,6 +36,7 @@ let net = null;
 let lastQueue = { kind: 'pvp', mode: 'tdm' };
 let selectedClass = profile.lastClass || 'juggernaut';
 let resultsTimer = null;
+let sessionRewards = []; // reward summaries from this session, for the results screen
 let inHub = false;
 let roomsTimer = null;
 
@@ -84,16 +87,85 @@ function renderQueues() {
   $('queue-list').dataset.items = JSON.stringify(items);
 }
 
-function renderVendor() {
+// ---------- Progression: rank strip, Requisitions, collection ----------
+const SOURCE_NAME = { arena_crate: 'PvP match crate', zone_crate: 'Sump Yard contract crate', vendor_crate: 'Requisition crate' };
+const sourceName = (t) => SOURCE_NAME[t] || (BOSSES[t] ? BOSSES[t].name : t);
+const LOOT_IDS = [
+  ...Object.keys(VARIANTS).filter((id) => VARIANTS[id].loot),
+  ...Object.keys(COSMETICS).filter((id) => COSMETICS[id].rarity),
+].sort((a, b) => RARITIES.indexOf(lootItem(a).rarity) - RARITIES.indexOf(lootItem(b).rarity) || lootItem(a).name.localeCompare(lootItem(b).name));
+
+function whereFrom(id) {
+  const out = lootSources(id).map(sourceName);
+  for (const [r, rr] of Object.entries(RANK_REWARDS)) if (rr.item === id) out.unshift(`Rank ${r}`);
+  return out;
+}
+
+function rankStrip() {
+  const r = rankFor(profile.xp || 0);
+  const pct = r.next ? Math.round((r.into / r.next) * 100) : 100;
+  const owned = LOOT_IDS.filter((id) => profile.unlocked.includes(id)).length;
+  return `<span class="rk-badge">${r.rank}</span><span class="rk-name">Rank ${r.rank}${r.rank >= MAX_RANK ? ' (max)' : ''}</span>`
+    + `<span class="rk-bar"><i style="width:${pct}%"></i></span><span class="rk-xp">${r.next ? `${r.into} / ${r.next} XP` : 'Max rank'}</span>`
+    + `<span class="rk-scrip">${profile.scrip || 0} scrip</span><span class="rk-coll">Collection ${owned}/${LOOT_IDS.length}</span>`;
+}
+
+function renderRank() { $('hub-rank').innerHTML = rankStrip(); }
+
+function renderVendor(msg = '') {
+  const rank = rankFor(profile.xp || 0).rank;
+  const offer = (o, title, sub) => {
+    const owned = o.kind === 'gear' && profile.unlocked.includes(o.id);
+    const locked = rank < o.rank;
+    const label = owned ? 'Owned' : locked ? `Rank ${o.rank}` : `${o.price} scrip`;
+    const can = !owned && !locked && (profile.scrip || 0) >= o.price;
+    return `<div class="item offer ${locked ? 'locked' : ''}"><div>${title}<small>${sub}</small></div><button data-buy="${o.id}" ${can ? '' : 'disabled'}>${label}</button></div>`;
+  };
+  const crate = offer(OFFERS.vendor_crate, 'Requisition crate', `One random cosmetic or variant from the stores. A duplicate is salvaged for scrip.`);
   const gear = Object.values(GEAR).map((g) => {
-    const owned = profile.unlocked.includes(g.id);
-    const cos = g.grants.cosmetic ? ` + cosmetic: ${COSMETICS[g.grants.cosmetic].name}` : '';
-    return `<div class="item"><div>${g.name}<small>${CLASSES[g.classId].name} &middot; ${g.grants.talent ? 'adds talent option' : 'adds weapon variant'}${cos} &middot; no stat change</small></div><button data-unlock="${g.id}" ${owned ? 'disabled' : ''}>${owned ? 'Owned' : 'Requisition'}</button></div>`;
+    const cos = g.grants.cosmetic ? ` + ${COSMETICS[g.grants.cosmetic].name}` : '';
+    return offer(OFFERS[g.id], g.name, `${CLASSES[g.classId].name} &middot; ${g.grants.talent ? 'alternate talent' : 'weapon variant'}${cos} &middot; no stat change`);
   }).join('');
-  $('vendor-list').innerHTML = `<small>Placeholder vendor. No economy in v0.1, so requisitions are free.</small>${gear}`;
+  const coll = LOOT_IDS.map((id) => {
+    const it = lootItem(id);
+    const have = profile.unlocked.includes(id);
+    const kind = it.kind === 'variant' ? 'Weapon finish (any class)' : it.slot === 'crest' ? 'Helmet crest' : 'Armour trim';
+    return `<div class="item coll r-${it.rarity} ${have ? 'have' : 'missing'}" data-loot="${id}"><div><span class="rname">${esc(it.name)}</span><small>${RARITY_NAME[it.rarity]} ${kind.toLowerCase()} &middot; ${esc(whereFrom(id).join(', '))}</small></div><span class="badge">${have ? 'Owned' : ''}</span></div>`;
+  }).join('');
+  $('vendor-list').innerHTML = `<div id="vendor-msg">${msg}</div>`
+    + `<div class="sub-title">For sale</div>${crate}${gear}`
+    + `<div class="sub-title">Collection</div><small>Cosmetics and variants only: nothing here changes a number. Earn them from bosses, crates and ranks.</small>${coll}`;
+}
+
+// A reward from the server: added to the profile and saved, shown as a toast, kept for the results screen.
+function onReward(m) {
+  const r = applyReward(profile, m);
+  profile = r.profile;
+  persist();
+  sessionRewards.push(r.summary);
+  renderHub(); // rank strip, vendor prices and the loadout lists pick up the new XP, scrip and items
+  if (game) game.showLoot(r.summary);
+  if (!$('screen-results').classList.contains('hidden')) renderResultsRewards();
+}
+
+function renderResultsRewards() {
+  const el = $('results-rewards');
+  if (!sessionRewards.length) { el.innerHTML = ''; return; }
+  const r = rankFor(profile.xp || 0);
+  const pct = r.next ? Math.round((r.into / r.next) * 100) : 100;
+  const xp = sessionRewards.reduce((a, x) => a + x.xp, 0);
+  const scrip = sessionRewards.reduce((a, x) => a + x.scrip + x.items.reduce((b, it) => b + (it.salvage || 0), 0) + x.ranks.reduce((b, rk) => b + rk.scrip, 0), 0);
+  const rows = sessionRewards.map((x) => {
+    const w = rewardRows(x);
+    return `<div class="rw"><div class="rw-head"><span>${esc(w.head)}</span><b>${esc(w.gain)}</b></div>`
+      + w.items.map((it) => `<div class="rw-item r-${it.rarity}${it.new ? ' new' : ''}"><span class="rname">${esc(it.name)}</span><small>${esc(it.sub)}</small></div>`).join('')
+      + w.ranks.map((k) => `<div class="rw-rank">Rank ${k.rank}<small>${esc(k.sub)}</small></div>`).join('') + '</div>';
+  }).join('');
+  el.innerHTML = `<div class="rw-total"><span>+${xp} XP</span><span>+${scrip} scrip</span><span>Rank ${r.rank}</span><span class="rk-bar"><i style="width:${pct}%"></i></span></div>${rows}`;
 }
 
 function renderHub() {
+  renderRank();
   renderClassList();
   renderLoadoutSelects();
   renderQueues();
@@ -185,7 +257,9 @@ async function enterSession(join, { role }) {
   if (net) net.leave();
   net = new Net();
   net.onStatus = (s) => setStatus(s === 'left' ? 'Disconnected' : s === 'connected' ? '' : s);
+  sessionRewards = [];
   net.on('snap', (s) => game.handleSnap(s))
+    .on('reward', (m) => onReward(m))
     .on('role', (m) => onRole(m))
     .on('match_end', (m) => onMatchEnd(m))
     .on('chat', (m) => game.appendChat(m))
@@ -237,6 +311,7 @@ function onMatchEnd(m) {
     text = `<div>Winner: ${m.winnerName || 'Draw'}</div><div>Score ${scores}</div>`;
   }
   body.innerHTML = text;
+  renderResultsRewards();
   showScreen('screen-results');
   clearTimeout(resultsTimer);
   resultsTimer = setTimeout(returnToHub, 12000);
@@ -372,8 +447,21 @@ function boot() {
       $('hub-msg').textContent = `Queued: ${it.title}. Press Deploy.`;
       return;
     }
-    const un = ev.target.closest('[data-unlock]');
-    if (un) { profile = unlockGear(profile, un.dataset.unlock); persist(); renderHub(); return; }
+    const by = ev.target.closest('[data-buy]');
+    if (by) {
+      const res = buy(profile, by.dataset.buy);
+      if (!res.ok) { renderVendor(`<span class="warn">${esc(res.reason)}</span>`); return; }
+      profile = res.profile;
+      persist();
+      let msg = `Requisitioned: ${esc(OFFERS[by.dataset.buy].name)}`;
+      if (res.summary) {
+        const it = rewardRows(res.summary).items[0];
+        msg = `<span class="r-${it.rarity} rname">${esc(it.name)}</span> <small>${esc(it.sub)}</small>`;
+      }
+      renderHub();
+      renderVendor(msg);
+      return;
+    }
     const sp = ev.target.closest('[data-spectate]');
     if (sp) { spectateRoom(sp.dataset.spectate); return; }
     const b = ev.target.closest('[data-bind]');
@@ -452,4 +540,4 @@ function boot() {
 
 boot();
 // Debug hook used by the smoke test (read-only handles into the running client).
-window.__overclock = { get game() { return game; }, get net() { return net; }, get profile() { return profile; }, get inHub() { return inHub; }, clips: () => exerciseClips(), openStation };
+window.__overclock = { get game() { return game; }, get net() { return net; }, get profile() { return profile; }, get inHub() { return inHub; }, clips: () => exerciseClips(), openStation, reward: (m) => onReward(m) };

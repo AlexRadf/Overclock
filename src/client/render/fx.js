@@ -124,6 +124,16 @@ export class CombatFx {
     if (near) this.shake(Math.min(0.55, 0.15 + r * 0.04));
   }
 
+  // A loot drop: a tall column of light where the boss fell, in the best item's rarity colour, fading over 4 s.
+  beam(x, z, color) {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.45, 14, 16, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    m.position.set(x, 7, z);
+    this.scene.add(m);
+    this.tracers.push({ m, t: 0, life: 4, own: true, peak: 0.45 });
+    this.burst({ x, y: 0.4, z }, color, 40, 3, 9);
+    this.stats.beams = (this.stats.beams || 0) + 1;
+  }
+
   shake(amount) {
     const k = this.settings && typeof this.settings.shake === 'number' ? this.settings.shake : 1;
     if (!(amount * k > 0)) return;
@@ -198,8 +208,8 @@ export class CombatFx {
         const o = list[i];
         o.t += dt;
         const k = o.t / o.life;
-        if (k >= 1) { this.scene.remove(o.m); o.m.material.dispose(); list.splice(i, 1); continue; }
-        o.m.material.opacity = 1 - k;
+        if (k >= 1) { this.scene.remove(o.m); o.m.material.dispose(); if (o.own) o.m.geometry.dispose(); list.splice(i, 1); continue; }
+        o.m.material.opacity = (o.peak || 1) * (1 - k);
         if (o.r) o.m.scale.setScalar(0.3 + (o.r - 0.3) * (1 - (1 - k) * (1 - k)));
       }
     }

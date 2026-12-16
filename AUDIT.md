@@ -168,3 +168,13 @@ Evidence keys: `t:file` is a test in `tests/`, `smoke:` is a check in `scripts/s
 |---|---|---|
 | More HUD tweaks using Unreal Tournament and Ratchet & Clank as visual references | PASS | vitals bottom left (portrait, big slanted number, health segments, shield, hit and heal flashes, low-health beat); icon ability bar with a glowing ultimate; bevelled scanlined plates and chunky numbers; score bumps; kill callouts; t:hud (3 tests); smoke 49/49; screenshots/esports-player-tdm.png, esports-player-dungeon.png, esports-observer-pvp.png, esports-observer-raid.png, esports-death.png |
 | Placeholder and reference image for anything that needs creating | PASS | 19 ability icons and 4 class portraits as placeholders in assets/hud/ with manifest slots; reference sheets assets/hud/refs/ability-icons.png and class-portraits.png; t:hud checks every ability and class has art and a reference |
+
+## User feedback, 2026-12-16 (loot and progression)
+
+| Request | Result | Evidence |
+|---|---|---|
+| Start loot progression (step 4 of the agreed gameplay list) | PASS | rank XP and scrip for PvP matches (win and kill bonus, kills capped), dungeon and raid bosses and clears, race wins and contracts; 30 ranks with payouts; boss loot tables (60% dungeon, 100% raid, epic floor for the Chairman) and crates; salvage; t:progression (9 tests), t:rewards-server (2 tests); smoke: boss loot toast and beam from a real server reward, results with rewards (53/53); screenshots/boss-loot.png, results-rewards.png, loot-toast.png |
+| Progression stays horizontal (DESIGN.md: never a stat change) | PASS | t:progression checks no loot item carries a stat field and owned loot only adds loadout options |
+| Requisitions use the economy | PASS | gear priced 300 scrip and rank-gated, requisition crate 150 scrip, collection with sources; t:progression (vendor and crates); smoke: Requisitions gated, reward then purchase; screenshots/loot-requisitions.png |
+| Missing art has a placeholder | PASS | 17 manifest slots (`model.weapon.*`, `model.cosmetic.*`) for the new pieces, built from primitives in actors.js until final models exist; t:progression checks every loot item has a slot |
+

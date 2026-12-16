@@ -126,6 +126,9 @@
   --oc-scene-target-enemy: #ff4a4a; --oc-scene-target-ally: #5cff9a;
   --oc-fx-melee: #ffb347; --oc-fx-energy: #6be8ff; --oc-fx-flash: #ffffff; --oc-fx-shock: #ffffff;
   --oc-scene-apron: #10151d;
+  /* Loot rarity: the same four colours on toasts, the drop beam, results, the vendor and the collection. */
+  --oc-rarity-common: #c8d2dc; --oc-rarity-rare: #3fa9ff; --oc-rarity-epic: #b46bff; --oc-rarity-legendary: #ffb020;
+  --oc-xp: #6be8ff; --oc-scrip: #ffd86b;
   --oc-scene-shade: #000000; --oc-scene-shine: #ffffff;
   --oc-biome-reef-sky: #06303f; --oc-biome-reef-fog: #0a3f52; --oc-biome-reef-floor: #0f3a44; --oc-biome-reef-accent: #3dffe0; --oc-biome-reef-prop: #ff7a9c; --oc-biome-reef-prop2: #ffb35c; --oc-biome-reef-light: #9ff0ff; --oc-biome-reef-particle: #bff6ff;
   --oc-biome-storm-sky: #1a2029; --oc-biome-storm-fog: #252c36; --oc-biome-storm-floor: #222a33; --oc-biome-storm-accent: #8fb8ff; --oc-biome-storm-prop: #3a434f; --oc-biome-storm-prop2: #59646f; --oc-biome-storm-light: #b8c8e0; --oc-biome-storm-particle: #9fb4cc;

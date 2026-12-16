@@ -144,9 +144,15 @@ try {
   check('E at a station opens its terminal', station === 'queue', station);
   await page.keyboard.press('Escape');
 
-  // M11: requisition gear at the vendor; its cosmetic is equipped and shows on the deployed character.
+  // Progression: a fresh profile is rank 1 with no scrip, so gear is rank-gated and priced. A reward (the same
+  // handler the server's 'reward' message runs) adds XP, scrip and an item; then the gear is bought with scrip.
   await page.evaluate(() => window.__overclock.openStation('vendor'));
-  await page.click('[data-unlock="gear_jug_mk2"]');
+  const gate = await page.evaluate(() => { const b = document.querySelector('[data-buy="gear_jug_mk2"]'); return { disabled: b.disabled, text: b.textContent, crate: !!document.querySelector('[data-buy="vendor_crate"]'), coll: document.querySelectorAll('#vendor-list .coll').length }; });
+  check('Requisitions: gear is rank-gated and priced, with a crate and the loot collection listed', gate.disabled && /Rank 2/.test(gate.text) && gate.crate && gate.coll >= 17, JSON.stringify(gate));
+  await page.evaluate(() => window.__overclock.reward({ kind: 'dungeon_clear', label: 'Smoke contract', xp: 500, scrip: 400, loot: ['ion'] }));
+  await page.click('[data-buy="gear_jug_mk2"]');
+  const bought = await page.evaluate(() => { const p = window.__overclock.profile; return { xp: p.xp, scrip: p.scrip, ion: p.unlocked.includes('ion'), gear: p.unlocked.includes('gear_jug_mk2'), rank: document.getElementById('hub-rank').textContent }; });
+  check('a reward adds XP, scrip and loot, ranks up, and scrip buys gear', bought.gear && bought.ion && bought.xp === 500 && bought.scrip === 400 + 100 - 300 && /Rank 2/.test(bought.rank), JSON.stringify(bought));
   await page.evaluate(() => window.__overclock.openStation('class'));
   await page.click('[data-class="juggernaut"]');
   await page.selectOption('#crest-select', 'crest_fin');
@@ -188,8 +194,17 @@ try {
     };
   });
   check('esports HUD: scorebug with both teams and the clock, a card per contractor on each side', cards.left === cards.mine && cards.right === cards.theirs && cards.mine > 0 && /Helix Dynamics/.test(cards.bug) && /Vantage Ordnance/.test(cards.bug) && /\d+:\d\d/.test(cards.bug), `${cards.left}+${cards.right} cards | ${cards.bug}`);
-  await page.keyboard.press('KeyP');
-  await page.click('#pause-leave');
+  // End the match on the server with the player's team ahead: the server's reward reaches the client, and the
+  // results screen lists XP, scrip and the arena crate's item in its rarity colour.
+  const tdm = [...srv.rooms.values()].find((r) => r.kind === 'pvp' && !r.ended && !r.botOnly && r.humansOn().length);
+  if (tdm) { const myTeam = tdm.humansOn()[0].team; tdm.world.winner = myTeam; tdm.world.matchState = 'ended'; }
+  const report = await waitFor(async () => page.evaluate(() => {
+    const el = document.getElementById('results-rewards');
+    return !document.getElementById('screen-results').classList.contains('hidden') && /Victory/.test(el.textContent) && el.querySelector('.rw-item') ? el.innerText.replace(/\s+/g, ' ') : null;
+  }), 8000, 'results rewards').then((v) => v, () => null);
+  check('match end: the results screen shows the reward (XP, scrip, a crate item)', !!report && /\+\d+ XP/.test(report), report || '');
+  if (report) await page.screenshot({ path: join(SHOTS, 'results-rewards.png') });
+  await page.click('#results-hub');
   await waitFor(onConcourse, 8000, 'hub after leaving').then(() => check('leaving a match returns to the concourse', true), () => check('leaving a match returns to the concourse', false));
 
   // Hub loop, dungeon: queue the PvE dungeon -> deploy -> bots fill the squad -> leave -> concourse
@@ -231,6 +246,20 @@ try {
   }), 40000, 'boss telegraph').then((v) => v, () => null);
   check('boss fights: telegraphs say what to do, the boss frame shows, and standing in one warns', !!readable, readable || '');
   if (readable) await page.screenshot({ path: join(SHOTS, 'boss-telegraph.png') });
+  // Loot: the boss goes down on the server, the reward reaches the player as a toast, and the profile gains XP.
+  const xpBefore = await page.evaluate(() => window.__overclock.profile.xp);
+  if (room) {
+    const st = room.raid.stages[room.raid.stageIndex];
+    const me = room.world.players().find((p) => p.kind === 'player' && p.team === room.raid.team);
+    if (st.boss && me) { room.world.damage(me, st.boss, 1e9); if (st.boss.alive) { st.boss.hp = 0; st.boss.alive = false; } }
+  }
+  const loot = await waitFor(async () => page.evaluate((x0) => {
+    const card = document.querySelector('#loot-feed .loot-card');
+    const g = window.__overclock.game;
+    return card && /Dock Warden/i.test(card.textContent) && window.__overclock.profile.xp >= x0 + 120 ? { text: card.innerText.replace(/\s+/g, ' '), items: card.querySelectorAll('.lc-item').length, beams: g.fx.stats.beams || 0 } : null;
+  }, xpBefore), 10000, 'boss loot').then((v) => v, () => null);
+  check('boss loot: the boss reward reaches the player as a loot toast, a drop raises a beam', !!loot && (loot.items === 0 || loot.beams > 0), JSON.stringify(loot));
+  if (loot) await page.screenshot({ path: join(SHOTS, 'boss-loot.png') });
   await page.keyboard.press('KeyP');
   await page.click('#pause-leave');
   await waitFor(onConcourse, 8000, 'hub after dungeon').then(() => check('leaving the dungeon returns to the concourse', true), () => check('leaving the dungeon returns to the concourse', false));

@@ -1,4 +1,5 @@
-// Local profile in localStorage: keybinds, settings, class loadouts and gear unlocks. No accounts in v0.1.
+// Local profile in localStorage: keybinds, settings, class loadouts, unlocks and loot, rank XP and scrip.
+// No accounts in v0.1.
 const KEY = 'overclock.profile.v1';
 
 export const DEFAULT_BINDS = {
@@ -29,6 +30,8 @@ function defaults() {
     settings: { volume: 0.4, nameplates: true, fov: 70, sensitivity: 1, name: 'Contractor', camera: 2, shake: 1, hitpause: true, numbers: true },
     loadouts: {},
     unlocked: [],
+    xp: 0,
+    scrip: 0,
     cosmetics: { trim: 'trim_none', crest: 'crest_none' },
     lastClass: 'juggernaut',
     lastMode: 'tdm',

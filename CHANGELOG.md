@@ -2,6 +2,17 @@
 
 Milestones follow the brief (G0, M0 to M13). Check results are from `npm run verify` on 2026-12-15 unless noted.
 
+## Loot and progression (2026-12-16)
+From the gameplay priority list (combat feel, bosses and class identity are done): loot and progression. It stays horizontal, as DESIGN.md requires: nothing you earn changes a number.
+- **Rank and scrip:** every match, boss, clear, race win and open-world contract gives rank XP and scrip (the vendor's currency). 30 ranks; each needs 150 XP more than the last (400 for rank 2). Some ranks pay scrip, others an item (Veteran bronze at 3, Hostile horns at 5, Ion coil finish at 8, Cryo shell finish at 20, Boardroom black at 30).
+- **Loot:** 17 new cosmetics and weapon finishes in four rarities (common, rare, epic, legendary): 10 armour trims, 4 helmet crests (horns, halo, mohawk, crown) and 3 finishes for any class's weapon (ion, cryo, gilded). Epic and legendary pieces glow. Every boss has a loot table: dungeon bosses drop 60% of the time and the last boss always, raid bosses always, and the Chairman never drops less than epic. PvP matches give an arena crate (always on a win, 35% otherwise), a race win gives one, open-world contracts a 30% chance of a zone crate. A duplicate is salvaged for scrip (25, 60, 150, 400 by rarity).
+- **Server-side rolls:** the room rolls each player's loot with its own seed (room, player, boss, attempt), so a drop is fair and repeatable and the shared simulation is untouched. Bot-only rooms give nothing.
+- **Reveal:** a loot toast on the right lists the reward (XP, scrip, items in their rarity colour, NEW or salvaged, ranks reached), a beam of light in the best item's rarity colour rises where the boss fell, and a rank-up is called out.
+- **Results screen:** totals for the session (XP, scrip with salvage and rank payouts, rank and progress) and each reward.
+- **Requisitions** (was the free placeholder vendor): gear costs 300 scrip and unlocks at ranks 2 to 5; a requisition crate (150 scrip) gives a random cosmetic or finish. The collection lists all 17 loot pieces with rarity and where each comes from (bosses, crates, ranks).
+- **Concourse:** a rank strip shows rank, XP to the next rank, scrip and the collection count. New pieces appear in the Class Terminal lists as soon as they are earned.
+- **Checks:** tests/progression (9: tables, no stats, sources and manifest slots, reproducible rolls, drop rates, the Chairman's floor, the rank curve, rewards and salvage, rank payouts, PvP math, loadouts, vendor and crates), tests/rewards-server (a boss reward and a PvP finish reach the human), tests/hud (reward rows); smoke 53/53 (rank-gated priced vendor, reward then purchase, boss loot toast and beam from a real server reward, match results with rewards).
+
 ## HUD look: Unreal Tournament and Ratchet & Clank (2026-12-16)
 From user feedback: more HUD tweaks, using Unreal Tournament and Ratchet & Clank as the visual references; missing art gets a placeholder and a reference image. The esports layout stays.
 - **Vitals** moved to the bottom left: a class portrait in a team-coloured frame, name and class, health as a big slanted number and as slanted segments of 100, shield as a number and a bar. The panel shakes and flashes red when you are hit, green when healed, and the number beats when health is low.

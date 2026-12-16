@@ -579,6 +579,125 @@
       "path": "assets/hud/portraits/breacher.svg",
       "size": "256x256",
       "reference": "assets/hud/refs/class-portraits.png"
+    },
+    {
+      "id": "model.weapon.ion",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/client/render/actors.js",
+      "path": "assets/models/weapons/ion.glb"
+    },
+    {
+      "id": "model.weapon.cryo",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/client/render/actors.js",
+      "path": "assets/models/weapons/cryo.glb"
+    },
+    {
+      "id": "model.weapon.gilded",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/client/render/actors.js",
+      "path": "assets/models/weapons/gilded.glb"
+    },
+    {
+      "id": "model.cosmetic.trim_dockside",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/client/render/actors.js",
+      "path": "assets/models/cosmetics/trim_dockside.glb"
+    },
+    {
+      "id": "model.cosmetic.trim_vault_steel",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/client/render/actors.js",
+      "path": "assets/models/cosmetics/trim_vault_steel.glb"
+    },
+    {
+      "id": "model.cosmetic.trim_coolant",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/client/render/actors.js",
+      "path": "assets/models/cosmetics/trim_coolant.glb"
+    },
+    {
+      "id": "model.cosmetic.trim_hazard",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/client/render/actors.js",
+      "path": "assets/models/cosmetics/trim_hazard.glb"
+    },
+    {
+      "id": "model.cosmetic.trim_arena_red",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/client/render/actors.js",
+      "path": "assets/models/cosmetics/trim_arena_red.glb"
+    },
+    {
+      "id": "model.cosmetic.trim_arena_blue",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/client/render/actors.js",
+      "path": "assets/models/cosmetics/trim_arena_blue.glb"
+    },
+    {
+      "id": "model.cosmetic.trim_moss",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/client/render/actors.js",
+      "path": "assets/models/cosmetics/trim_moss.glb"
+    },
+    {
+      "id": "model.cosmetic.trim_boardroom",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/client/render/actors.js",
+      "path": "assets/models/cosmetics/trim_boardroom.glb"
+    },
+    {
+      "id": "model.cosmetic.trim_veteran",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/client/render/actors.js",
+      "path": "assets/models/cosmetics/trim_veteran.glb"
+    },
+    {
+      "id": "model.cosmetic.trim_gilt",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/client/render/actors.js",
+      "path": "assets/models/cosmetics/trim_gilt.glb"
+    },
+    {
+      "id": "model.cosmetic.crest_horns",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/client/render/actors.js",
+      "path": "assets/models/cosmetics/crest_horns.glb"
+    },
+    {
+      "id": "model.cosmetic.crest_halo",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/client/render/actors.js",
+      "path": "assets/models/cosmetics/crest_halo.glb"
+    },
+    {
+      "id": "model.cosmetic.crest_mohawk",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/client/render/actors.js",
+      "path": "assets/models/cosmetics/crest_mohawk.glb"
+    },
+    {
+      "id": "model.cosmetic.crest_crown",
+      "type": "model",
+      "status": "placeholder",
+      "code": "src/client/render/actors.js",
+      "path": "assets/models/cosmetics/crest_crown.glb"
     }
   ]
 }

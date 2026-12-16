@@ -13,6 +13,10 @@ Kit pieces added for the holodeck and the open world: `holo_wall`, `biome_prop` 
 
 Logos and audio are placeholders (see BLOCKERS.md).
 
+## Loot pieces
+
+The 17 loot pieces (10 armour trims, 4 helmet crests, 3 weapon finishes) are built from primitives in `src/client/render/actors.js`: a trim recolours the armour, a crest is a few cones or a torus on the helmet bone (horns, halo, mohawk, crown), a finish recolours the weapon. Epic and legendary pieces get an emissive glow. Each has a manifest slot (`model.cosmetic.<id>`, `model.weapon.<id>`) for a final model; rarity colours are `--oc-rarity-*` in theme.css.
+
 ## HUD art
 
 The HUD shows an icon per ability and a portrait per class. Both start as generated placeholder SVGs:

@@ -27,6 +27,7 @@
       </div>
 
       <div id="screen-hub" class="screen hidden">
+        <div id="hub-rank" class="rank-strip"></div>
         <div class="hub-grid">
           <section class="panel" id="panel-class">
             <div class="panel-title">Class Terminal</div>
@@ -42,7 +43,7 @@
             <label class="row">Squad name (dungeon, race) <input id="squad-name" maxlength="24" value="Squad Alpha" /></label>
           </section>
           <section class="panel" id="panel-vendor">
-            <div class="panel-title">Vendor (placeholder)</div>
+            <div class="panel-title">Requisitions</div>
             <div id="vendor-list"></div>
           </section>
         </div>
@@ -96,6 +97,7 @@
         <div class="panel wide">
           <div class="panel-title">Match report</div>
           <div id="results-body"></div>
+          <div id="results-rewards"></div>
           <div class="hub-foot"><button id="results-hub" class="primary">Return to hub</button></div>
         </div>
       </div>
@@ -126,6 +128,7 @@
         <div id="objective-panel" class="tracker"></div>
         <div id="killfeed" class="feed"></div>
         <div id="announcer" class="announce"></div>
+        <div id="loot-feed"></div>
         <div id="cast-bar" class="hidden"></div>
         <div id="toast" class="hidden"></div>
         <div id="vitals" class="hidden"></div>

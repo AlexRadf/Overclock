@@ -36,7 +36,9 @@ npm run playtest   # gameplay playtest with bots across seeds; report to playtes
 
 **Concourse (hub).** From the main menu choose Enter the Concourse. You walk the concourse with WASD alongside other players; there is no combat there. Walk up to a station and press E:
 - **Class Terminal:** pick a class (Juggernaut, Medic, Gunner, Breacher), a talent, a weapon variant and cosmetics. The change shows at once.
-- **Requisitions:** the vendor hands out gear for free. Each item unlocks a talent option or weapon variant plus a cosmetic, never a stat.
+- **Requisitions:** spend scrip on gear (each unlocks an alternate talent or weapon variant plus a cosmetic, never a stat; gated by rank) or on a requisition crate, and see your collection of loot and where each piece drops.
+
+**Rank and loot.** Matches, bosses, clears, race wins and contracts give rank XP and scrip; bosses and crates drop cosmetics and weapon finishes in four rarities (a duplicate turns into scrip). The rank strip on the concourse shows your rank, scrip and collection. Progress is saved in the browser (no accounts in v0.1).
 - **Queue Board:** pick Team Deathmatch, King of the Hill, Capture the Flag, Conquest, a dungeon (Vault Chamber or Coolant Works), a Dungeon Race, the Helix Spire raid or the open world (the list scrolls), then press Deploy, or walk to the Deploy Portal and press E.
 - **Gate: Sump Yard:** walk straight out into the open world.
 - **Broadcast Booth:** spectate live rooms or start a bot run to watch.

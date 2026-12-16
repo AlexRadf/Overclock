@@ -322,6 +322,22 @@ export class Game {
     if ((this.cdLocal[b.key] || 0) <= 0.02 && !me.cast && !me.st && performance.now() >= this.busyUntil && this.rangeGap(this.hud.abilities[b.key], me, t) <= 0) { this.buffered = null; this.hud.markBuffered(null); this.useAbility(b.key, true); }
   }
 
+  // A reward from the server (already applied to the profile): the loot toast, a rank-up call, and a beam of
+  // light in the best item's rarity colour where the boss fell (or at the player's feet for a crate).
+  showLoot(summary) {
+    this.hud.showLoot(summary);
+    const top = summary.ranks && summary.ranks.length ? summary.ranks[summary.ranks.length - 1].rank : 0;
+    if (top) this.hud.announce(`Rank ${top}`, 'big streak gold');
+    const order = ['common', 'rare', 'epic', 'legendary'];
+    const drops = (summary.items || []).filter((it) => it.via === 'drop');
+    if (!drops.length || !this.fx) return;
+    const best = drops.reduce((b, it) => (order.indexOf(it.rarity) > order.indexOf(b) ? it.rarity : b), 'common');
+    const me = this.me();
+    const spot = this.dropSpot && performance.now() - this.dropSpot.at < 5000 ? this.dropSpot : me;
+    if (spot) this.fx.beam(spot.x, spot.z, themeColor(`rarity-${best}`));
+    if (order.indexOf(best) >= 2) sfx.crit();
+  }
+
   toast(text) {
     const el = $('toast');
     el.textContent = text;
@@ -365,6 +381,9 @@ export class Game {
 
   endSession() {
     this.fx.trauma = 0;
+    this.dropSpot = null;
+    const feed = $('loot-feed');
+    if (feed) feed.innerHTML = ''; // loot toasts belong to the session they came from
     this.buffered = null;
     this.sentAt = {};
     this.busyUntil = 0;
@@ -491,6 +510,12 @@ export class Game {
       if (mine) this.hud.announce(`Phase ${ev.phase}`, 'big');
     } else if (ev.type === 'boss_down') {
       this.hud.announce(mine ? 'Boss Down' : `${ev.team}: Boss Down`, mine ? 'big' : '');
+      // Where the loot beam rises when the server's reward arrives: the fallen boss nearest the player.
+      if (mine && me) {
+        const bosses = [...this.ents.values()].filter((e) => e.k === 'boss');
+        bosses.sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z));
+        if (bosses[0]) this.dropSpot = { x: bosses[0].x, z: bosses[0].z, at: performance.now() };
+      }
     } else if (ev.type === 'wipe') {
       this.hud.announce(mine ? 'Control Lost' : `${ev.team} Wiped`, mine ? 'big' : '');
     } else if (ev.type === 'instance_clear') {

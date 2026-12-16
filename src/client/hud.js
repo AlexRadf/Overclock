@@ -8,6 +8,7 @@ import { ARCHETYPE_LABEL } from '../shared/encounters.js';
 import { progressText } from '../shared/progress.js';
 import { DRIVES, DRIVE_MAX } from '../shared/drive.js';
 import { iconUrl, portraitUrl } from './hudart.js';
+import { RARITY_NAME, lootItem } from '../shared/progression.js';
 
 const $ = (id) => document.getElementById(id);
 export const HOTBAR_KEYS = ['1', '2', '3', '4', '5', '6', 'Q'];
@@ -30,6 +31,25 @@ export function killCallout(multi, streak) {
   const STREAK = { 5: 'Hostile Takeover', 10: 'Monopoly', 15: 'Market Crash' };
   if (STREAK[streak]) return { text: STREAK[streak], tier: 'gold' };
   return null;
+}
+
+// One reward, as lines for the loot toast and the results screen: the gain, each item (new or salvaged, in its
+// rarity colour) and each rank reached.
+export function rewardRows(summary) {
+  const gain = [summary.xp ? `+${summary.xp} XP` : '', summary.scrip ? `+${summary.scrip} scrip` : ''].filter(Boolean).join(' \u00b7 ');
+  const kindName = (it) => (it.kind === 'variant' ? 'weapon finish' : it.slot === 'crest' ? 'helmet crest' : 'armour trim');
+  const items = (summary.items || []).map((it) => ({
+    rarity: it.rarity,
+    name: it.name,
+    sub: it.new ? `New ${RARITY_NAME[it.rarity].toLowerCase()} ${kindName(it)}` : `Owned: salvaged for ${it.salvage} scrip`,
+    via: it.via,
+    new: it.new,
+  }));
+  const ranks = (summary.ranks || []).map((r) => {
+    const it = r.item ? lootItem(r.item) : null;
+    return { rank: r.rank, sub: [r.scrip ? `+${r.scrip} scrip` : '', it ? it.name : ''].filter(Boolean).join(' \u00b7 ') };
+  });
+  return { head: summary.label || 'Reward', gain, items, ranks };
 }
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -298,6 +318,23 @@ export class Hud {
     el.style.opacity = '1';
     clearTimeout(this.announceTimer);
     this.announceTimer = setTimeout(() => { el.style.opacity = '0'; }, 1600);
+  }
+
+  // Loot toast, right of centre: what a reward gave, items in rarity colour. Stays 7 s; at most three stack.
+  showLoot(summary) {
+    const box = $('loot-feed');
+    if (!box) return;
+    const r = rewardRows(summary);
+    const card = document.createElement('div');
+    const best = r.items.reduce((b, it) => (['common', 'rare', 'epic', 'legendary'].indexOf(it.rarity) > ['common', 'rare', 'epic', 'legendary'].indexOf(b) ? it.rarity : b), 'common');
+    card.className = `loot-card r-${r.items.length ? best : 'none'}`;
+    card.innerHTML = `<div class="lc-head"><span>${esc(r.head)}</span><b>${esc(r.gain)}</b></div>`
+      + r.items.map((it) => `<div class="lc-item r-${it.rarity}${it.new ? ' new' : ''}"><span class="lc-name">${esc(it.name)}</span><small>${esc(it.sub)}</small></div>`).join('')
+      + r.ranks.map((x) => `<div class="lc-rank"><span>Rank ${x.rank}</span><small>${esc(x.sub)}</small></div>`).join('');
+    box.appendChild(card);
+    while (box.children.length > 3) box.firstChild.remove();
+    setTimeout(() => card.classList.add('out'), 6400);
+    setTimeout(() => card.remove(), 7000);
   }
 
   // Scoreboard: one table per team side by side in PvP (team colour header with its score), one table in PvE.

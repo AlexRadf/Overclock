@@ -14,6 +14,8 @@ import { DungeonRace } from '../shared/race.js';
 import { CLASSES, CLASS_IDS } from '../shared/classes.js';
 import { TICK_DT, TICK_RATE, PVP_SLOTS, PVP_MIN_SLOTS, DUNGEON_FILL, DUNGEON_MAX, RAID_SIZE, WORLD_MAX, HUB_MAX, DUNGEON_COMBAT_RESPAWN, RAID_COMBAT_RESPAWN, EVENT_LOG_CAP, RAID_COMP } from '../shared/constants.js';
 import { resolveLoadout, VARIANTS } from '../shared/unlocks.js';
+import { makeReward, rollLoot, seedFrom } from '../shared/progression.js';
+import { BOSSES } from '../shared/encounters.js';
 import { botClassFor } from '../shared/ai.js';
 import { ZoneContracts } from '../shared/contracts.js';
 import { leaderboard, rooms, records, roomEvents, keepRecord } from './registry.js';
@@ -324,11 +326,49 @@ export function createRoomClass(kind, { fastForward = false } = {}) {
       snap.ev = events;
       snap.room = { id: this.roomId, kind: this.kind, map: this.map.id, humans: this.humanCount(), slots: this.slots, title: this.title(), botOnly: this.botOnly };
       this.broadcast('snap', snap);
+      for (const ev of events) this.rewardFor(ev);
       if (!this.ended && this.world.matchState !== 'live' && this.world.matchState !== 'waiting') this.finish();
+    }
+
+    // Progression: what a human contractor earns when something happens. Bots earn nothing. Each roll has its own
+    // RNG seeded from the room, the contractor and the event, so the simulation's RNG is never touched.
+    humansOn(team) { return this.world.players().filter((p) => p.kind === 'player' && (team === undefined || p.team === team)); }
+
+    sendReward(e, reward) {
+      for (const c of this.clients) if (this.entityBySession.get(c.sessionId) === e.id) c.send('reward', reward);
+    }
+
+    roll(e, table, chance, ...key) {
+      const rng = createRng(seedFrom(this.roomId, e.name, e.id, ...key));
+      return rng() < chance ? rollLoot(table, rng) : null;
+    }
+
+    rewardFor(ev) {
+      if (this.botOnly) return;
+      const raidKind = this.instance && this.instance.kind === 'raid';
+      if (ev.type === 'boss_down') {
+        const name = BOSSES[ev.boss] ? BOSSES[ev.boss].name : ev.boss;
+        for (const e of this.humansOn(ev.squad)) {
+          this.sendReward(e, makeReward(raidKind ? 'raid_boss' : 'dungeon_boss', name, { loot: [this.roll(e, ev.boss, 1, ev.boss, ev.attempt)] }));
+        }
+      } else if (ev.type === 'instance_clear') {
+        for (const e of this.humansOn(ev.squad)) this.sendReward(e, makeReward(raidKind ? 'raid_clear' : 'dungeon_clear', `${this.instance.name} cleared`));
+      } else if (ev.type === 'race_won') {
+        for (const e of this.humansOn(ev.squad)) this.sendReward(e, makeReward('race_win', 'Race won', { loot: [this.roll(e, 'arena_crate', 1, 'race')] }));
+      } else if (ev.type === 'contract_complete') {
+        for (const e of this.humansOn()) this.sendReward(e, makeReward('contract', `Contracts: ${ev.zone}`, { loot: [this.roll(e, 'zone_crate', 0.3, 'contract', ev.cycle)] }));
+      }
     }
 
     finish() {
       this.ended = true;
+      if (this.kind === 'pvp' && !this.botOnly) {
+        const w = this.world;
+        for (const e of this.humansOn()) {
+          const won = w.winner === e.team;
+          this.sendReward(e, makeReward('pvp_match', won ? 'Victory' : w.winner === null || w.winner === undefined ? 'Draw' : 'Defeat', { kills: e.kills, won, loot: [this.roll(e, 'arena_crate', won ? 1 : 0.35, 'match')] }));
+        }
+      }
       this.lock(); // matchmaking skips a finished room; new players get a fresh one
       const rec = records.get(this.roomId);
       if (rec) { rec.endedAt = Date.now(); rec.winner = this.world.winner; }
