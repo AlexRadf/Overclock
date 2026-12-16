@@ -7,6 +7,7 @@ import { stepMotion } from './motion.js';
 import { clamp, dist, resolveWalls, segmentWallT, round2 } from './geometry.js';
 import { isEnemy, TEAM_NAMES } from './teams.js';
 import { botThink, mobThink } from './ai.js';
+import { outgoingMult, incomingMult, healMult, onDealt, onTaken, onHealed, spend, stepDrive, onSelfBuff } from './drive.js';
 
 // Most shield an entity can hold. Without a cap, Iron Guard stacked every 12s and a Juggernaut holding
 // still (a CTF carrier at home) became unkillable.
@@ -54,7 +55,7 @@ export class World {
       id, name: o.name, team: o.team, kind: o.kind, classId: null, talentId: null, variant: o.variant || 'standard', cosmetics: o.cosmetics || null,
       x: o.x || 0, z: o.z || 0, y: 0, vy: 0, yaw: o.yaw || 0, radius: 0.5, speed: 5,
       hp: 100, maxHp: 100, shield: 0, alive: true, respawnTimer: 0, respawnTime: RESPAWN_SECONDS,
-      cooldowns: {}, casting: null, stun: 0, buffMult: 1, buffTimer: 0,
+      cooldowns: {}, casting: null, stun: 0, buffMult: 1, buffTimer: 0, drive: 0, driveIdle: 0, planted: 0,
       kills: 0, deaths: 0, score: 0, queue: [], lastDx: 0, lastDz: 0, ackSeq: 0,
       connected: true, target: null, home: o.home || null, returning: false, attackCd: 0,
       archetype: o.archetype || null, archetypeName: null, carrying: null, abilities: {}, pendingClass: null,
@@ -88,6 +89,7 @@ export class World {
     e.radius = cls.radius;
     e.maxHp = cls.hp;
     e.hp = Math.round(cls.hp * ratio);
+    e.drive = 0;
   }
 
   getEntity(id) { return this.entities.get(id) || null; }
@@ -170,6 +172,15 @@ export class World {
 
   resolveAbility(c, def, cx, cz, targetId) {
     if (!c.alive) return;
+    // The class drive: a full enough meter makes this the empowered version, and spends it (see drive.js).
+    const emp = spend(c, def.key, def);
+    if (emp) this.log.add('empowered', this.time, { src: c.id, ability: def.id, key: def.key, k: round2(emp.k) });
+    const dmgK = emp && emp.dmg ? emp.dmg : 1, healK = emp && emp.heal ? emp.heal : 1;
+    const crit = !!(emp && emp.crit);
+    const healed = (t, amount) => {
+      const used = this.heal(c, t, amount * healK, def);
+      if (emp && emp.healShield && used > 0) t.shield = Math.min(shieldCap(t), t.shield + Math.round(used * emp.healShield));
+    };
     if (def.kind === 'single') {
       const t = this.entities.get(targetId);
       if (!t || !t.alive) return;
@@ -178,7 +189,7 @@ export class World {
         // The target slipped out of reach during the wind-up: a whiff, reported so the attacker can see it.
         if (dist(c.x, c.z, t.x, t.z) > def.range + t.radius + 1) { this.log.add('miss', this.time, { src: c.id, dst: t.id, weapon: def.id }); return; }
         c.yaw = Math.atan2(t.x - c.x, t.z - c.z);
-        this.damage(c, t, def.damage || 0, def);
+        this.damage(c, t, (def.damage || 0) * dmgK, def, { crit });
         if (def.splash) {
           for (const o of this.entities.values()) {
             if (o.id === t.id || !o.alive || !isEnemy(c, o)) continue;
@@ -188,26 +199,28 @@ export class World {
         if (def.shove) this.shove(t, c.x, c.z, def.shove);
         if (def.stun) this.stunEnt(t, def.stun);
       } else if (t.team === c.team) {
-        this.heal(c, t, def.heal || 0, def);
+        healed(t, def.heal || 0);
       }
     } else if (def.kind === 'self') {
       if (def.heal) this.heal(c, c, def.heal, def);
       // Shields refresh rather than stack, and never exceed half of max health (see shieldCap).
-      if (def.shield) c.shield = Math.min(shieldCap(c), Math.max(c.shield, def.shield));
-      if (def.buff) { c.buffMult = def.buff.mult; c.buffTimer = def.buff.duration; }
+      if (def.shield) c.shield = Math.min(shieldCap(c), Math.max(c.shield, Math.round(def.shield * (emp && emp.shield ? emp.shield : 1))));
+      if (def.buff) { c.buffMult = def.buff.mult; c.buffTimer = def.buff.duration; onSelfBuff(c, def); }
     } else if (def.kind === 'aoe' || def.kind === 'ground') {
       for (const o of [...this.entities.values()]) {
         if (!o.alive || dist(o.x, o.z, cx, cz) > def.radius + o.radius) continue;
         if (def.hits === 'enemy' && isEnemy(c, o)) {
-          this.damage(c, o, def.damage || 0, def);
+          this.damage(c, o, (def.damage || 0) * dmgK, def);
           if (def.shove) this.shove(o, cx, cz, def.shove);
           if (def.stun) this.stunEnt(o, def.stun);
+          // A taunt turns monsters on the caster (bosses already go for the tank).
+          if (def.taunt && o.kind === 'mob' && o.alive && !o.returning) o.target = c.id;
         } else if (def.hits === 'ally' && o.team === c.team) {
-          this.heal(c, o, def.heal || 0, def);
+          healed(o, def.heal || 0);
         }
       }
     }
-    if (def.selfHeal && c.alive && def.kind === 'single') this.heal(c, c, def.selfHeal, def);
+    if (def.selfHeal && c.alive && def.kind === 'single') this.heal(c, c, def.selfHeal * healK, def);
   }
 
   performMobility(e, def, stop = null) {
@@ -251,6 +264,7 @@ export class World {
     if (!t || !t.alive || t.invulnerable || t.returning) return 0;
     let amt = amount;
     if (src && src.buffMult) amt *= src.buffMult;
+    amt *= outgoingMult(src) * incomingMult(t);
     // Shielded bosses take less (adds alive), exposed ones take more.
     if (t.damageTaken !== undefined && t.damageTaken !== 1) amt *= t.damageTaken;
     amt = Math.round(amt);
@@ -261,6 +275,8 @@ export class World {
       amt -= absorbed;
     }
     t.hp -= amt;
+    onDealt(src, t, amt + absorbed, def);
+    onTaken(t, amt + absorbed);
     this.log.add('hit', this.time, { src: src ? src.id : null, dst: t.id, amount: amt, absorbed, weapon: def.id, crit: !!extra.crit });
     if (t.hp <= 0) {
       if (t.dummy) t.hp = t.maxHp;
@@ -271,11 +287,13 @@ export class World {
 
   heal(src, t, amount, def = {}) {
     if (!t || !t.alive || amount <= 0) return 0;
+    amount = Math.round(amount * healMult(src, t));
     const room = t.maxHp - t.hp;
     const used = Math.min(room, amount);
     t.hp += used;
     const over = amount - used;
     if (over > 0 && def.overhealShield) t.shield = Math.max(t.shield, Math.min(shieldCap(t), t.shield + over * def.overhealShield));
+    onHealed(src, used);
     if (used > 0 || over > 0) this.log.add('heal', this.time, { src: src ? src.id : null, dst: t.id, amount: used, weapon: def.id || 'heal' });
     return used;
   }
@@ -290,6 +308,7 @@ export class World {
     v.shield = 0;
     v.buffMult = 1;
     v.buffTimer = 0;
+    v.drive = 0;
     if (v.kind === 'mob') v.respawnTimer = v.respawnTime;
     else if (v.kind === 'player' || v.kind === 'bot') v.respawnTimer = this.respawnTimeFor(v);
     else v.respawnTimer = 0;
@@ -476,6 +495,7 @@ export class World {
         }
         continue;
       }
+      const px = e.x, pz = e.z;
       if (e.kind === 'bot') {
         if (live) { const inp = botThink(this, e); stepMotion(e, inp, dt, this.map); this.trackStuck(e, inp, dt); }
       } else if (e.kind === 'mob') {
@@ -494,6 +514,7 @@ export class World {
         }
         stepMotion(e, inp, dt, this.map);
       }
+      if (e.classId) stepDrive(e, Math.abs(e.x - px) + Math.abs(e.z - pz) > 0.01, dt);
       if (e.casting) {
         e.casting.rem -= dt;
         if (e.casting.rem <= 0) {
@@ -549,6 +570,7 @@ export class World {
       cos: e.cosmetics,
       in: e.kind === 'bot' || e.kind === 'mob' || e.kind === 'boss' ? e.intent || null : undefined,
       sk: e.stuck ? 1 : 0,
+      dr: e.classId ? Math.round(e.drive || 0) : undefined, // class drive meter (drive.js)
       sg: e.splitGroup || undefined,
       ad: e.add ? 1 : undefined, // a boss add (kill it first: it shields the boss)
       // Bosses: which one, its phase, the damage it takes (below 1 shielded by adds, 0 untouchable, above 1

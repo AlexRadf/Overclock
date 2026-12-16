@@ -169,6 +169,8 @@ try {
   await page.keyboard.press('Tab');
   const picked = await page.evaluate(() => { const g = window.__overclock.game; const t = g.target && g.ents.get(g.target); return t ? { tm: t.tm, me: g.me().tm, ring: g.targetRing.visible } : null; });
   check('Tab targets an enemy and marks it with a ring', !!picked && picked.tm !== picked.me && picked.ring, JSON.stringify(picked));
+  const drive = await page.evaluate(() => { const el = document.getElementById('drive-bar'); const me = window.__overclock.game.me(); return { shown: !el.classList.contains('hidden'), text: el.innerText.replace(/\s+/g, ' '), dr: me && me.dr }; });
+  check('the class drive meter shows above the hotbar', drive.shown && /RESOLVE|NANITES|FOCUS|FURY/i.test(drive.text) && drive.dr !== undefined, JSON.stringify(drive));
   await page.keyboard.press('Digit1');
   await page.waitForTimeout(1200);
   await page.screenshot({ path: join(SHOTS, 'match-tdm.png') });

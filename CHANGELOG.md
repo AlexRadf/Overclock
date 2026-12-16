@@ -2,6 +2,14 @@
 
 Milestones follow the brief (G0, M0 to M13). Check results are from `npm run verify` on 2026-12-15 unless noted.
 
+## Class identity (2026-12-15)
+From the next gameplay step: make the four classes play differently.
+- **Drive meters:** each class builds one meter its own way, gets a passive from it and spends it on one ability. Juggernaut **Resolve** (taking hits, Slam, Charge; up to 15% less damage taken; Iron Guard at 50+ makes a shield up to twice as strong). Medic **Nanites** (healing, Shock Dart; at 100 the next heal is 60% stronger and shields) and **Triage** (+40% healing on allies under 35%). Gunner **Focus** (hits while standing still, drains while moving; up to +20% damage; Overcharged Shot at 60+ is a guaranteed crit). Breacher **Fury** (melee hits, fades out of combat; up to +20% damage; Stim Strike at 50+ hits and heals harder; Berserk fills it).
+- **Taunt:** Taunt Pulse and Overclock Bastion turn monsters on the Juggernaut.
+- **HUD:** the meter above the hotbar with a READY state and a tick where spending starts; the empowered slot is outlined gold; the class terminal explains each drive.
+- **Tuning:** boss health raised (raid 15%, dungeons 12%) to keep fights at about 8 minutes (raid) and 1.5-3.5 minutes (dungeons) with the stronger squads.
+- **Checks:** tests/drive (8 tests); smoke check for the drive meter.
+
 ## Readable boss mechanics (2026-12-15)
 From the next gameplay step: boss mechanics you can read and react to.
 - **Telegraphs:** each fills from the centre to its edge as its wind-up runs out (it lands when the fill reaches the outline), over a faint floor showing its full size. Boss attacks carry a floating label saying what they are and what to do: Whirl · Get out, Detonating Mark · Spread, Tank Buster · Tank. Collapsing platforms show a countdown.

@@ -7,6 +7,7 @@ import { Game } from './game.js';
 import { Net } from './net.js';
 import { loadProfile, saveProfile, rebind, resetBinds, BIND_LABELS } from './profile.js';
 import { CLASSES, CLASS_IDS } from '../shared/classes.js';
+import { DRIVES } from '../shared/drive.js';
 import { availableTalents, availableVariants, availableCosmetics, resolveLoadout, GEAR, VARIANTS, COSMETICS, unlockGear } from '../shared/unlocks.js';
 import { setVolume } from './audio.js';
 import { keyLabel } from './hud.js';
@@ -53,7 +54,7 @@ function renderClassList() {
   $('class-list').innerHTML = CLASS_IDS.map((id) => {
     const c = CLASSES[id];
     const mob = c.abilities.Q ? c.abilities.Q.name : 'none';
-    return `<div class="item ${id === selectedClass ? 'selected' : ''}" data-class="${id}"><div>${c.name}<small>${c.role} &middot; HP ${c.hp} &middot; Mobility: ${mob}</small></div><span class="badge">${id === selectedClass ? 'Equipped' : ''}</span></div>`;
+    return `<div class="item ${id === selectedClass ? 'selected' : ''}" data-class="${id}"><div>${c.name}<small>${c.role} &middot; HP ${c.hp} &middot; Mobility: ${mob}</small><small class="drive-desc"><b>${DRIVES[id].name}:</b> ${DRIVES[id].desc}</small></div><span class="badge">${id === selectedClass ? 'Equipped' : ''}</span></div>`;
   }).join('');
 }
 

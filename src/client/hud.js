@@ -4,6 +4,7 @@ import { CLASSES, buildAbilities } from '../shared/classes.js';
 import { TEAM_NAMES } from '../shared/teams.js';
 import { ARCHETYPE_LABEL } from '../shared/encounters.js';
 import { progressText } from '../shared/progress.js';
+import { DRIVES, DRIVE_MAX } from '../shared/drive.js';
 
 const $ = (id) => document.getElementById(id);
 export const HOTBAR_KEYS = ['1', '2', '3', '4', '5', '6', 'Q'];
@@ -41,7 +42,7 @@ export class Hud {
     $('hotbar').innerHTML = slots.join('');
   }
 
-  updateHotbar(cdLocal, far = new Set()) {
+  updateHotbar(cdLocal, far = new Set(), empowered = new Set()) {
     for (const el of document.querySelectorAll('#hotbar .slot')) {
       const k = el.dataset.slot;
       const rem = cdLocal[k] || 0;
@@ -53,9 +54,30 @@ export class Hud {
       if (was > 0.05 && rem <= 0) { el.classList.remove('ready'); void el.offsetWidth; el.classList.add('ready'); }
       el.classList.toggle('cooling', rem > 0);
       el.classList.toggle('far', far.has(k));
+      el.classList.toggle('empowered', empowered.has(k));
       el.classList.toggle('ult', !!def && k === '6');
     }
     this.prevCd = { ...cdLocal };
+  }
+
+  // The class drive meter above the hotbar: its name, the fill, a tick where spending starts, READY once it does.
+  renderDrive(classId, value) {
+    const el = $('drive-bar');
+    const d = DRIVES[classId];
+    if (!d || value === undefined) { el.classList.add('hidden'); this.driveKey = ''; return; }
+    const v = Math.max(0, Math.min(DRIVE_MAX, value));
+    const key = `${classId}|${Math.round(v)}`;
+    if (key === this.driveKey) return;
+    this.driveKey = key;
+    el.className = `drive-${d.id} ${v >= d.min ? 'ready' : ''}`;
+    const ready = v >= d.min ? 'READY' : '';
+    el.innerHTML = `<span class="drive-name">${esc(d.name)}</span><div class="bar"><i style="width:${v}%"></i>${d.min < DRIVE_MAX ? `<b class="mark" style="left:${d.min}%"></b>` : ''}</div><span class="drive-val">${Math.round(v)} ${ready}</span>`;
+  }
+
+  // A burst on the drive bar when the meter is spent.
+  flashDrive() {
+    const el = $('drive-bar');
+    el.classList.remove('spent'); void el.offsetWidth; el.classList.add('spent');
   }
 
   // The slot waiting in the input buffer (null clears it).

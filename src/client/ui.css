@@ -179,3 +179,23 @@ input[type=range] { width: 200px; }
 .np-tag.add { color: var(--oc-danger); }
 .nameplate.tag-only span, .nameplate.tag-only .np-bar { display: none; }
 @keyframes oc-pulse { from { opacity: 0.55; } to { opacity: 1; } }
+
+/* Class drive meter above the hotbar, and slots it empowers. */
+#drive-bar { position: absolute; bottom: 92px; left: 50%; transform: translateX(-50%); width: 300px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; font-size: 11px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; text-shadow: 0 1px 2px var(--oc-shadow); }
+#drive-bar .bar { margin-top: 0; height: 8px; }
+#drive-bar .bar i { background: var(--drive); transition: width 0.15s; }
+#drive-bar .bar .mark { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--oc-boss-tick); }
+#drive-bar .drive-name { color: var(--drive); }
+#drive-bar .drive-val { font-family: var(--oc-font-mono); color: var(--oc-muted); min-width: 64px; }
+#drive-bar.ready .drive-val { color: var(--drive); }
+#drive-bar.ready .bar { box-shadow: 0 0 10px var(--drive); }
+#drive-bar.spent .bar { animation: drive-spent 0.5s ease-out; }
+#drive-bar.drive-resolve { --drive: var(--oc-drive-resolve); }
+#drive-bar.drive-nanites { --drive: var(--oc-drive-nanites); }
+#drive-bar.drive-focus { --drive: var(--oc-drive-focus); }
+#drive-bar.drive-fury { --drive: var(--oc-drive-fury); }
+@keyframes drive-spent { 0% { box-shadow: 0 0 22px 8px var(--oc-accent); } 100% { box-shadow: 0 0 0 0 var(--oc-accent); } }
+.slot.empowered { border-color: var(--oc-drive-empowered); box-shadow: inset 0 0 14px var(--oc-drive-empowered); }
+.slot.empowered .name { color: var(--oc-drive-empowered); }
+#match-hud.safe-zone #drive-bar { display: none; }
+.item small.drive-desc { margin-top: 3px; white-space: normal; }

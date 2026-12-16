@@ -149,3 +149,9 @@ Evidence keys: `t:file` is a test in `tests/`, `smoke:` is a check in `scripts/s
 | Request | Result | Evidence |
 |---|---|---|
 | Readable boss mechanics | PASS | telegraphs fill to their edge over the wind-up and carry labels saying what to do; red screen edges, callout and tick when standing in one; personal callouts and alarm for a mark or tank buster on you; boss frame with phase ticks, cast bar, shield, untouchable, exposed and enrage; shield bubble, KILL FIRST, MARKED and TANK BUSTER tags; collapse countdowns; floor panels land flush so floor markings show; t:boss-ui (7 tests); smoke: boss telegraphs say what to do and warn (48/48); screenshots/boss-danger.png, boss-adds.png, boss-mark.png, boss-phase.png |
+
+## User feedback, 2026-12-15 (class identity)
+
+| Request | Result | Evidence |
+|---|---|---|
+| Class identity | PASS | a drive meter per class with its own way to build, a passive and an empowered ability (Resolve, Nanites with Triage, Focus, Fury); Taunt turns monsters on the tank; drive bar and empowered slot on the HUD; class terminal explains each; boss health retuned to keep fight lengths; t:drive (8 tests); t:instances fight lengths; smoke: drive meter shows; screenshots/class-drives.png |

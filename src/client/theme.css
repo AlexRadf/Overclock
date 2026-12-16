@@ -83,6 +83,12 @@
   --oc-boss-shielded: #7fd8ff;
   --oc-boss-exposed: #ffd23b;
   --oc-boss-tick: rgba(255, 255, 255, 0.75);
+  /* Class drive meters (src/shared/drive.js). */
+  --oc-drive-resolve: #6fb6ff;
+  --oc-drive-nanites: #5cff9a;
+  --oc-drive-focus: #ffd23b;
+  --oc-drive-fury: #ff5a3c;
+  --oc-drive-empowered: #ffe27a;
 
   /* Biomes (src/shared/biomes.js): --oc-biome-<id>-sky, fog, floor, accent (grid, hard-light edges),
      prop and prop2 (scenery), light (sun) and particle. */

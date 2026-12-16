@@ -1,5 +1,6 @@
 // The four v0.1 classes. Each has three abilities on 1-3, one ultimate on 6, and at most one mobility ability on Q.
 // Talents change existing abilities only. They never add buttons. Base stats never change from gear.
+// Each class also has a drive meter that it builds its own way and spends on one ability (see drive.js).
 
 const A = (def) => def;
 
@@ -8,9 +9,9 @@ export const CLASSES = {
     id: 'juggernaut', name: 'Juggernaut', role: 'Tank', hp: 1400, speed: 5.2, radius: 0.6,
     abilities: {
       '1': A({ id: 'bulwark_slam', name: 'Bulwark Slam', kind: 'single', target: 'enemy', range: 3.2, windup: 0.35, cooldown: 4, damage: 140, shove: 3.5 }),
-      '2': A({ id: 'pulse_taunt', name: 'Taunt Pulse', kind: 'aoe', hits: 'enemy', radius: 6, windup: 0.5, cooldown: 9, damage: 55, stun: 0.8 }),
+      '2': A({ id: 'pulse_taunt', name: 'Taunt Pulse', kind: 'aoe', hits: 'enemy', radius: 6, windup: 0.5, cooldown: 9, damage: 55, stun: 0.8, taunt: true }),
       '3': A({ id: 'iron_guard', name: 'Iron Guard', kind: 'self', windup: 0, cooldown: 12, shield: 320 }),
-      '6': A({ id: 'bastion', name: 'Overclock Bastion', kind: 'aoe', hits: 'enemy', radius: 9, windup: 1.2, cooldown: 90, damage: 260, stun: 1.5, shove: 2 }),
+      '6': A({ id: 'bastion', name: 'Overclock Bastion', kind: 'aoe', hits: 'enemy', radius: 9, windup: 1.2, cooldown: 90, damage: 260, stun: 1.5, shove: 2, taunt: true }),
       Q: A({ id: 'charge', name: 'Charge', kind: 'charge', dist: 9, cooldown: 10, damage: 90, shove: 4 }),
     },
     talents: [

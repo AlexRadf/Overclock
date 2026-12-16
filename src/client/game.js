@@ -7,6 +7,7 @@ import { ActorView } from './render/actors.js';
 import { CombatFx } from './render/fx.js';
 import { rankTargets, hostile } from './targeting.js';
 import { telegraphLabel, worstDanger, zoneDanger, bossFrame, pickBoss } from './bossui.js';
+import { empowered } from '../shared/drive.js';
 import { Hud, fmtTime } from './hud.js';
 import { Input } from './input.js';
 import { Predictor } from './predict.js';
@@ -461,6 +462,7 @@ export class Game {
       else if (CHEER[ev.type]) crowd.cheer(CHEER[ev.type]);
       else if (ev.type === 'kill' && !this.map.vibe) crowd.cheer(0.3);
     }
+    if (ev.type === 'empowered' && ev.src === myId) { this.hud.flashDrive(); sfx.crit(); }
     if (ev.type === 'kill') {
       if (ev.killer === myId) { this.hud.announce('Terminated', 'big'); sfx.kill(); }
       if (ev.victim === myId) { sfx.death(); }
@@ -840,7 +842,10 @@ export class Game {
       if (me) this.hud.setHotbar(me.c, loadout.talent || null, prof.binds);
       const tgt = this.target ? this.ents.get(this.target) : null;
       const far = new Set(Object.entries(this.hud.abilities || {}).filter(([, def]) => this.rangeGap(def, me, tgt) > 0).map(([k]) => k));
-      this.hud.updateHotbar(this.cdLocal, far);
+      // Slots the class drive empowers right now (drive.js reads classId and drive off the entity).
+      const emp = new Set(me ? Object.keys(this.hud.abilities || {}).filter((k) => empowered({ classId: me.c, drive: me.dr }, k)) : []);
+      this.hud.updateHotbar(this.cdLocal, far, emp);
+      this.hud.renderDrive(me && me.a ? me.c : null, me ? me.dr : undefined);
       const view = this.controllers();
       const { ctl, race } = view;
       $('match-info').innerHTML = matchInfo(this.map, ctl, race);

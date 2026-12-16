@@ -28,17 +28,17 @@ const RAID_ENRAGE = 720;
 export const BOSSES = {
   // ---- Dungeon: Vault Chamber ----
   dock_warden: {
-    id: 'dock_warden', name: 'Dock Warden', archetype: 'cleave', hp: 34000, enrage: 300,
+    id: 'dock_warden', name: 'Dock Warden', archetype: 'cleave', hp: 38000, enrage: 300,
     swing: { dmg: 156, every: 2.6, reach: 4.5, cleave: true },
     mechs: [{ type: 'whirl', every: 16, dmg: 260, r: 7, windup: 2.5 }, { type: 'spill', every: 12, dmg: 300, r: 3 }],
   },
   quartermaster_ilse: {
-    id: 'quartermaster_ilse', name: 'Quartermaster Ilse', archetype: 'adds', hp: 32000, enrage: 300,
+    id: 'quartermaster_ilse', name: 'Quartermaster Ilse', archetype: 'adds', hp: 36000, enrage: 300,
     swing: { dmg: 169, every: 2.6, reach: 4.5 },
     mechs: [{ type: 'adds', every: 30, archetype: 'intern', count: 3, shield: 0.25 }, { type: 'spill', every: 14, dmg: 300, r: 3 }],
   },
   foreman_vex: {
-    id: 'foreman_vex', name: 'Foreman Vex', archetype: 'phases', hp: 44000, enrage: 360, phaseAt: [0.66, 0.33], haste: { 3: 0.75 }, sections: true,
+    id: 'foreman_vex', name: 'Foreman Vex', archetype: 'phases', hp: 49000, enrage: 360, phaseAt: [0.66, 0.33], haste: { 3: 0.75 }, sections: true,
     swing: { dmg: 195, every: 2.5, reach: 4.5 },
     mechs: [
       { type: 'spill', every: 10, dmg: 320, r: 3 },
@@ -48,17 +48,17 @@ export const BOSSES = {
   },
   // ---- Dungeon: Coolant Works ----
   pump_golem: {
-    id: 'pump_golem', name: 'Pump Golem', archetype: 'single', hp: 32000, enrage: 300,
+    id: 'pump_golem', name: 'Pump Golem', archetype: 'single', hp: 36000, enrage: 300,
     swing: { dmg: 195, every: 2.4, reach: 4.5 },
     mechs: [{ type: 'buster', every: 20, dmg: 520, windup: 2.5 }, { type: 'mark', every: 18, dmg: 320, r: 6, secs: 5 }],
   },
   brood_matron: {
-    id: 'brood_matron', name: 'Brood Matron', archetype: 'adds', hp: 34000, enrage: 300,
+    id: 'brood_matron', name: 'Brood Matron', archetype: 'adds', hp: 38000, enrage: 300,
     swing: { dmg: 156, every: 2.6, reach: 4.5 },
     mechs: [{ type: 'adds', every: 28, archetype: 'hound', count: 2, shield: 0.25 }, { type: 'spill', every: 13, dmg: 300, r: 3 }],
   },
   chief_engineer_rusk: {
-    id: 'chief_engineer_rusk', name: 'Chief Engineer Rusk', archetype: 'phases', hp: 44000, enrage: 360, phaseAt: [0.66, 0.33], haste: { 3: 0.8 }, sections: true,
+    id: 'chief_engineer_rusk', name: 'Chief Engineer Rusk', archetype: 'phases', hp: 49000, enrage: 360, phaseAt: [0.66, 0.33], haste: { 3: 0.8 }, sections: true,
     swing: { dmg: 182, every: 2.5, reach: 4.5 },
     mechs: [
       { type: 'mark', every: 16, dmg: 300, r: 6, secs: 5 },
@@ -69,22 +69,22 @@ export const BOSSES = {
 
   // ---- Raid: Helix Spire ----
   lobby_sentinel: {
-    id: 'lobby_sentinel', name: 'Lobby Sentinel', archetype: 'single', hp: 373000, enrage: RAID_ENRAGE,
+    id: 'lobby_sentinel', name: 'Lobby Sentinel', archetype: 'single', hp: 429000, enrage: RAID_ENRAGE,
     swing: { dmg: 210, every: 2.4, reach: 4.5 },
     mechs: [{ type: 'buster', every: 24, dmg: 700, windup: 2.5 }, { type: 'mark', every: 20, dmg: 420, r: 6, secs: 5 }, { type: 'spill', every: 15, dmg: 350, r: 3 }],
   },
   compliance_officer: {
-    id: 'compliance_officer', name: 'Compliance Officer Hale', archetype: 'cleave', hp: 356000, enrage: RAID_ENRAGE,
+    id: 'compliance_officer', name: 'Compliance Officer Hale', archetype: 'cleave', hp: 409000, enrage: RAID_ENRAGE,
     swing: { dmg: 170, every: 2.6, reach: 5, cleave: true },
     mechs: [{ type: 'whirl', every: 18, dmg: 380, r: 8, windup: 2.5 }, { type: 'spill', every: 11, dmg: 350, r: 3 }],
   },
   recruiter_vane: {
-    id: 'recruiter_vane', name: 'Recruiter Vane', archetype: 'adds', hp: 299000, enrage: RAID_ENRAGE,
+    id: 'recruiter_vane', name: 'Recruiter Vane', archetype: 'adds', hp: 344000, enrage: RAID_ENRAGE,
     swing: { dmg: 200, every: 2.6, reach: 4.5 },
     mechs: [{ type: 'adds', every: 40, archetype: 'intern', count: 5, shield: 0.25 }, { type: 'spill', every: 14, dmg: 350, r: 3 }],
   },
   freight_master: {
-    id: 'freight_master', name: 'Freight Master Okoro', archetype: 'phases', hp: 339000, enrage: RAID_ENRAGE, phaseAt: [0.66, 0.33], haste: { 3: 0.8 }, sections: true,
+    id: 'freight_master', name: 'Freight Master Okoro', archetype: 'phases', hp: 390000, enrage: RAID_ENRAGE, phaseAt: [0.66, 0.33], haste: { 3: 0.8 }, sections: true,
     swing: { dmg: 210, every: 2.5, reach: 4.5 },
     mechs: [
       { type: 'slam', every: 10, dmg: 380, r: 4 },
@@ -93,7 +93,7 @@ export const BOSSES = {
     ],
   },
   auditor_prime: {
-    id: 'auditor_prime', name: 'Auditor Prime', archetype: 'single', hp: 341000, enrage: RAID_ENRAGE, phaseAt: [0.5],
+    id: 'auditor_prime', name: 'Auditor Prime', archetype: 'single', hp: 392000, enrage: RAID_ENRAGE, phaseAt: [0.5],
     swing: { dmg: 220, every: 2.4, reach: 4.5 },
     mechs: [
       { type: 'buster', every: 20, dmg: 750, windup: 2.5 },
@@ -102,12 +102,12 @@ export const BOSSES = {
     ],
   },
   liquidator: {
-    id: 'liquidator', name: 'The Liquidator', archetype: 'cleave', hp: 295000, enrage: RAID_ENRAGE,
+    id: 'liquidator', name: 'The Liquidator', archetype: 'cleave', hp: 339000, enrage: RAID_ENRAGE,
     swing: { dmg: 180, every: 2.5, reach: 5, cleave: true },
     mechs: [{ type: 'whirl', every: 20, dmg: 400, r: 8, windup: 2.5 }, { type: 'slam', every: 9, dmg: 380, r: 4 }, { type: 'spill', every: 13, dmg: 350, r: 3 }],
   },
   synergy_collective: {
-    id: 'synergy_collective', name: 'The Synergy Collective', archetype: 'adds', hp: 278000, enrage: RAID_ENRAGE,
+    id: 'synergy_collective', name: 'The Synergy Collective', archetype: 'adds', hp: 320000, enrage: RAID_ENRAGE,
     swing: { dmg: 200, every: 2.6, reach: 4.5 },
     mechs: [
       { type: 'adds', every: 45, archetype: 'hound', count: 3, shield: 0.25 },
@@ -116,7 +116,7 @@ export const BOSSES = {
     ],
   },
   coo_voss: {
-    id: 'coo_voss', name: 'COO Mara Voss', archetype: 'phases', hp: 322000, enrage: RAID_ENRAGE, phaseAt: [0.66, 0.33], haste: { 3: 0.8 }, sections: true,
+    id: 'coo_voss', name: 'COO Mara Voss', archetype: 'phases', hp: 370000, enrage: RAID_ENRAGE, phaseAt: [0.66, 0.33], haste: { 3: 0.8 }, sections: true,
     swing: { dmg: 220, every: 2.5, reach: 4.5 },
     mechs: [
       { type: 'buster', every: 22, dmg: 700, windup: 2.5 },
@@ -126,7 +126,7 @@ export const BOSSES = {
     ],
   },
   chairman: {
-    id: 'chairman', name: 'The Chairman', archetype: 'final', hp: 430000, enrage: 1080, phaseAt: [0.7, 0.4], haste: { 3: 0.8 }, radius: 2,
+    id: 'chairman', name: 'The Chairman', archetype: 'final', hp: 494000, enrage: 1080, phaseAt: [0.7, 0.4], haste: { 3: 0.8 }, radius: 2,
     swing: { dmg: 230, every: 2.5, reach: 5 },
     mechs: [
       { type: 'buster', every: 24, dmg: 750, windup: 2.5 },
