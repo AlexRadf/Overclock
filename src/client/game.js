@@ -886,7 +886,12 @@ export class Game {
         this.hud.setCast(me.cast && me.a ? me.cast : null);
         this.hud.renderTarget(tgt, me.tm, tgt ? Math.hypot(tgt.x - me.x, tgt.z - me.z) : 0);
         $('death-overlay').classList.toggle('hidden', !!me.a);
-        if (!me.a) this.hud.setDeath(me.rs, true);
+        if (!me.a) {
+          // Who took the player out: the latest killfeed line with the player as the victim.
+          const kf = [...(this.snap.feed || [])].reverse().find((f) => f.victim === me.n);
+          const ke = kf ? fighters.find((e) => e.n === kf.killer) || [...this.ents.values()].find((e) => e.n === kf.killer) : null;
+          this.hud.setDeath(me.rs, true, kf ? { n: kf.killer, tm: kf.killerTeam, c: ke && ke.c, k: ke && ke.k, weapon: kf.weapon, hp: ke && ke.a ? ke.hp : null, mhp: ke && ke.mhp } : null);
+        }
       }
       $('scoreboard').innerHTML = this.hud.renderScoreboard(fighters, ctl, names);
       $('scoreboard').classList.toggle('hidden', !(this.scoreboardHeld || this.isSpectator() && this.spectatorBoard));

@@ -5,30 +5,32 @@ html, body { margin: 0; height: 100%; background: var(--oc-bg); color: var(--oc-
 #ui { position: fixed; inset: 0; pointer-events: none; }
 #ui button, #ui select, #ui input, #ui .panel, #ui .menu, #ui .screen, #ui #chat-input, #ui #hotbar, #ui .slot, #ui #chat { pointer-events: auto; }
 .hidden { display: none !important; }
-.screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: linear-gradient(180deg, var(--oc-screen-top), var(--oc-screen-bottom)); }
-.logo { font-size: 56px; font-weight: 900; letter-spacing: 6px; color: var(--oc-accent); text-shadow: 0 0 18px var(--oc-accent-glow); clip-path: polygon(3% 0, 100% 0, 97% 100%, 0 100%); padding: 0 24px; }
+.screen { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: linear-gradient(180deg, var(--oc-screen-top), var(--oc-screen-bottom)); }
+.logo { font-family: var(--oc-font-hud); font-size: 64px; font-weight: 900; letter-spacing: 10px; color: var(--oc-accent); text-shadow: 0 0 18px var(--oc-accent-glow); padding: 0 24px; border-bottom: 3px solid var(--oc-accent); }
 .tag { color: var(--oc-muted); font-size: 14px; letter-spacing: 1px; min-height: 20px; }
 .menu { display: flex; flex-direction: column; gap: 10px; width: 260px; }
-button { font: inherit; color: var(--oc-text); background: var(--oc-button); border: 1px solid var(--oc-panel-edge); padding: 9px 14px; cursor: pointer; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
-button:hover { border-color: var(--oc-accent-2); }
-button.primary { background: linear-gradient(90deg, var(--oc-primary-from), var(--oc-primary-to)); border-color: var(--oc-accent); color: var(--oc-primary-text); }
-button.active { border-color: var(--oc-accent); background: var(--oc-button-active); }
+button { font: inherit; font-family: var(--oc-font-hud); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; font-size: 13px; color: var(--oc-text); background: var(--oc-hud-plate-2); border: 0; border-left: 3px solid var(--oc-hud-line); padding: 10px 14px; cursor: pointer; text-align: left; }
+button:hover { border-left-color: var(--oc-accent-2); background: color-mix(in srgb, var(--oc-accent-2) 14%, var(--oc-hud-plate-2)); }
+button.primary { background: var(--oc-accent); border-left-color: var(--oc-accent-light); color: var(--oc-bg); }
+button.primary:hover { background: var(--oc-accent-light); }
+button.active { border-left-color: var(--oc-accent); background: color-mix(in srgb, var(--oc-accent) 18%, var(--oc-hud-plate-2)); }
 select, input { font: inherit; background: var(--oc-input); color: var(--oc-text); border: 1px solid var(--oc-panel-edge); padding: 6px 8px; }
 input[type=range] { width: 200px; }
 .spinner { width: 42px; height: 42px; border: 3px solid var(--oc-panel-edge); border-top-color: var(--oc-accent); border-radius: 50%; animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.panel { background: var(--oc-panel); border: 1px solid var(--oc-panel-edge); padding: 12px; clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); }
+.panel { background: var(--oc-hud-plate); border-top: 3px solid var(--oc-accent); padding: 12px 14px 14px; }
 .panel.wide { width: min(880px, 92vw); max-height: 86vh; overflow: auto; }
-.panel-title { font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: var(--oc-accent); margin-bottom: 8px; font-size: 13px; }
+.panel-title { font-family: var(--oc-font-hud); font-weight: 800; letter-spacing: 2.5px; text-transform: uppercase; color: var(--oc-text); margin-bottom: 10px; font-size: 14px; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; color: var(--oc-muted); font-size: 13px; }
 .hub-grid { display: grid; grid-template-columns: 1fr 1fr 0.8fr; gap: 14px; width: min(1100px, 94vw); }
 .hub-foot { display: flex; gap: 10px; align-items: center; margin-top: 12px; justify-content: flex-end; flex-wrap: wrap; }
 .msg { color: var(--oc-good); font-size: 13px; }
-.item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px; border: 1px solid var(--oc-item-edge); margin: 6px 0; cursor: pointer; }
-.item:hover, .item.selected { border-color: var(--oc-accent-2); }
+.item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; background: var(--oc-hud-plate-2); border: 0; border-left: 3px solid transparent; margin: 4px 0; cursor: pointer; }
+.item:hover { border-left-color: var(--oc-accent-2); }
+.item.selected { border-left-color: var(--oc-accent); background: color-mix(in srgb, var(--oc-accent) 14%, var(--oc-hud-plate-2)); }
 .item small { color: var(--oc-muted); display: block; }
 #queue-list { max-height: 46vh; overflow-y: auto; }
-.badge { font-size: 11px; padding: 2px 6px; border: 1px solid var(--oc-accent-2); color: var(--oc-accent-2); }
+.badge { font-family: var(--oc-font-hud); font-size: 10px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; padding: 3px 7px; background: var(--oc-hud-line); color: var(--oc-accent-2); }
 #conn-status { position: fixed; bottom: 6px; right: 12px; font-size: 12px; color: var(--oc-accent); pointer-events: none; }
 #match-hud { position: fixed; inset: 0; pointer-events: none; }
 .bar { height: 8px; background: var(--oc-bar-bg); border: 1px solid var(--oc-bar-edge); position: relative; margin-top: 6px; }
@@ -39,8 +41,16 @@ input[type=range] { width: 200px; }
 .announce.big { color: var(--oc-accent); }
 .announce.sim { color: var(--oc-accent-2); font-size: 34px; }
 #chat-input { width: 100%; background: var(--oc-scrim); }
-#death-overlay { position: absolute; inset: 0; background: var(--oc-death); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; pointer-events: auto; }
-#death-overlay .respawn { font-size: 26px; font-weight: 800; color: var(--oc-danger); letter-spacing: 2px; }
+#death-overlay { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 30%, var(--oc-death) 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; pointer-events: auto; backdrop-filter: grayscale(0.85); }
+#death-overlay .respawn { display: flex; flex-direction: column; align-items: center; font-family: var(--oc-font-hud); }
+#death-overlay .respawn span { font-size: 12px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; color: var(--oc-muted); }
+#death-overlay .respawn b { font-size: 54px; line-height: 1; color: var(--oc-hud-clock); font-variant-numeric: tabular-nums; }
+.elim { display: flex; flex-direction: column; align-items: center; gap: 6px; font-family: var(--oc-font-hud); }
+.elim-title { font-size: 34px; font-weight: 900; letter-spacing: 8px; text-transform: uppercase; color: var(--oc-danger); padding: 4px 60px; background: linear-gradient(90deg, transparent, var(--oc-hud-plate) 20%, var(--oc-hud-plate) 80%, transparent); }
+.elim .by { font-size: 11px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; color: var(--oc-muted); }
+.elim .killer { display: grid; grid-template-columns: auto auto auto; align-items: center; gap: 4px 10px; background: var(--oc-hud-plate); padding: 4px 12px 6px 4px; font-size: 16px; font-weight: 800; }
+.elim .killer .hpbar { grid-column: 1 / 4; }
+#death-overlay .swap button, #death-hub { text-align: center; }
 #death-overlay .swap { display: flex; gap: 8px; }
 #hub-msg { color: var(--oc-good); }
 .logos { display: flex; gap: 12px; }
@@ -335,3 +345,13 @@ input[type=range] { width: 200px; }
 .scoreboard { z-index: 3; }
 #match-hud.observer #spectator-hud { top: auto; bottom: 12px; }
 #match-hud.observer #chat { display: none; }
+
+/* Overlays sit above the HUD layers: nameplates, labels, the hint and the announcer never draw over a menu. */
+#fx-layer { z-index: 4; }
+#toast { bottom: 196px; font-size: 13px; padding: 4px 12px; border-left: 3px solid var(--oc-accent); }
+body { font-family: var(--oc-font-hud); }
+.menu button { text-align: center; }
+#death-overlay { z-index: 5; }
+.badge:empty { display: none; }
+#screen-hub.overlay[data-station] .hub-grid > section { max-height: calc(100vh - 150px); overflow-y: auto; }
+#ui { z-index: 5; }

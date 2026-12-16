@@ -296,10 +296,18 @@ export class Hud {
     c.textContent = d ? (d.rem > 0.05 ? `${d.text} · ${d.rem.toFixed(1)}s` : d.text) : '';
   }
 
-  setDeath(seconds, visible) {
+  // Death screen, esports style: ELIMINATED, who did it and with what (class tag, name, their health left),
+  // and a large redeploy countdown. killer: { n, tm, c, k, weapon, hp, mhp } or null.
+  setDeath(seconds, visible, killer = null) {
     const el = $('death-overlay');
     el.classList.toggle('hidden', !visible);
-    if (visible) el.querySelector('.respawn').textContent = `Redeploying in ${Math.max(0, seconds).toFixed(1)}s`;
+    if (!visible) return;
+    el.querySelector('.respawn').innerHTML = `<span>Redeploying in</span><b>${Math.max(0, seconds).toFixed(1)}</b>`;
+    const k = killer
+      ? `<div class="by">Eliminated by</div><div class="killer"><span class="ctag t${killer.tm}">${tag(killer) || '??'}</span><b class="kt-${killer.tm ?? 'x'}">${esc(killer.n)}</b><span class="kw">${esc(killer.weapon)}</span>${killer.hp !== null && killer.hp !== undefined ? `<div class="hpbar thin"><i style="width:${Math.max(0, (killer.hp / killer.mhp) * 100).toFixed(0)}%"></i></div>` : ''}</div>`
+      : '';
+    const html = `<div class="elim-title">Eliminated</div>${k}`;
+    if (html !== this.deathHtml) { this.deathHtml = html; el.querySelector('.elim').innerHTML = html; }
   }
 }
 

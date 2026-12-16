@@ -10,6 +10,8 @@ From user feedback: a cleaner UI that takes its lead from esports games and read
 - **Killfeed** in the top right as team-coloured plates; lines with you in them are outlined. **Target frame** is a compact plate under the scorebug. **Objective tracker** on the right only says what to do next (PvE, open world, hub stations); PvP needs none.
 - **Observers** get the same HUD for the contractor the camera follows (unit frame, abilities and cooldowns), plus a small strip at the bottom left: room, every squad's run, who is followed and the observer keys.
 - **Also:** nameplates in team colour with health cut into 250-point segments; the scoreboard as two team columns with class tags; a smaller banner announcer; the LIVE bug as a tag in the top left; the hint line fades after 12 s; smaller chat; the version label moved to the bottom right.
+- **Death screen:** ELIMINATED, who took you out (class tag, name, what did it, their health left) and a large redeploy countdown over a greyed view.
+- **Menus** match the HUD: square dark plates with an accent edge, uppercase condensed buttons, selected rows marked with a bar. Fixed: nameplates, station tags, the hint line and damage numbers drew on top of open menus and the death screen. The class terminal scrolls instead of running off the screen. The "Out of range" toast sits above your abilities instead of over your character.
 - **Checks:** tests/hud (class tags); smoke checks updated for the new layout and a new scorebug and team-card check (49/49).
 
 ## Class identity (2026-12-15)
