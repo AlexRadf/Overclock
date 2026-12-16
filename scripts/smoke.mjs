@@ -164,8 +164,9 @@ try {
     return { cos: me.cos, parts: view ? view.attachments.map((m) => m.name) : [] };
   });
   check('an unlocked cosmetic is equipped and visible on the character', look.cos && look.cos.crest === 'crest_fin' && look.parts.includes('crest:crest_fin') && look.parts.includes('weapon:standard'), JSON.stringify(look.parts));
-  const hotbar = await page.evaluate(() => document.querySelectorAll('#hotbar .slot').length);
-  check('hotbar shows six slots plus mobility (Q)', hotbar === 7, `slots=${hotbar}`);
+  // The hotbar holds exactly the class's abilities (1-3, the ultimate on 6, Q when it has a mobility): no empty slots.
+  const hotbar = await page.evaluate(() => ({ slots: [...document.querySelectorAll('#hotbar .slot')].map((e) => e.dataset.slot), abilities: Object.keys(window.__overclock.game.hud.abilities) }));
+  check('hotbar shows the class abilities: 1-3, ultimate on 6, mobility on Q, no empty slots', ['1', '2', '3', '6'].every((k) => hotbar.slots.includes(k)) && hotbar.slots.length === hotbar.abilities.length, `slots=${hotbar.slots.join(',')}`);
   await page.keyboard.press('Tab');
   const picked = await page.evaluate(() => { const g = window.__overclock.game; const t = g.target && g.ents.get(g.target); return t ? { tm: t.tm, me: g.me().tm, ring: g.targetRing.visible } : null; });
   check('Tab targets an enemy and marks it with a ring', !!picked && picked.tm !== picked.me && picked.ring, JSON.stringify(picked));
@@ -174,8 +175,19 @@ try {
   await page.keyboard.press('Digit1');
   await page.waitForTimeout(1200);
   await page.screenshot({ path: join(SHOTS, 'match-tdm.png') });
-  const squad = await page.evaluate(() => document.getElementById('party-panel').innerText);
-  check('party panel lists the squad', squad.includes('SQUAD'));
+  // Esports HUD: the scorebug names both teams with their scores and the clock; a card for every contractor,
+  // the player's team on the left and the other on the right.
+  const cards = await page.evaluate(() => {
+    const g = window.__overclock.game;
+    const me = g.me();
+    const fighters = [...g.ents.values()].filter((e) => e.k === 'player' || e.k === 'bot');
+    return {
+      left: document.querySelectorAll('#party-panel .card').length, mine: fighters.filter((e) => e.tm === me.tm).length,
+      right: document.querySelectorAll('#enemy-panel .card').length, theirs: fighters.filter((e) => e.tm !== me.tm).length,
+      bug: document.getElementById('match-info').textContent,
+    };
+  });
+  check('esports HUD: scorebug with both teams and the clock, a card per contractor on each side', cards.left === cards.mine && cards.right === cards.theirs && cards.mine > 0 && /Helix Dynamics/.test(cards.bug) && /Vantage Ordnance/.test(cards.bug) && /\d+:\d\d/.test(cards.bug), `${cards.left}+${cards.right} cards | ${cards.bug}`);
   await page.keyboard.press('KeyP');
   await page.click('#pause-leave');
   await waitFor(onConcourse, 8000, 'hub after leaving').then(() => check('leaving a match returns to the concourse', true), () => check('leaving a match returns to the concourse', false));
@@ -188,8 +200,8 @@ try {
   const inRaid = await waitFor(async () => page.evaluate(() => {
     const g = window.__overclock.game;
     const me = g.me();
-    const text = document.getElementById('objective-panel').innerText;
-    if (!me || g.map.id !== 'vault' || !text.includes('Dungeon: Vault Chamber') || !text.includes('Browser Squad')) return null;
+    const text = document.getElementById('match-info').textContent + ' | ' + document.getElementById('party-panel').textContent;
+    if (!me || g.map.id !== 'vault' || !text.includes('Dungeon') || !text.includes('Vault Chamber') || !text.includes('Browser Squad')) return null;
     return [...g.ents.values()].filter((e) => e.k === 'bot' && e.tm === me.tm).length;
   }), 15000, 'dungeon entry').then((v) => v, () => null);
   check('deploy from the concourse enters the dungeon, with bots filling the squad', inRaid === 3, `bots=${inRaid}`);
@@ -229,7 +241,7 @@ try {
   await page.click('#deploy');
   const inRace = await waitFor(async () => page.evaluate(() => {
     const g = window.__overclock.game;
-    const text = document.getElementById('objective-panel').innerText;
+    const text = document.getElementById('match-info').textContent + ' | ' + document.getElementById('objective-panel').textContent;
     return g.me() && g.map.id === 'vault_race' && text.includes('Dungeon Race') && text.includes('vs Rival Crew') ? text : null;
   }), 15000, 'race entry').then((v) => v, () => null);
   check('deploy from the concourse enters a dungeon race against a rival squad', !!inRace, inRace ? inRace.replace(/\n/g, ' | ') : '');
@@ -244,7 +256,7 @@ try {
   const inRaidGroup = await waitFor(async () => page.evaluate(() => {
     const g = window.__overclock.game;
     const me = g.me();
-    const text = document.getElementById('objective-panel').innerText;
+    const text = document.getElementById('match-info').textContent + ' | ' + document.getElementById('objective-panel').textContent;
     if (!me || g.map.id !== 'helix_spire' || !text.includes('Helix Spire')) return null;
     const bots = [...g.ents.values()].filter((e) => e.k === 'bot' && e.tm === me.tm).length;
     return bots === 9 ? text : null;
@@ -261,7 +273,7 @@ try {
     const g = window.__overclock.game;
     if (!g.me()) return null;
     const rigs = new Set([...g.actors.values()].map((v) => v.rigType));
-    const tracker = document.getElementById('objective-panel').innerText;
+    const tracker = document.getElementById('objective-panel').textContent;
     return rigs.has('quadruped') && rigs.has('humanoid') && tracker.includes('Contracts') ? { tracker } : null;
   }), 15000, 'open world').then((v) => v, () => null);
   check('open world shows both monster spawns and the contract tracker', !!zone, zone ? zone.tracker.replace(/\n/g, ' | ') : '');

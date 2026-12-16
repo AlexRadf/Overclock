@@ -2,6 +2,16 @@
 
 Milestones follow the brief (G0, M0 to M13). Check results are from `npm run verify` on 2026-12-15 unless noted.
 
+## Esports HUD (2026-12-16)
+From user feedback: a cleaner UI that takes its lead from esports games and reads the same for a player and an observer.
+- **Scorebug** at the top centre: both teams in their colours with their scores, a countdown clock, the mode and score limit, and the objective state under it (control points filling in the owner's colour, flags home, taken or dropped). PvE shows the instance, its clock, wipes and bosses down; the hub and open world show their name.
+- **Team cards** down the sides: two-letter class tag in team colour, name, health with shield, drive meter, a gold diamond when the ultimate is ready, greyed with the respawn count when down. In PvP a player sees their team on the left and the other team on the right (no enemy health); an observer sees both teams in full.
+- **Unit frame** at the bottom centre: class tag, name, a large health bar with numbers and shield, the drive meter, and square ability slots with keybind, a cooldown sweep and a large countdown. Only the abilities the class has; the ultimate is gold.
+- **Killfeed** in the top right as team-coloured plates; lines with you in them are outlined. **Target frame** is a compact plate under the scorebug. **Objective tracker** on the right only says what to do next (PvE, open world, hub stations); PvP needs none.
+- **Observers** get the same HUD for the contractor the camera follows (unit frame, abilities and cooldowns), plus a small strip at the bottom left: room, every squad's run, who is followed and the observer keys.
+- **Also:** nameplates in team colour with health cut into 250-point segments; the scoreboard as two team columns with class tags; a smaller banner announcer; the LIVE bug as a tag in the top left; the hint line fades after 12 s; smaller chat; the version label moved to the bottom right.
+- **Checks:** tests/hud (class tags); smoke checks updated for the new layout and a new scorebug and team-card check (49/49).
+
 ## Class identity (2026-12-15)
 From the next gameplay step: make the four classes play differently.
 - **Drive meters:** each class builds one meter its own way, gets a passive from it and spends it on one ability. Juggernaut **Resolve** (taking hits, Slam, Charge; up to 15% less damage taken; Iron Guard at 50+ makes a shield up to twice as strong). Medic **Nanites** (healing, Shock Dart; at 100 the next heal is 60% stronger and shields) and **Triage** (+40% healing on allies under 35%). Gunner **Focus** (hits while standing still, drains while moving; up to +20% damage; Overcharged Shot at 60+ is a guaranteed crit). Breacher **Fury** (melee hits, fades out of combat; up to +20% damage; Stim Strike at 50+ hits and heals harder; Berserk fills it).

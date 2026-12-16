@@ -52,6 +52,7 @@ Every check in the brief, ticked only after it was run. Last full run: `npm run 
 - [x] Each instance room runs a biome simulation; the final boss crosses three (tests/biomes)
 - [x] Rooms assemble under a gantry crane with piston arms; sky, fog, light and particles follow the room (smoke holodeck check)
 - [x] Robot arms slot floor panels in from feed lines, a factory runs behind the walls, crowds in stands and sky boxes react to fights, a stadium around the PvP arena (smoke holodeck check; screenshots)
+- [x] Esports HUD: scorebug, team cards with class tags, unit frame with cooldown sweeps, team-coloured killfeed, two-team scoreboard, segmented nameplates, observer sees the followed contractor's frame (t:hud; smoke)
 - [x] Class identity: Resolve, Nanites and Triage, Focus, Fury drive meters with passives and empowered abilities, real taunt, drive HUD and class terminal text, boss health retuned (t:drive; smoke)
 - [x] Readable boss mechanics: filling telegraphs with labels, danger vignette and callouts, boss frame with phases, cast, shield and enrage, shield bubble and KILL FIRST tags; floor panels land flush (t:boss-ui; smoke)
 - [x] Combat tuning: Tab targeting fixed for players, soft-targeting, target ring, range hints, facing, aimed charges, Miss, local cooldown prediction, feel settings (t:combat; t:combat-fx; smoke)

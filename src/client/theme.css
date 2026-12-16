@@ -40,6 +40,16 @@
   --oc-scoreboard: rgba(8, 12, 18, 0.94);
   --oc-rule: #1d2a38;
   --oc-hud-panel: rgba(8, 12, 18, 0.75);
+  --oc-hud-plate: rgba(7, 11, 17, 0.86);
+  --oc-hud-plate-2: rgba(18, 26, 37, 0.9);
+  --oc-hud-line: rgba(255, 255, 255, 0.08);
+  --oc-hud-clock: #ffffff;
+  --oc-hp: #e9f1f8;
+  --oc-hp-low: #ff4d5e;
+  --oc-hp-lost: rgba(255, 255, 255, 0.07);
+  --oc-shield: #7fd8ff;
+  --oc-ult: #ffd166;
+  --oc-neutral: #8aa0b5;
 
   /* 3D scene colours, read by src/client/theme.js */
   --oc-scene-bg: #0b1016;
@@ -138,5 +148,7 @@
   --oc-scene-piston: #6b7480;
 
   --oc-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Esports HUD: dark, dense plates; team colour carries identity; one condensed face for every number. */
+  --oc-font-hud: "Bahnschrift", "DIN Alternate", "Barlow Semi Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
   --oc-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }

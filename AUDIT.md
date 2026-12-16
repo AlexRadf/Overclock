@@ -155,3 +155,9 @@ Evidence keys: `t:file` is a test in `tests/`, `smoke:` is a check in `scripts/s
 | Request | Result | Evidence |
 |---|---|---|
 | Class identity | PASS | a drive meter per class with its own way to build, a passive and an empowered ability (Resolve, Nanites with Triage, Focus, Fury); Taunt turns monsters on the tank; drive bar and empowered slot on the HUD; class terminal explains each; boss health retuned to keep fight lengths; t:drive (8 tests); t:instances fight lengths; smoke: drive meter shows; screenshots/class-drives.png |
+
+## User feedback, 2026-12-16 (esports UI)
+
+| Request | Result | Evidence |
+|---|---|---|
+| A cleaner UI led by what esports games do well, readable and recognisable for an observer and a player | PASS | scorebug (teams, scores, clock, mode, control points and flags), team cards with class tags, health, shield, drive, ultimate ready and respawn count, unit frame with cooldown sweeps and only real abilities, team-coloured killfeed, compact target frame, two-team scoreboard, segmented nameplates; observers get the followed contractor's unit frame and a compact strip; t:hud (1 test); smoke: scorebug and team cards (49/49); screenshots/esports-player-tdm.png, esports-player-koth.png, esports-player-dungeon.png, esports-scoreboard.png, esports-observer-pvp.png, esports-observer-raid.png |

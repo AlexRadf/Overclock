@@ -1,5 +1,7 @@
-// In-match HUD. Neverwinter layout: hotbar at the bottom, target frame at the top centre, party on the left,
-// objective and quest tracker on the right, chat at the bottom. UT-style scoreboard and announcer.
+// In-match HUD, laid out like an esports broadcast so a player and an observer read the same screen: a scorebug
+// at the top centre (teams, score, clock, objective state), the killfeed top right, team cards down the sides
+// (class tag, name, health, drive, ultimate ready, respawn timer), and the unit frame at the bottom centre
+// (health, drive, abilities with cooldown sweeps). The objective tracker (PvE, open world) sits on the right.
 import { CLASSES, buildAbilities } from '../shared/classes.js';
 import { TEAM_NAMES } from '../shared/teams.js';
 import { ARCHETYPE_LABEL } from '../shared/encounters.js';
@@ -15,6 +17,10 @@ export function keyLabel(code) {
   if (code.startsWith('Key')) return code.slice(3);
   return code.replace('Bracket', '[').replace(']', ']').replace('Backquote', '`');
 }
+
+// Two-letter class tags, as esports HUDs use hero icons: the same tag on cards, scoreboard and target frame.
+export const CLASS_TAG = { juggernaut: 'JG', medic: 'MD', gunner: 'GN', breacher: 'BR' };
+const tag = (e) => (e && e.c ? CLASS_TAG[e.c] || '' : e && e.k === 'boss' ? 'BS' : e && e.k === 'mob' ? 'MB' : '');
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -33,11 +39,11 @@ export class Hud {
     if (key === this.hotbarKey) return;
     this.hotbarKey = key;
     this.abilities = buildAbilities(classId, talentId);
-    const slots = HOTBAR_KEYS.map((k) => {
+    // Only the abilities the class has: no empty slots.
+    const slots = HOTBAR_KEYS.filter((k) => this.abilities[k]).map((k) => {
       const def = this.abilities[k];
       const bind = keyLabel(binds[`ability_${k === 'Q' ? 'mobility' : k}`]);
-      if (!def) return `<div class="slot empty" data-slot="${k}"><span class="key">${bind}</span><span class="name">&mdash;</span></div>`;
-      return `<div class="slot" data-slot="${k}"><span class="key">${bind}</span><span class="name">${esc(def.name)}</span><span class="cd"></span></div>`;
+      return `<div class="slot ${k === '6' ? 'ult' : k === 'Q' ? 'mob' : ''}" data-slot="${k}"><i class="sweep"></i><span class="key">${bind}</span><span class="name">${esc(def.name)}</span><span class="cd"></span></div>`;
     });
     $('hotbar').innerHTML = slots.join('');
   }
@@ -48,14 +54,15 @@ export class Hud {
       const rem = cdLocal[k] || 0;
       const def = this.abilities[k];
       const cdEl = el.querySelector('.cd');
-      if (cdEl) cdEl.textContent = rem > 0 ? rem.toFixed(1) : '';
+      if (cdEl) cdEl.textContent = rem > 0.05 ? (rem >= 10 ? Math.ceil(rem) : rem.toFixed(1)) : '';
+      // A cooldown sweep: the dark part shrinks as the ability comes back.
+      el.style.setProperty('--cd', def && def.cooldown ? Math.min(1, rem / def.cooldown).toFixed(3) : 0);
       // A pulse when an ability comes off cooldown.
       const was = this.prevCd ? this.prevCd[k] || 0 : 0;
       if (was > 0.05 && rem <= 0) { el.classList.remove('ready'); void el.offsetWidth; el.classList.add('ready'); }
       el.classList.toggle('cooling', rem > 0);
       el.classList.toggle('far', far.has(k));
       el.classList.toggle('empowered', empowered.has(k));
-      el.classList.toggle('ult', !!def && k === '6');
     }
     this.prevCd = { ...cdLocal };
   }
@@ -92,53 +99,111 @@ export class Hud {
     setTimeout(() => el.classList.remove('pressed'), 120);
   }
 
+  // The selected target: class tag, name, health with numbers, distance. Red edge for an enemy, green for an ally.
   renderTarget(t, meTeam, dist = 0) {
     const el = $('target-frame');
-    if (!t) { el.classList.add('hidden'); return; }
-    el.classList.remove('hidden');
-    const pct = Math.max(0, Math.round((t.hp / t.mhp) * 100));
+    if (!t || !t.a) { el.classList.add('hidden'); return; }
+    const pct = Math.max(0, (t.hp / t.mhp) * 100);
     const rel = t.tm === meTeam ? 'friendly' : 'hostile';
-    el.className = `panel target ${rel}`;
-    el.innerHTML = `<div class="t-name">${esc(t.n)}</div><div class="bar"><i style="width:${pct}%"></i></div><div class="t-sub">${esc(t.c ? CLASSES[t.c].name : t.k)} &middot; ${t.hp}/${t.mhp} &middot; ${dist.toFixed(0)} m</div>`;
+    el.className = `target ${rel}`;
+    const kind = t.c ? CLASSES[t.c].name : t.k === 'mob' ? 'Monster' : t.k === 'boss' ? 'Boss' : t.k;
+    el.innerHTML = `<span class="ctag t${t.tm}">${tag(t)}</span><div class="t-body"><div class="t-name">${esc(t.n)}<em>${esc(kind)} &middot; ${dist.toFixed(0)} m</em></div>`
+      + `<div class="hpbar"><i style="width:${pct.toFixed(1)}%"></i>${t.sh ? `<b class="shield" style="width:${Math.min(100, (t.sh / t.mhp) * 100).toFixed(1)}%"></b>` : ''}<span>${Math.max(0, t.hp)} / ${t.mhp}</span></div></div>`;
   }
 
-  renderParty(players, meId) {
-    $('party-panel').innerHTML = `<div class="panel-title">Squad</div>` + players.map((p) => {
-      const pct = Math.max(0, Math.round((p.hp / p.mhp) * 100));
-      return `<div class="member ${p.id === meId ? 'me' : ''} ${p.a ? '' : 'down'}"><div class="m-name">${esc(p.n)}</div><div class="bar small"><i style="width:${pct}%"></i></div></div>`;
+  // Team cards down one side. opts: { title, team, meId, hideHp (an enemy team seen by a player) }.
+  renderCards(id, players, opts = {}) {
+    const el = $(id);
+    if (!players || !players.length) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+    el.classList.remove('hidden');
+    const rows = players.map((p) => {
+      const pct = Math.max(0, (p.hp / p.mhp) * 100);
+      const ult = p.a && p.c && !(p.cd && p.cd['6'] > 0);
+      const hp = opts.hideHp ? '' : `<div class="hpbar thin"><i style="width:${pct.toFixed(0)}%"></i>${p.sh ? `<b class="shield" style="width:${Math.min(100, (p.sh / p.mhp) * 100).toFixed(0)}%"></b>` : ''}</div>`
+        + (p.dr !== undefined ? `<div class="drv c-${p.c}"><i style="width:${p.dr}%"></i></div>` : '');
+      return `<div class="card t${p.tm} ${p.id === opts.meId ? 'me' : ''} ${p.a ? '' : 'down'}"><span class="ctag t${p.tm}">${tag(p)}</span>`
+        + `<div class="c-body"><div class="c-name"><span>${esc(p.n)}</span>${p.a ? (ult && !opts.hideHp ? '<b class="ult" title="Ultimate ready"></b>' : '') : `<em>${Math.ceil(Math.max(0, p.rs || 0))}</em>`}</div>${hp}</div></div>`;
     }).join('');
+    el.classList.toggle('many', players.length > 5);
+    el.innerHTML = `${opts.title ? `<div class="cards-title t${opts.team}">${esc(opts.title)}</div>` : ''}${rows}`;
   }
 
+  renderParty(players, meId, title = 'Squad', team = null) { this.renderCards('party-panel', players, { title, team, meId }); }
+
+  // The bottom-centre unit frame: whose it is, health with numbers and shield, and (below) drive and abilities.
+  renderUnit(e) {
+    const el = $('unit-hp');
+    if (!e) { el.innerHTML = ''; return; }
+    const pct = Math.max(0, (e.hp / e.mhp) * 100);
+    const html = `<span class="ctag t${e.tm}">${tag(e)}</span><div class="u-body"><div class="u-name">${esc(e.n)}<em>${esc(e.c ? CLASSES[e.c].name : '')}</em></div>`
+      + `<div class="hpbar big ${pct < 30 ? 'low' : ''}"><i style="width:${pct.toFixed(1)}%"></i>${e.sh ? `<b class="shield" style="width:${Math.min(100, (e.sh / e.mhp) * 100).toFixed(1)}%"></b>` : ''}<span>${Math.max(0, e.hp)}${e.sh ? ` +${e.sh}` : ''} / ${e.mhp}</span></div></div>`;
+    if (html !== this.unitHtml) { this.unitHtml = html; el.innerHTML = html; }
+  }
+
+  // The scorebug at the top centre. PvP: team names and scores in team colours around a countdown clock, with
+  // the objective state (control points, flags) underneath. PvE: the instance, the clock and bosses down.
+  renderScorebug(map, ctl, race) {
+    const el = $('match-info');
+    let html;
+    if (map && map.safe) html = `<div class="sb-row solo"><span class="sb-title">${esc(map.name)}</span><span class="sb-tag">Safe zone</span></div>`;
+    else if (ctl && ctl.kind === 'mode') {
+      const s0 = Math.floor(ctl.scores[0]), s1 = Math.floor(ctl.scores[1]);
+      const names = ctl.teams || TEAM_NAMES;
+      const left = Math.max(0, (ctl.timeLimit || 0) - (ctl.matchTime || 0));
+      html = `<div class="sb-row">`
+        + `<div class="sb-team t0 ${s0 > s1 ? 'lead' : ''}"><span class="sb-name">${esc(names[0])}</span><span class="sb-score">${s0}</span></div>`
+        + `<div class="sb-mid"><span class="sb-clock ${left < 30 ? 'late' : ''}">${fmtTime(left)}</span><span class="sb-mode">${esc(ctl.modeName)}${ctl.limit ? ` &middot; ${ctl.limit}` : ''}</span></div>`
+        + `<div class="sb-team t1 ${s1 > s0 ? 'lead' : ''}"><span class="sb-score">${s1}</span><span class="sb-name">${esc(names[1])}</span></div></div>`
+        + this.modeStrip(ctl);
+    } else if (ctl && ctl.kind === 'instance') {
+      const kind = race ? 'Dungeon Race' : ctl.instanceKind === 'raid' ? 'Raid' : 'Dungeon';
+      const clock = race && race.state === 'countdown' ? `0:0${Math.ceil(race.countdown)}` : fmtTime(ctl.raidTime);
+      html = `<div class="sb-row pve"><div class="sb-block"><span class="sb-kicker">${kind}</span><span class="sb-title">${esc(ctl.instanceName)}</span></div>`
+        + `<div class="sb-mid"><span class="sb-clock">${clock}</span><span class="sb-mode">Wipes ${ctl.wipes}</span></div>`
+        + `<div class="sb-block"><span class="sb-kicker">Bosses</span><span class="sb-title">${ctl.bossesDown}/${ctl.totalBosses}</span></div></div>`;
+    } else if (ctl && ctl.kind === 'zone') html = `<div class="sb-row solo"><span class="sb-title">${esc(ctl.zone)}</span><span class="sb-tag">Open world</span></div>`;
+    else html = `<div class="sb-row solo"><span class="sb-title">${esc(map ? map.name : '')}</span></div>`;
+    if (html !== this.bugHtml) { this.bugHtml = html; el.innerHTML = html; }
+    // A scorebug with an objective strip is taller: the frames under it move down.
+    $('match-hud').classList.toggle('sb-tall', html.includes('sb-strip'));
+  }
+
+  // Control points as pips in the owner's colour, filling while being captured; CTF flags at home, carried or dropped.
+  modeStrip(ctl) {
+    const flags = this.flags || {};
+    const pts = (ctl.points || []).map((p) => `<span class="sb-pt o${p.owner === null ? 'n' : p.owner}"><i style="height:${Math.min(100, (p.prog / 2) * 100).toFixed(0)}%"></i><b>${esc(p.id)}</b></span>`).join('');
+    const fl = Object.entries(flags).map(([t, f]) => `<span class="sb-flag t${t} ${f.c ? 'carried' : f.d ? 'dropped' : 'home'}">&#9873;<em>${f.c ? 'Taken' : f.d ? 'Dropped' : 'Home'}</em></span>`).join('');
+    return pts || fl ? `<div class="sb-strip">${pts}${fl}</div>` : '';
+  }
+
+  // The objective tracker on the right (PvE, open world, hub). PvP needs none: the scorebug carries it.
   // view: { ctl, race, raids, team } from Game.controllers(). map: the current map (for the hub's stations).
   renderObjective(snap, view = {}, map = null) {
     const ctl = view.ctl || {};
     const race = view.race || null;
+    this.flags = snap.flags || {};
     let lines = [];
+    let title = 'Objective';
     if (map && map.safe) {
-      lines.push(`<b>${esc(map.name)}</b>`);
+      title = 'Stations';
       lines.push('<span class="muted">Walk up to a station and press E</span>');
       for (const st of map.stations || []) lines.push(esc(st.label));
     } else if (ctl.kind === 'mode') {
-      lines.push(`<b>${esc(ctl.modeName)}</b>`);
-      lines.push(`${esc(TEAM_NAMES[0])} ${Math.floor(ctl.scores[0])} &ndash; ${Math.floor(ctl.scores[1])} ${esc(TEAM_NAMES[1])}`);
-      if (ctl.points && ctl.points.length) lines.push(ctl.points.map((p) => `${p.id}: ${p.owner === null ? 'neutral' : TEAM_NAMES[p.owner]}`).join(' | '));
-      if (snap.flags && Object.keys(snap.flags).length) lines.push(Object.entries(snap.flags).map(([t, f]) => `Flag ${TEAM_NAMES[t]}: ${f.c ? 'carried' : f.d ? 'dropped' : 'home'}`).join(' | '));
-      lines.push(`Time ${fmtTime(ctl.matchTime)} / ${fmtTime(ctl.timeLimit)}`);
+      $('objective-panel').classList.add('hidden');
+      $('broadcast-bug').classList.add('hidden');
+      return;
     } else if (ctl.kind === 'instance') {
-      lines.push(`<b>${race ? 'Dungeon Race' : ctl.instanceKind === 'raid' ? 'Raid' : 'Dungeon'}: ${esc(ctl.instanceName)}</b>`);
-      lines.push(esc(ctl.team));
-      if (ctl.sim && !ctl.cleared) lines.push(`<span class="muted">Simulation: ${esc(ctl.sim)}</span>`);
-      if (ctl.cleared) lines.push(`Cleared in ${fmtTime(ctl.clearTime)}`);
+      // The boss frame shows the fight itself (health, phase, casts); the tracker says what to do next.
+      if (ctl.cleared) lines.push(`<b>Cleared in ${fmtTime(ctl.clearTime)}</b>`);
       else if (!ctl.engaged) {
-        lines.push(ctl.stage && ctl.stage !== 'boss' ? `Clear ${esc(ctl.stage)}: ${ctl.trashLeft} left` : `Move up to ${esc(ctl.boss)}`);
-        lines.push(`<span class="muted">Next: boss ${ctl.bossNumber}/${ctl.totalBosses} ${esc(ctl.boss)} (${esc(ARCHETYPE_LABEL[ctl.archetype] || '')})</span>`);
+        lines.push(`<b>${ctl.stage && ctl.stage !== 'boss' ? `Clear ${esc(ctl.stage)}: ${ctl.trashLeft} left` : `Move up to ${esc(ctl.boss)}`}</b>`);
+        lines.push(`<span class="muted">Next: boss ${ctl.bossNumber}/${ctl.totalBosses} ${esc(ctl.boss)} &middot; ${esc(ARCHETYPE_LABEL[ctl.archetype] || '')}</span>`);
       } else {
-        lines.push(`Boss ${ctl.bossNumber}/${ctl.totalBosses}: ${esc(ctl.boss)} &middot; ${esc(ARCHETYPE_LABEL[ctl.archetype] || '')}`);
-        lines.push(`Phase ${ctl.phase}${ctl.section ? ` &middot; ${esc(ctl.section)}` : ''} &middot; HP ${Math.round((ctl.hpFraction || 0) * 100)}%${ctl.shielded ? ' &middot; shielded' : ''}${ctl.enraged ? ' &middot; <b>ENRAGED</b>' : ''}`);
-        lines.push(`Fight ${fmtTime(ctl.fightTime)}${ctl.enrageAt ? ` / enrage ${fmtTime(ctl.enrageAt)}` : ''}${ctl.adds ? ` &middot; adds ${ctl.adds}` : ''}`);
+        lines.push(`<b>Defeat ${esc(ctl.boss)}</b> <span class="muted">boss ${ctl.bossNumber}/${ctl.totalBosses}</span>`);
+        lines.push(`<span class="muted">${esc(ARCHETYPE_LABEL[ctl.archetype] || '')}${ctl.section ? ` &middot; ${esc(ctl.section)}` : ''}${ctl.enrageAt ? ` &middot; enrage in ${fmtTime(Math.max(0, ctl.enrageAt - ctl.fightTime))}` : ''}</span>`);
         if (ctl.split) lines.push(`Split: ${ctl.split.map((x) => `${x.side} ${x.alive ? `${Math.round(x.hp * 100)}%` : 'down'}`).join(' / ')}${view.myGroup ? ` &middot; <b>you: ${esc(view.myGroup)}</b>` : ''}`);
       }
-      lines.push(`Bosses down ${ctl.bossesDown}/${ctl.totalBosses} &middot; Wipes ${ctl.wipes} &middot; ${fmtTime(ctl.raidTime)}`);
+      if (ctl.sim && !ctl.cleared) lines.push(`<span class="muted">Simulation: ${esc(ctl.sim)}</span>`);
       if (race) {
         lines.push(`<span class="muted">${esc(raceText(race))}</span>`);
         for (const r of view.raids || []) {
@@ -147,22 +212,21 @@ export class Hud {
         }
       }
     } else if (ctl.kind === 'zone') {
-      lines.push(`<b>${esc(ctl.zone)}</b>`);
-      lines.push('<span class="muted">Contracts</span>');
+      title = 'Contracts';
       for (const c of ctl.contracts) lines.push(`<span class="${c.done >= c.goal ? 'done' : ''}">${esc(c.name)} ${c.done}/${c.goal}</span>`);
       if (ctl.cycles) lines.push(`Contracts completed: ${ctl.cycles}`);
-    } else {
-      lines.push('<b>Open world</b>');
     }
-    $('objective-panel').innerHTML = `<div class="panel-title">Objective</div>` + lines.map((l) => `<div>${l}</div>`).join('');
+    $('objective-panel').classList.toggle('hidden', !lines.length);
+    $('objective-panel').innerHTML = `<div class="tr-title">${esc(title)}</div>` + lines.map((l) => `<div>${l}</div>`).join('');
     // Dungeons, races and the raid are broadcast tournament events: a LIVE bug at the top of the screen.
     const bug = ctl.kind === 'instance' && !(map && map.safe);
     $('broadcast-bug').classList.toggle('hidden', !bug);
-    if (bug) $('bug-text').textContent = `Overclock Invitational · ${race ? 'Dungeon Race' : ctl.instanceKind === 'raid' ? 'Raid' : 'Dungeon'}: ${ctl.instanceName}${ctl.sim ? ` · ${ctl.sim}` : ''}`;
+    if (bug) $('bug-text').textContent = 'Overclock Invitational';
   }
 
   renderKillfeed(feed) {
-    const html = feed.slice(-6).map((k) => `<div class="kf"><span class="kt-${k.killerTeam ?? 'x'}">${esc(k.killer)}</span> <span class="kw">[${esc(k.weapon)}]</span> <span class="kt-${k.victimTeam}">${esc(k.victim)}</span></div>`).join('');
+    // Esports killfeed: killer and victim in their team colours either side of what did it.
+    const html = feed.slice(-5).map((k) => `<div class="kf ${k.me ? 'mine' : ''}"><span class="kt-${k.killerTeam ?? 'x'}">${esc(k.killer)}</span><span class="kw">${esc(k.weapon)}</span><span class="kt-${k.victimTeam}">${esc(k.victim)}</span></div>`).join('');
     $('killfeed').innerHTML = html;
   }
 
@@ -175,11 +239,15 @@ export class Hud {
     this.announceTimer = setTimeout(() => { el.style.opacity = '0'; }, 1600);
   }
 
+  // Scoreboard: one table per team side by side in PvP (team colour header with its score), one table in PvE.
   renderScoreboard(ents, ctl, teams) {
-    const rows = ents.filter((e) => e.k === 'player' || e.k === 'bot').sort((a, b) => b.score - a.score);
-    const header = ctl && ctl.kind === 'mode' ? `<div class="sb-score">${esc(teams[0])} ${Math.floor(ctl.scores[0])} &ndash; ${Math.floor(ctl.scores[1])} ${esc(teams[1])}</div>` : '';
-    const body = rows.map((e) => `<tr class="t${e.tm}"><td>${esc(e.n)}</td><td>${esc(e.c ? CLASSES[e.c].name : '')}</td><td>${e.kills}</td><td>${e.deaths}</td><td>${e.score}</td></tr>`).join('');
-    return `${header}<table><thead><tr><th>Name</th><th>Class</th><th>K</th><th>D</th><th>Score</th></tr></thead><tbody>${body}</tbody></table>`;
+    const all = ents.filter((e) => e.k === 'player' || e.k === 'bot');
+    const table = (rows) => `<table><thead><tr><th></th><th>Name</th><th>K</th><th>D</th><th>Score</th></tr></thead><tbody>${rows.sort((a, b) => b.score - a.score).map((e) => `<tr class="t${e.tm} ${e.a ? '' : 'down'}"><td><span class="ctag t${e.tm}">${tag(e)}</span></td><td>${esc(e.n)}</td><td>${e.kills}</td><td>${e.deaths}</td><td>${e.score}</td></tr>`).join('')}</tbody></table>`;
+    if (ctl && ctl.kind === 'mode') {
+      const side = (t) => `<div class="sb-side"><div class="sb-head t${t}"><span>${esc(teams[t])}</span><b>${Math.floor(ctl.scores[t])}</b></div>${table(all.filter((e) => e.tm === t))}</div>`;
+      return `<div class="sb-sides">${side(0)}${side(1)}</div>`;
+    }
+    return table(all);
   }
 
   renderChat(lines) {

@@ -353,8 +353,12 @@ export class Game {
     this.hud.show(true);
     $('spectator-hud').classList.toggle('hidden', !this.isSpectator());
     $('death-overlay').classList.add('hidden');
-    $('hotbar').classList.toggle('hidden', this.isSpectator());
-    $('party-panel').classList.toggle('hidden', this.isSpectator() || !!this.map.safe);
+    // The hint line is for the first moments of a match only; it fades once play is under way.
+    $('hud-hint').classList.toggle('hidden', this.isSpectator());
+    $('match-hud').classList.toggle('observer', this.isSpectator());
+    $('hud-hint').classList.remove('faded');
+    clearTimeout(this.hintTimer);
+    this.hintTimer = setTimeout(() => $('hud-hint').classList.add('faded'), 12000);
     this.hud.announce(this.map.safe ? this.map.name : 'Overclock', 'big');
     sfx.ui();
   }
@@ -416,7 +420,9 @@ export class Game {
     if (me) {
       if (this.target && !this.ents.has(this.target)) this.target = null;
     }
-    this.hud.renderKillfeed(snap.feed || []);
+    // The killfeed marks lines the player (or the followed contractor) is in.
+    const who = me || (this.spec && this.spec.followId ? this.ents.get(this.spec.followId) : null);
+    this.hud.renderKillfeed((snap.feed || []).map((k) => (who && (k.killer === who.n || k.victim === who.n) ? { ...k, me: true } : k)));
   }
 
   // Auto-director: every hit, kill, cast and flag event warms up the entities involved; the heat decays.
@@ -805,7 +811,11 @@ export class Game {
       el.className = `nameplate t${e.tm} ${e.id === (this.role && this.role.entityId) ? 'me' : ''} ${tag && !show ? 'tag-only' : ''}`;
       // Spectators see what each bot and monster is trying to do; a stuck one is flagged.
       const intent = this.isSpectator() && this.spec.intents && e.in ? `<div class="np-intent ${e.sk ? 'stuck' : ''}">${e.sk ? 'STUCK: ' : ''}${esc(e.in)}</div>` : '';
-      el.innerHTML = `${tag}<span>${esc(e.n)}</span><div class="np-bar"><i style="width:${pct}%"></i></div>${intent}`;
+      // Esports nameplate: team-coloured name, a health bar cut into 250-point segments (bigger pools read as
+      // more segments at a glance), shield over it.
+      const seg = Math.max(2, Math.min(50, (25000 / e.mhp))).toFixed(2);
+      const sh = e.sh ? `<b style="width:${Math.min(100, (e.sh / e.mhp) * 100).toFixed(0)}%"></b>` : '';
+      el.innerHTML = `${tag}<span>${esc(e.n)}</span><div class="np-bar" style="--seg:${seg}%"><i style="width:${pct.toFixed(0)}%"></i>${sh}</div>${intent}`;
     }
     for (const [id, el] of this.nameplates) if (!seen.has(id)) { el.remove(); this.nameplates.delete(id); }
     for (const st of (this.map && this.map.stations) || []) {
@@ -839,56 +849,69 @@ export class Game {
       this.cdLocal = cd;
       const prof = this.getProfile();
       const loadout = this.loadout || { classId: me ? me.c : 'gunner', talent: null };
-      if (me) this.hud.setHotbar(me.c, loadout.talent || null, prof.binds);
-      const tgt = this.target ? this.ents.get(this.target) : null;
-      const far = new Set(Object.entries(this.hud.abilities || {}).filter(([, def]) => this.rangeGap(def, me, tgt) > 0).map(([k]) => k));
+      // The unit frame shows the player, or for an observer the contractor the camera follows.
+      const follow = this.isSpectator() && this.spec.followId && this.spec.mode !== 'free' ? this.ents.get(this.spec.followId) : null;
+      const unit = me || (follow && follow.c ? follow : null);
+      if (!me && unit) {
+        this.cdLocal = {};
+        for (const [k, v] of Object.entries(unit.cd || {})) this.cdLocal[k] = Math.max(0, v - elapsed);
+      }
+      if (unit) this.hud.setHotbar(unit.c, me ? loadout.talent || null : null, prof.binds);
+      $('unit-frame').classList.toggle('hidden', !unit);
+      const tgt = me && this.target ? this.ents.get(this.target) : null;
+      const far = new Set(me ? Object.entries(this.hud.abilities || {}).filter(([, def]) => this.rangeGap(def, me, tgt) > 0).map(([k]) => k) : []);
       // Slots the class drive empowers right now (drive.js reads classId and drive off the entity).
-      const emp = new Set(me ? Object.keys(this.hud.abilities || {}).filter((k) => empowered({ classId: me.c, drive: me.dr }, k)) : []);
+      const emp = new Set(unit ? Object.keys(this.hud.abilities || {}).filter((k) => empowered({ classId: unit.c, drive: unit.dr }, k)) : []);
       this.hud.updateHotbar(this.cdLocal, far, emp);
-      this.hud.renderDrive(me && me.a ? me.c : null, me ? me.dr : undefined);
+      this.hud.renderDrive(unit && unit.a ? unit.c : null, unit ? unit.dr : undefined);
+      this.hud.renderUnit(unit);
       const view = this.controllers();
       const { ctl, race } = view;
-      $('match-info').innerHTML = matchInfo(this.map, ctl, race);
       this.hud.renderObjective(this.snap, view, this.map);
+      this.hud.renderScorebug(this.map, ctl, race);
       const st = this.nearStation();
       $('station-prompt').classList.toggle('hidden', !st || this.uiBlocking);
       if (st) $('station-prompt').textContent = `Press ${keyLabelOf(prof.binds.interact)}: ${st.label}`;
+      // Team cards. PvP: the player's team on the left, the other team on the right (no enemy health for a
+      // player); an observer sees both teams in full, team one always on the left. PvE: the squad on the left.
+      const fighters = [...this.ents.values()].filter((e) => e.k === 'player' || e.k === 'bot');
+      const pvp = ctl && ctl.kind === 'mode';
+      const names = (ctl && ctl.teams) || TEAM_NAMES;
+      const leftTeam = me ? me.tm : pvp ? 0 : unit ? unit.tm : null;
+      const left = leftTeam === null || this.map.safe ? [] : fighters.filter((e) => e.tm === leftTeam);
+      this.hud.renderCards('party-panel', left, { title: pvp ? names[leftTeam] : ctl && ctl.kind === 'instance' && ctl.team ? ctl.team : 'Squad', team: leftTeam, meId: me ? me.id : unit ? unit.id : null });
+      const rightTeam = pvp ? 1 - leftTeam : null;
+      this.hud.renderCards('enemy-panel', pvp ? fighters.filter((e) => e.tm === rightTeam) : [], { title: pvp ? names[rightTeam] : '', team: rightTeam, meId: unit ? unit.id : null, hideHp: !!me });
       if (me) {
         this.hud.setCast(me.cast && me.a ? me.cast : null);
-        const t = this.target ? this.ents.get(this.target) : null;
-        this.hud.renderTarget(t, me.tm, t ? Math.hypot(t.x - me.x, t.z - me.z) : 0);
-        // Squad: everyone on the player's team, bots included (dungeon squads are topped up with bots).
-        const squad = [...this.ents.values()].filter((e) => (e.k === 'player' || e.k === 'bot') && e.tm === me.tm);
-        this.hud.renderParty(squad, me.id);
+        this.hud.renderTarget(tgt, me.tm, tgt ? Math.hypot(tgt.x - me.x, tgt.z - me.z) : 0);
         $('death-overlay').classList.toggle('hidden', !!me.a);
         if (!me.a) this.hud.setDeath(me.rs, true);
       }
-      $('scoreboard').innerHTML = this.hud.renderScoreboard([...this.ents.values()], ctl, TEAM_NAMES);
+      $('scoreboard').innerHTML = this.hud.renderScoreboard(fighters, ctl, names);
       $('scoreboard').classList.toggle('hidden', !(this.scoreboardHeld || this.isSpectator() && this.spectatorBoard));
       if (this.isSpectator()) this.updateSpectatorHud(view);
     }
   }
 
-  updateSpectatorHud({ ctl, race, raids, team }) {
+  // The observer strip at the top left: the broadcast, every squad's run (PvE), who the camera follows and
+  // the observer keys. Score, teams, health and kills are on the scorebug, cards and killfeed like a player's.
+  updateSpectatorHud({ race, raids, team }) {
     const s = this.spec;
     const follow = s.followId ? this.ents.get(s.followId) : null;
     const sb = $('spectator-hud');
-    let scoreLine = '';
-    if (ctl && ctl.kind === 'mode') scoreLine = `${TEAM_NAMES[0]} ${Math.floor(ctl.scores[0])} &ndash; ${Math.floor(ctl.scores[1])} ${TEAM_NAMES[1]}`;
-    // Snoop: every squad's run, the followed squad marked.
-    const squads = raids.map((r) => `<div class="sb-squad ${r.squad === team ? 'focus' : ''}">${r.squad === team ? '&#9654; ' : ''}${squadLine(r)}</div>`).join('');
+    const squads = raids.map((r) => `<div class="sb-squad ${r.squad === team ? 'focus' : ''}">${squadLine(r)}</div>`).join('');
     const raceLine = race ? `<div class="sb-race">${raceStatus(race)}</div>` : '';
     const lb = s.lbView && s.lbTop
-      ? `<div class="lb"><div class="panel-title">Top teams &middot; ${esc(s.lbTop.key)}</div>${s.lbTop.top.map((t, i) => `<div>${i + 1}. ${esc(t.team)} &middot; ${fmtTime(t.time)}</div>`).join('') || '<div>No clears yet</div>'}</div>`
+      ? `<div class="lb"><div class="sp-title">Top teams &middot; ${esc(s.lbTop.key)}</div>${s.lbTop.top.map((t, i) => `<div>${i + 1}. ${esc(t.team)} &middot; ${fmtTime(t.time)}</div>`).join('') || '<div>No clears yet</div>'}</div>`
       : '';
-    const title = this.snap.room && this.snap.room.title ? `<div class="sb-title">${esc(this.snap.room.title)}${this.snap.room.botOnly ? ' &middot; bot run' : ''}</div>` : '';
-    sb.innerHTML = `${title}<div class="sb-top">${scoreLine}</div>${raceLine}${squads}
-      <div class="sb-follow">${s.mode === 'free' ? 'Free camera (` to follow)' : follow ? `${s.director ? 'Director on' : 'Following'}: ${esc(follow.n)}` : 'No target'}</div>
-      ${follow && s.mode !== 'free' ? `<div class="sb-who">${esc(follow.c ? CLASSES[follow.c].name : follow.k)} &middot; ${follow.hp}/${follow.mhp} HP &middot; K/D ${follow.kills}/${follow.deaths}${follow.in ? `<br>${follow.sk ? '<b class="stuck">STUCK</b> ' : ''}${esc(follow.in)}` : ''}</div>` : ''}
-      <div class="sb-keys">C director ${s.director ? 'on' : 'off'} &middot; B bot intents ${s.intents ? 'on' : 'off'} &middot; F / [ ] follow &middot; \` free cam &middot; L leaderboard &middot; V scoreboard</div>
-      ${lb}
-      <div class="sb-feed">${(this.snap.feed || []).slice(-6).map((k) => `<div>${esc(k.killer)} [${esc(k.weapon)}] ${esc(k.victim)}</div>`).join('')}</div>
-      `;
+    const title = this.snap.room && this.snap.room.title ? `<div class="sp-title"><span class="sp-obs">Observer</span>${esc(this.snap.room.title)}${this.snap.room.botOnly ? ' &middot; bot run' : ''}</div>` : '<div class="sp-title"><span class="sp-obs">Observer</span></div>';
+    const followLine = s.mode === 'free' ? 'Free camera' : follow ? `${s.director ? 'Director' : 'Following'}: <b class="kt-${follow.tm}">${esc(follow.n)}</b>` : 'No target';
+    const intent = follow && s.mode !== 'free' && follow.in ? `<div class="sb-who">${follow.sk ? '<b class="stuck">STUCK</b> ' : ''}${esc(follow.in)}</div>` : '';
+    const key = (k, label, on) => `<span class="${on ? 'on' : ''}"><kbd>${k}</kbd>${label}</span>`;
+    const html = `${title}${raceLine}${squads}<div class="sb-follow">${followLine}</div>${intent}
+      <div class="sb-keys">${key('C', 'Director', s.director)}${key('B', 'Intents', s.intents)}${key('F', 'Next')}${key('~', 'Free cam', s.mode === 'free')}${key('L', 'Leaders', s.lbView)}${key('V', 'Board', this.spectatorBoard)}</div>${lb}`;
+    if (html !== this.specHtml) { this.specHtml = html; sb.innerHTML = html; }
   }
 
   // The holodeck around the camera's subject: rooms assemble as it comes near, and sky, fog, light and
@@ -955,14 +978,6 @@ export function raceStatus(race) {
   if (race.state === 'won') return `${esc(race.winner)} wins the race (${fmtTime(race.clearTime)})`;
   if (race.state === 'running') return 'Race on: first full clear wins';
   return 'Waiting for contractors';
-}
-
-function matchInfo(map, ctl, race) {
-  if (map && map.safe) return `<b>${esc(map.name)}</b> <span>safe zone</span>`;
-  if (race) return `<b>Dungeon Race: ${esc(race.instanceName)}</b> <span>${race.state === 'countdown' ? `starts in ${Math.ceil(race.countdown)}` : fmtTime(ctl && ctl.raidTime)}</span>`;
-  if (ctl && ctl.kind === 'mode') return `<b>${ctl.modeName}</b> <span>${fmtTime(ctl.matchTime)}</span>`;
-  if (ctl && ctl.kind === 'instance') return `<b>${ctl.instanceKind === 'raid' ? 'Raid' : 'Dungeon'}: ${esc(ctl.instanceName)}</b> <span>${fmtTime(ctl.raidTime)}</span>`;
-  return `<b>${map ? map.name : ''}</b>`;
 }
 
 function keyLabelOf(code) {
