@@ -253,12 +253,6 @@ input[type=range] { width: 200px; }
 
 /* Unit frame: bottom centre, health, then the drive, then the abilities. */
 #unit-frame { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 5px; }
-#unit-hp { display: flex; gap: 6px; width: 380px; background: var(--oc-hud-plate); padding: 3px 3px 3px 3px; }
-#unit-hp:empty { display: none; }
-#unit-hp .ctag { height: auto; min-width: 34px; font-size: 14px; }
-.u-body { flex: 1; display: flex; flex-direction: column; gap: 2px; }
-.u-name { display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; padding-right: 4px; }
-.u-name em { font-style: normal; color: var(--oc-muted); font-weight: 600; }
 #drive-bar { width: 380px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; font-size: 11px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; }
 #drive-bar .bar { margin-top: 0; height: 6px; border: 0; }
 #drive-bar .drive-val { color: var(--oc-muted); min-width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
@@ -296,8 +290,6 @@ input[type=range] { width: 200px; }
 .hint.faded { opacity: 0; }
 
 /* Chat: small and out of the way. */
-#chat { position: absolute; left: 12px; bottom: 12px; width: 320px; font-size: 12px; font-family: var(--oc-font); }
-#chat-log { max-height: 110px; overflow: hidden; padding: 4px; text-shadow: 0 1px 2px var(--oc-shadow); }
 
 /* Nameplates: team-coloured names, health cut into 250-point segments, shield over the end. */
 .nameplate { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); font-family: var(--oc-font-hud); font-size: 12px; font-weight: 700; text-shadow: 0 1px 2px var(--oc-shadow), 0 0 3px var(--oc-shadow); white-space: nowrap; pointer-events: none; text-align: center; }
@@ -343,8 +335,6 @@ input[type=range] { width: 200px; }
 .cards.many .card .ctag { min-height: 22px; font-size: 11px; }
 .cards.many .c-name { font-size: 12px; }
 .scoreboard { z-index: 3; }
-#match-hud.observer #spectator-hud { top: auto; bottom: 12px; }
-#match-hud.observer #chat { display: none; }
 
 /* Overlays sit above the HUD layers: nameplates, labels, the hint and the announcer never draw over a menu. */
 #fx-layer { z-index: 4; }
@@ -355,3 +345,93 @@ body { font-family: var(--oc-font-hud); }
 .badge:empty { display: none; }
 #screen-hub.overlay[data-station] .hub-grid > section { max-height: calc(100vh - 150px); overflow-y: auto; }
 #ui { z-index: 5; }
+
+
+/* ===== Unreal Tournament / Ratchet & Clank pass =====
+   The esports layout stays; the look borrows from arena shooters and platformers: bevelled glass plates with
+   faint scanlines (the holodeck), chunky slanted italic numbers with a hard drop shadow, health as slanted
+   segments, big readable icons, and things that pop when they change. */
+.t0 { --team: var(--oc-team0); } .t1 { --team: var(--oc-team1); } .t2 { --team: var(--oc-team2); } .t3 { --team: var(--oc-team3); }
+.t-1, .t-2 { --team: var(--oc-hostile); }
+.card, .kf, #target-frame, #vitals, .slot, .sb-team, .sb-mid, .sb-row.pve .sb-block, .sb-row.solo, #boss-frame, .panel, #spectator-hud, .cards-title {
+  --cut: 9px;
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+}
+.card, .kf, #target-frame, #vitals, .slot, #boss-frame, .panel, #spectator-hud, .sb-row {
+  background-image: repeating-linear-gradient(0deg, var(--oc-hud-scan) 0 1px, transparent 1px 3px);
+  background-color: var(--oc-hud-plate);
+}
+.card { background-image: linear-gradient(90deg, color-mix(in srgb, var(--team, var(--oc-neutral)) 22%, transparent), transparent 55%), repeating-linear-gradient(0deg, var(--oc-hud-scan) 0 1px, transparent 1px 3px); }
+.cards.right .card { background-image: linear-gradient(270deg, color-mix(in srgb, var(--team, var(--oc-neutral)) 22%, transparent), transparent 55%), repeating-linear-gradient(0deg, var(--oc-hud-scan) 0 1px, transparent 1px 3px); }
+.c-name span, .t-name, .kf { font-style: italic; }
+.sb-row { background-color: transparent; border-bottom: 0; gap: 3px; }
+.sb-team { --cut: 12px; }
+.sb-team.t0 { clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%, 0 var(--cut)); background-color: var(--oc-hud-plate); }
+.sb-team.t1 { clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%); background-color: var(--oc-hud-plate); }
+.sb-score, .sb-big { font-style: italic; font-weight: 900; display: inline-block; transform: skewX(-8deg); text-shadow: 3px 3px 0 var(--oc-hud-num-shadow); }
+.sb-score { font-size: 38px; }
+.sb-big { font-size: 22px; }
+.sb-clock { font-style: italic; text-shadow: 2px 2px 0 var(--oc-hud-num-shadow); }
+.sb-mid, .sb-row.pve .sb-block, .sb-row.solo { background-color: var(--oc-hud-plate-2); }
+.bump { animation: oc-bump 0.45s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes oc-bump { 0% { transform: skewX(-8deg) scale(1.6); } 100% { transform: skewX(-8deg) scale(1); } }
+
+/* Vitals: bottom left. Portrait, name, big health number, segments of 100, shield. */
+#vitals { position: absolute; left: 12px; bottom: 12px; width: 372px; display: flex; gap: 8px; padding: 6px 10px 8px 6px; --cut: 14px;
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--team, var(--oc-neutral)) 30%, transparent), transparent 45%), repeating-linear-gradient(0deg, var(--oc-hud-scan) 0 1px, transparent 1px 3px); }
+.v-portrait { position: relative; width: 82px; height: 82px; flex: none; background: var(--team, var(--oc-neutral)); padding: 3px; --cut: 10px; clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
+.v-portrait img { width: 100%; height: 100%; object-fit: cover; display: block; clip-path: inherit; }
+.v-portrait .ctag { position: absolute; left: 0; bottom: 0; height: 18px; min-width: 24px; font-size: 11px; }
+.v-body { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.v-name { display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; }
+.v-name em { font-style: normal; color: var(--oc-muted); font-weight: 600; }
+.v-hp { display: flex; align-items: baseline; gap: 6px; line-height: 1; }
+.v-num { font-size: 40px; font-weight: 900; font-style: italic; display: inline-block; transform: skewX(-8deg); color: var(--oc-hud-clock); text-shadow: 3px 3px 0 var(--oc-hud-num-shadow); font-variant-numeric: tabular-nums; }
+.v-max { font-size: 14px; font-weight: 700; font-style: italic; color: var(--oc-muted); }
+.v-sh { font-size: 18px; font-weight: 900; font-style: italic; color: var(--oc-shield); text-shadow: 2px 2px 0 var(--oc-hud-num-shadow); }
+.pips { display: flex; gap: 3px; height: 12px; padding: 0 4px; }
+.pips span { flex: 1; background: var(--oc-hp-lost); transform: skewX(-20deg); overflow: hidden; }
+.pips i { display: block; height: 100%; background: var(--oc-hp-pip); transition: width 0.15s; }
+.v-shield { height: 4px; margin: 3px 4px 0; background: transparent; }
+.v-shield i { display: block; height: 100%; background: var(--oc-shield); box-shadow: 0 0 6px var(--oc-shield); }
+#vitals.low .pips i { background: var(--oc-hp-low); }
+#vitals.low .v-num { color: var(--oc-hp-low); animation: oc-heartbeat 0.8s infinite; }
+#vitals.down { opacity: 0.6; filter: grayscale(1); }
+#vitals.hit { animation: oc-hit 0.3s ease-out; }
+#vitals.heal { animation: oc-heal 0.4s ease-out; }
+@keyframes oc-hit { 0% { box-shadow: inset 0 0 0 200px var(--oc-hud-hit); transform: translateX(-5px); } 30% { transform: translateX(4px); } 60% { transform: translateX(-2px); } 100% { box-shadow: inset 0 0 0 200px transparent; transform: none; } }
+@keyframes oc-heal { 0% { box-shadow: inset 0 0 0 200px var(--oc-hud-heal); } 100% { box-shadow: inset 0 0 0 200px transparent; } }
+@keyframes oc-heartbeat { 0%, 100% { transform: skewX(-8deg) scale(1); } 15% { transform: skewX(-8deg) scale(1.12); } 30% { transform: skewX(-8deg) scale(1); } }
+
+/* Ability bar: a weapon bar. Icon in the middle, key in the corner, cooldown sweep, name underneath. */
+#hotbar { gap: 6px; align-items: flex-end; }
+.slot { width: 76px; height: 76px; padding: 3px 5px; }
+.slot .icon { position: absolute; left: 50%; top: 8px; width: 40px; height: 40px; transform: translateX(-50%); background: var(--oc-text); -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; transition: transform 0.15s; }
+.slot.cooling .icon { background: var(--oc-muted); opacity: 0.6; }
+.slot.far .icon { background: var(--oc-fx-far); }
+.slot.empowered .icon { background: var(--oc-drive-empowered); }
+.slot .name { font-size: 9px; text-align: center; }
+.slot .cd { font-style: italic; font-size: 26px; text-shadow: 2px 2px 0 var(--oc-hud-num-shadow); padding-bottom: 10px; }
+.slot.ult { width: 90px; height: 90px; --cut: 12px; }
+.slot.ult .icon { width: 52px; height: 52px; background: var(--oc-ult); }
+.slot.ult.cooling .icon { background: var(--oc-muted); }
+.slot.ult:not(.cooling) { animation: oc-ult-ready 1.6s ease-in-out infinite; }
+@keyframes oc-ult-ready { 0%, 100% { box-shadow: inset 0 0 10px color-mix(in srgb, var(--oc-ult) 35%, transparent); } 50% { box-shadow: inset 0 0 26px color-mix(in srgb, var(--oc-ult) 75%, transparent); } }
+#hotbar .slot.ready .icon { animation: oc-icon-pop 0.35s cubic-bezier(.2, 1.8, .4, 1); }
+@keyframes oc-icon-pop { 0% { transform: translateX(-50%) scale(1.5); } 100% { transform: translateX(-50%) scale(1); } }
+#drive-bar { width: 420px; }
+
+/* Announcer: slanted chunky italics that punch in; streak calls in gold or silver. */
+.announce { font-style: italic; font-weight: 900; letter-spacing: 3px; text-shadow: 3px 3px 0 var(--oc-hud-num-shadow); }
+.announce.pop { animation: oc-announce 0.4s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes oc-announce { 0% { transform: translate(-50%, -50%) scale(1.8); opacity: 0; } 100% { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+.announce.streak { font-size: 40px; }
+.announce.streak.gold { color: var(--oc-ult); text-shadow: 3px 3px 0 var(--oc-hud-num-shadow), 0 0 24px var(--oc-ult); }
+.announce.streak.silver { color: var(--oc-hud-clock); text-shadow: 3px 3px 0 var(--oc-hud-num-shadow), 0 0 18px var(--oc-accent-2); }
+
+/* Chat moves to the bottom right; the observer strip takes that corner when watching. */
+#chat { position: absolute; right: 12px; bottom: 26px; width: 300px; font-size: 12px; font-family: var(--oc-font); }
+#chat-log { max-height: 110px; overflow: hidden; padding: 4px; text-shadow: 0 1px 2px var(--oc-shadow); }
+#match-hud.observer #chat { display: none; }
+#match-hud.observer #spectator-hud { top: auto; left: auto; right: 12px; bottom: 26px; }
+#match-hud.safe-zone #vitals { display: none; }

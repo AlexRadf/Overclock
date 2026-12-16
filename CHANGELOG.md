@@ -2,6 +2,16 @@
 
 Milestones follow the brief (G0, M0 to M13). Check results are from `npm run verify` on 2026-12-15 unless noted.
 
+## HUD look: Unreal Tournament and Ratchet & Clank (2026-12-16)
+From user feedback: more HUD tweaks, using Unreal Tournament and Ratchet & Clank as the visual references; missing art gets a placeholder and a reference image. The esports layout stays.
+- **Vitals** moved to the bottom left: a class portrait in a team-coloured frame, name and class, health as a big slanted number and as slanted segments of 100, shield as a number and a bar. The panel shakes and flashes red when you are hit, green when healed, and the number beats when health is low.
+- **Ability bar** as a weapon bar: an icon in every slot (tinted white, grey on cooldown, red out of reach, gold for the ultimate and when empowered), a larger ultimate slot that glows when ready, icons pop when an ability comes back.
+- **Look:** bevelled glass plates with faint scanlines, team tint on cards and vitals, chunky italic numbers with a hard shadow on the scorebug, vitals and cooldowns. Scores and bosses down bump when they change (the scorebug now updates in place).
+- **Kill callouts:** quick kills call Double, Triple and Quad Termination; kills without dying call Hostile Takeover (5), Monopoly (10) and Market Crash (15). Observers get them for the contractor they follow.
+- **Chat** moved to the bottom right; the observer box takes that corner when watching.
+- **Art placeholders:** 19 ability icons and 4 class portraits under assets/hud/, listed in assets/manifest.json, with reference sheets in assets/hud/refs/ (where each piece goes, size, format, style, a motif per item). `scripts/hud-placeholders.mjs` and `scripts/hud-refs.mjs` regenerate them.
+- **Checks:** tests/hud (callouts; every ability and class has art and a reference); smoke 49/49.
+
 ## Esports HUD (2026-12-16)
 From user feedback: a cleaner UI that takes its lead from esports games and reads the same for a player and an observer.
 - **Scorebug** at the top centre: both teams in their colours with their scores, a countdown clock, the mode and score limit, and the objective state under it (control points filling in the owner's colour, flags home, taken or dropped). PvE shows the instance, its clock, wipes and bosses down; the hub and open world show their name.

@@ -50,6 +50,12 @@
   --oc-shield: #7fd8ff;
   --oc-ult: #ffd166;
   --oc-neutral: #8aa0b5;
+  /* Unreal Tournament / Ratchet & Clank pass: scanlined glass plates, chunky slanted numbers with a hard shadow. */
+  --oc-hud-scan: rgba(255, 255, 255, 0.03);
+  --oc-hud-num-shadow: rgba(0, 0, 0, 0.85);
+  --oc-hud-hit: rgba(255, 77, 94, 0.6);
+  --oc-hud-heal: rgba(92, 255, 192, 0.45);
+  --oc-hp-pip: #f2fbff;
 
   /* 3D scene colours, read by src/client/theme.js */
   --oc-scene-bg: #0b1016;

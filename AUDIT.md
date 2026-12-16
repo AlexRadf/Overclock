@@ -161,3 +161,10 @@ Evidence keys: `t:file` is a test in `tests/`, `smoke:` is a check in `scripts/s
 | Request | Result | Evidence |
 |---|---|---|
 | A cleaner UI led by what esports games do well, readable and recognisable for an observer and a player | PASS | scorebug (teams, scores, clock, mode, control points and flags), team cards with class tags, health, shield, drive, ultimate ready and respawn count, unit frame with cooldown sweeps and only real abilities, team-coloured killfeed, compact target frame, two-team scoreboard, segmented nameplates; observers get the followed contractor's unit frame and a compact strip; t:hud (1 test); smoke: scorebug and team cards (49/49); screenshots/esports-death.png, esports-queue-board.png, esports-main-menu.png, esports-player-tdm.png, esports-player-koth.png, esports-player-dungeon.png, esports-scoreboard.png, esports-observer-pvp.png, esports-observer-raid.png |
+
+## User feedback, 2026-12-16 (HUD look: Unreal Tournament, Ratchet & Clank)
+
+| Request | Result | Evidence |
+|---|---|---|
+| More HUD tweaks using Unreal Tournament and Ratchet & Clank as visual references | PASS | vitals bottom left (portrait, big slanted number, health segments, shield, hit and heal flashes, low-health beat); icon ability bar with a glowing ultimate; bevelled scanlined plates and chunky numbers; score bumps; kill callouts; t:hud (3 tests); smoke 49/49; screenshots/esports-player-tdm.png, esports-player-dungeon.png, esports-observer-pvp.png, esports-observer-raid.png, esports-death.png |
+| Placeholder and reference image for anything that needs creating | PASS | 19 ability icons and 4 class portraits as placeholders in assets/hud/ with manifest slots; reference sheets assets/hud/refs/ability-icons.png and class-portraits.png; t:hud checks every ability and class has art and a reference |

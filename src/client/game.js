@@ -8,7 +8,7 @@ import { CombatFx } from './render/fx.js';
 import { rankTargets, hostile } from './targeting.js';
 import { telegraphLabel, worstDanger, zoneDanger, bossFrame, pickBoss } from './bossui.js';
 import { empowered } from '../shared/drive.js';
-import { Hud, fmtTime } from './hud.js';
+import { Hud, fmtTime, killCallout } from './hud.js';
 import { Input } from './input.js';
 import { Predictor } from './predict.js';
 import { sfx, setVolume } from './audio.js';
@@ -470,8 +470,21 @@ export class Game {
     }
     if (ev.type === 'empowered' && ev.src === myId) { this.hud.flashDrive(); sfx.crit(); }
     if (ev.type === 'kill') {
-      if (ev.killer === myId) { this.hud.announce('Terminated', 'big'); sfx.kill(); }
-      if (ev.victim === myId) { sfx.death(); }
+      if (ev.killer === myId) sfx.kill();
+      if (ev.victim === myId) sfx.death();
+      // Unreal Tournament-style callouts for the player, or the contractor an observer follows: quick kills
+      // chain into multi-kill calls, kills without dying into streak calls. Only contractors count.
+      const subject = myId || (this.isSpectator() && this.spec.followId) || null;
+      if (subject && ev.victim === subject) this.streak = { n: 0, times: [] };
+      if (subject && ev.killer === subject) {
+        const st = this.streak && this.streak.id === subject ? this.streak : (this.streak = { id: subject, n: 0, times: [] });
+        st.id = subject;
+        const contractor = ev.victimKind === 'player' || ev.victimKind === 'bot';
+        const now = performance.now();
+        if (contractor) { st.n += 1; st.times = st.times.filter((t) => now - t < 4000); st.times.push(now); }
+        const call = contractor ? killCallout(st.times.length, st.n) : null;
+        this.hud.announce(call ? call.text : 'Terminated', call ? `big streak ${call.tier}` : 'big');
+      }
     } else if (ev.type === 'capture') {
       if (ev.team !== undefined && me && ev.team !== me.tm) this.hud.announce('Control Lost', 'big');
     } else if (ev.type === 'phase') {
@@ -858,6 +871,7 @@ export class Game {
       }
       if (unit) this.hud.setHotbar(unit.c, me ? loadout.talent || null : null, prof.binds);
       $('unit-frame').classList.toggle('hidden', !unit);
+      $('match-hud').classList.toggle('no-unit', !unit);
       const tgt = me && this.target ? this.ents.get(this.target) : null;
       const far = new Set(me ? Object.entries(this.hud.abilities || {}).filter(([, def]) => this.rangeGap(def, me, tgt) > 0).map(([k]) => k) : []);
       // Slots the class drive empowers right now (drive.js reads classId and drive off the entity).

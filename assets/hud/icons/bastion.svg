@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- PLACEHOLDER: ability icon "Overclock Bastion" (bastion). Replace with final art; see ASSETS.md. -->
+  <path d="M64 20 L74 48 L104 48 L80 66 L89 96 L64 78 L39 96 L48 66 L24 48 L54 48 Z" fill="#fff"/>
+  <text x="6" y="122" font-family="sans-serif" font-size="18" font-weight="900" fill="#fff">OB</text>
+  <text x="122" y="122" text-anchor="end" font-family="sans-serif" font-size="12" font-weight="700" fill="#fff" opacity="0.7">PH</text>
+</svg>

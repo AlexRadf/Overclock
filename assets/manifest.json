@@ -395,6 +395,190 @@
       "type": "sound",
       "status": "placeholder",
       "path": "assets/sounds/beep_death.ogg"
+    },
+    {
+      "id": "hud.icon.bulwark_slam",
+      "type": "hud-icon",
+      "status": "placeholder",
+      "path": "assets/hud/icons/bulwark_slam.svg",
+      "size": "128x128",
+      "reference": "assets/hud/refs/ability-icons.png"
+    },
+    {
+      "id": "hud.icon.pulse_taunt",
+      "type": "hud-icon",
+      "status": "placeholder",
+      "path": "assets/hud/icons/pulse_taunt.svg",
+      "size": "128x128",
+      "reference": "assets/hud/refs/ability-icons.png"
+    },
+    {
+      "id": "hud.icon.iron_guard",
+      "type": "hud-icon",
+      "status": "placeholder",
+      "path": "assets/hud/icons/iron_guard.svg",
+      "size": "128x128",
+      "reference": "assets/hud/refs/ability-icons.png"
+    },
+    {
+      "id": "hud.icon.bastion",
+      "type": "hud-icon",
+      "status": "placeholder",
+      "path": "assets/hud/icons/bastion.svg",
+      "size": "128x128",
+      "reference": "assets/hud/refs/ability-icons.png"
+    },
+    {
+      "id": "hud.icon.charge",
+      "type": "hud-icon",
+      "status": "placeholder",
+      "path": "assets/hud/icons/charge.svg",
+      "size": "128x128",
+      "reference": "assets/hud/refs/ability-icons.png"
+    },
+    {
+      "id": "hud.portrait.juggernaut",
+      "type": "hud-portrait",
+      "status": "placeholder",
+      "path": "assets/hud/portraits/juggernaut.svg",
+      "size": "256x256",
+      "reference": "assets/hud/refs/class-portraits.png"
+    },
+    {
+      "id": "hud.icon.repair_beam",
+      "type": "hud-icon",
+      "status": "placeholder",
+      "path": "assets/hud/icons/repair_beam.svg",
+      "size": "128x128",
+      "reference": "assets/hud/refs/ability-icons.png"
+    },
+    {
+      "id": "hud.icon.nanite_cloud",
+      "type": "hud-icon",
+      "status": "placeholder",
+      "path": "assets/hud/icons/nanite_cloud.svg",
+      "size": "128x128",
+      "reference": "assets/hud/refs/ability-icons.png"
+    },
+    {
+      "id": "hud.icon.shock_dart",
+      "type": "hud-icon",
+      "status": "placeholder",
+      "path": "assets/hud/icons/shock_dart.svg",
+      "size": "128x128",
+      "reference": "assets/hud/refs/ability-icons.png"
+    },
+    {
+      "id": "hud.icon.mass_triage",
+      "type": "hud-icon",
+      "status": "placeholder",
+      "path": "assets/hud/icons/mass_triage.svg",
+      "size": "128x128",
+      "reference": "assets/hud/refs/ability-icons.png"
+    },
+    {
+      "id": "hud.icon.blink",
+      "type": "hud-icon",
+      "status": "placeholder",
+      "path": "assets/hud/icons/blink.svg",
+      "size": "128x128",
+      "reference": "assets/hud/refs/ability-icons.png"
+    },
+    {
+      "id": "hud.portrait.medic",
+      "type": "hud-portrait",
+      "status": "placeholder",
+      "path": "assets/hud/portraits/medic.svg",
+      "size": "256x256",
+      "reference": "assets/hud/refs/class-portraits.png"
+    },
+    {
+      "id": "hud.icon.pulse_rifle",
+      "type": "hud-icon",
+      "status": "placeholder",
+      "path": "assets/hud/icons/pulse_rifle.svg",
+      "size": "128x128",
+      "reference": "assets/hud/refs/ability-icons.png"
+    },
+    {
+      "id": "hud.icon.frag_grenade",
+      "type": "hud-icon",
+      "status": "placeholder",
+      "path": "assets/hud/icons/frag_grenade.svg",
+      "size": "128x128",
+      "reference": "assets/hud/refs/ability-icons.png"
+    },
+    {
+      "id": "hud.icon.overcharged_shot",
+      "type": "hud-icon",
+      "status": "placeholder",
+      "path": "assets/hud/icons/overcharged_shot.svg",
+      "size": "128x128",
+      "reference": "assets/hud/refs/ability-icons.png"
+    },
+    {
+      "id": "hud.icon.orbital_strike",
+      "type": "hud-icon",
+      "status": "placeholder",
+      "path": "assets/hud/icons/orbital_strike.svg",
+      "size": "128x128",
+      "reference": "assets/hud/refs/ability-icons.png"
+    },
+    {
+      "id": "hud.portrait.gunner",
+      "type": "hud-portrait",
+      "status": "placeholder",
+      "path": "assets/hud/portraits/gunner.svg",
+      "size": "256x256",
+      "reference": "assets/hud/refs/class-portraits.png"
+    },
+    {
+      "id": "hud.icon.plasma_cutter",
+      "type": "hud-icon",
+      "status": "placeholder",
+      "path": "assets/hud/icons/plasma_cutter.svg",
+      "size": "128x128",
+      "reference": "assets/hud/refs/ability-icons.png"
+    },
+    {
+      "id": "hud.icon.ripper_spin",
+      "type": "hud-icon",
+      "status": "placeholder",
+      "path": "assets/hud/icons/ripper_spin.svg",
+      "size": "128x128",
+      "reference": "assets/hud/refs/ability-icons.png"
+    },
+    {
+      "id": "hud.icon.stim_strike",
+      "type": "hud-icon",
+      "status": "placeholder",
+      "path": "assets/hud/icons/stim_strike.svg",
+      "size": "128x128",
+      "reference": "assets/hud/refs/ability-icons.png"
+    },
+    {
+      "id": "hud.icon.berserk",
+      "type": "hud-icon",
+      "status": "placeholder",
+      "path": "assets/hud/icons/berserk.svg",
+      "size": "128x128",
+      "reference": "assets/hud/refs/ability-icons.png"
+    },
+    {
+      "id": "hud.icon.assault_dash",
+      "type": "hud-icon",
+      "status": "placeholder",
+      "path": "assets/hud/icons/assault_dash.svg",
+      "size": "128x128",
+      "reference": "assets/hud/refs/ability-icons.png"
+    },
+    {
+      "id": "hud.portrait.breacher",
+      "type": "hud-portrait",
+      "status": "placeholder",
+      "path": "assets/hud/portraits/breacher.svg",
+      "size": "256x256",
+      "reference": "assets/hud/refs/class-portraits.png"
     }
   ]
 }

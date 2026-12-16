@@ -7,6 +7,7 @@ import { TEAM_NAMES } from '../shared/teams.js';
 import { ARCHETYPE_LABEL } from '../shared/encounters.js';
 import { progressText } from '../shared/progress.js';
 import { DRIVES, DRIVE_MAX } from '../shared/drive.js';
+import { iconUrl, portraitUrl } from './hudart.js';
 
 const $ = (id) => document.getElementById(id);
 export const HOTBAR_KEYS = ['1', '2', '3', '4', '5', '6', 'Q'];
@@ -22,6 +23,15 @@ export function keyLabel(code) {
 export const CLASS_TAG = { juggernaut: 'JG', medic: 'MD', gunner: 'GN', breacher: 'BR' };
 const tag = (e) => (e && e.c ? CLASS_TAG[e.c] || '' : e && e.k === 'boss' ? 'BS' : e && e.k === 'mob' ? 'MB' : '');
 
+// Kill callouts: multi-kills (kills within 4 s of each other) outrank streaks (kills without dying).
+export function killCallout(multi, streak) {
+  const MULTI = { 2: 'Double Termination', 3: 'Triple Termination', 4: 'Quad Termination' };
+  if (multi >= 2) return { text: MULTI[Math.min(4, multi)], tier: multi >= 3 ? 'gold' : 'silver' };
+  const STREAK = { 5: 'Hostile Takeover', 10: 'Monopoly', 15: 'Market Crash' };
+  if (STREAK[streak]) return { text: STREAK[streak], tier: 'gold' };
+  return null;
+}
+
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export class Hud {
@@ -30,6 +40,7 @@ export class Hud {
     this.abilities = {};
     this.announceTimer = 0;
     this.feedSeen = new Set();
+    this.sbVals = {};
   }
 
   show(visible) { $('match-hud').classList.toggle('hidden', !visible); }
@@ -43,7 +54,8 @@ export class Hud {
     const slots = HOTBAR_KEYS.filter((k) => this.abilities[k]).map((k) => {
       const def = this.abilities[k];
       const bind = keyLabel(binds[`ability_${k === 'Q' ? 'mobility' : k}`]);
-      return `<div class="slot ${k === '6' ? 'ult' : k === 'Q' ? 'mob' : ''}" data-slot="${k}"><i class="sweep"></i><span class="key">${bind}</span><span class="name">${esc(def.name)}</span><span class="cd"></span></div>`;
+      const icon = iconUrl(def.id);
+      return `<div class="slot ${k === '6' ? 'ult' : k === 'Q' ? 'mob' : ''}" data-slot="${k}">${icon ? `<i class="icon" style="--icon:url('${icon}')"></i>` : ''}<i class="sweep"></i><span class="key">${bind}</span><span class="name">${esc(def.name)}</span><span class="cd"></span></div>`;
     });
     $('hotbar').innerHTML = slots.join('');
   }
@@ -130,14 +142,40 @@ export class Hud {
 
   renderParty(players, meId, title = 'Squad', team = null) { this.renderCards('party-panel', players, { title, team, meId }); }
 
-  // The bottom-centre unit frame: whose it is, health with numbers and shield, and (below) drive and abilities.
+  // Vitals, bottom left (Unreal Tournament's big health number, Ratchet & Clank's portrait and segmented
+  // health): portrait in team colour, name and class, health as a large number and as pips of 100, shield on top.
+  // Built once per contractor and updated in place, so hits can flash and the number can bump.
   renderUnit(e) {
-    const el = $('unit-hp');
-    if (!e) { el.innerHTML = ''; return; }
-    const pct = Math.max(0, (e.hp / e.mhp) * 100);
-    const html = `<span class="ctag t${e.tm}">${tag(e)}</span><div class="u-body"><div class="u-name">${esc(e.n)}<em>${esc(e.c ? CLASSES[e.c].name : '')}</em></div>`
-      + `<div class="hpbar big ${pct < 30 ? 'low' : ''}"><i style="width:${pct.toFixed(1)}%"></i>${e.sh ? `<b class="shield" style="width:${Math.min(100, (e.sh / e.mhp) * 100).toFixed(1)}%"></b>` : ''}<span>${Math.max(0, e.hp)}${e.sh ? ` +${e.sh}` : ''} / ${e.mhp}</span></div></div>`;
-    if (html !== this.unitHtml) { this.unitHtml = html; el.innerHTML = html; }
+    const el = $('vitals');
+    if (!e) { el.classList.add('hidden'); this.vitalsKey = ''; return; }
+    el.classList.remove('hidden');
+    const per = e.mhp > 2000 ? e.mhp / 20 : 100;
+    const n = Math.ceil(e.mhp / per);
+    const key = `${e.id}|${e.c}|${e.mhp}|${e.tm}`;
+    if (key !== this.vitalsKey) {
+      this.vitalsKey = key;
+      this.vitalsHp = null;
+      const pic = e.c ? portraitUrl(e.c) : null;
+      el.className = `t${e.tm}`;
+      el.innerHTML = `<div class="v-portrait">${pic ? `<img src="${pic}" alt="">` : ''}<span class="ctag t${e.tm}">${tag(e)}</span></div>`
+        + `<div class="v-body"><div class="v-name">${esc(e.n)}<em>${esc(e.c ? CLASSES[e.c].name : '')}</em></div>`
+        + `<div class="v-hp"><b class="v-num"></b><span class="v-max">/ ${e.mhp}</span><span class="v-sh"></span></div>`
+        + `<div class="pips">${'<span><i></i></span>'.repeat(n)}</div><div class="v-shield"><i></i></div></div>`;
+    }
+    const hp = Math.max(0, e.hp);
+    el.querySelector('.v-num').textContent = hp;
+    el.querySelector('.v-sh').textContent = e.sh ? `+${e.sh}` : '';
+    el.querySelector('.v-shield i').style.width = `${Math.min(100, ((e.sh || 0) / e.mhp) * 100).toFixed(1)}%`;
+    const pips = el.querySelectorAll('.pips i');
+    pips.forEach((p, i) => { p.style.width = `${(Math.max(0, Math.min(1, (hp - i * per) / per)) * 100).toFixed(0)}%`; });
+    el.classList.toggle('low', e.a && hp / e.mhp < 0.3);
+    el.classList.toggle('down', !e.a);
+    // A hit flashes the frame red and shakes it; a heal flashes it green.
+    if (this.vitalsHp !== null && hp !== this.vitalsHp) {
+      const cls = hp < this.vitalsHp ? 'hit' : 'heal';
+      el.classList.remove('hit', 'heal'); void el.offsetWidth; el.classList.add(cls);
+    }
+    this.vitalsHp = hp;
   }
 
   // The scorebug at the top centre. PvP: team names and scores in team colours around a countdown clock, with
@@ -145,25 +183,46 @@ export class Hud {
   renderScorebug(map, ctl, race) {
     const el = $('match-info');
     let html;
+    let dyn = {};
+    let late = false;
     if (map && map.safe) html = `<div class="sb-row solo"><span class="sb-title">${esc(map.name)}</span><span class="sb-tag">Safe zone</span></div>`;
     else if (ctl && ctl.kind === 'mode') {
       const s0 = Math.floor(ctl.scores[0]), s1 = Math.floor(ctl.scores[1]);
       const names = ctl.teams || TEAM_NAMES;
       const left = Math.max(0, (ctl.timeLimit || 0) - (ctl.matchTime || 0));
+      dyn = { s0, s1, clock: fmtTime(left) };
+      late = left < 30;
       html = `<div class="sb-row">`
-        + `<div class="sb-team t0 ${s0 > s1 ? 'lead' : ''}"><span class="sb-name">${esc(names[0])}</span><span class="sb-score">${s0}</span></div>`
-        + `<div class="sb-mid"><span class="sb-clock ${left < 30 ? 'late' : ''}">${fmtTime(left)}</span><span class="sb-mode">${esc(ctl.modeName)}${ctl.limit ? ` &middot; ${ctl.limit}` : ''}</span></div>`
-        + `<div class="sb-team t1 ${s1 > s0 ? 'lead' : ''}"><span class="sb-score">${s1}</span><span class="sb-name">${esc(names[1])}</span></div></div>`
+        + `<div class="sb-team t0 ${s0 > s1 ? 'lead' : ''}"><span class="sb-name">${esc(names[0])}</span><span class="sb-score" data-f="s0"></span></div>`
+        + `<div class="sb-mid"><span class="sb-clock" data-f="clock"></span><span class="sb-mode">${esc(ctl.modeName)}${ctl.limit ? ` &middot; ${ctl.limit}` : ''}</span></div>`
+        + `<div class="sb-team t1 ${s1 > s0 ? 'lead' : ''}"><span class="sb-score" data-f="s1"></span><span class="sb-name">${esc(names[1])}</span></div></div>`
         + this.modeStrip(ctl);
+      for (const p of ctl.points || []) dyn[`p:${p.id}`] = Math.min(100, (p.prog / 2) * 100);
     } else if (ctl && ctl.kind === 'instance') {
       const kind = race ? 'Dungeon Race' : ctl.instanceKind === 'raid' ? 'Raid' : 'Dungeon';
       const clock = race && race.state === 'countdown' ? `0:0${Math.ceil(race.countdown)}` : fmtTime(ctl.raidTime);
+      dyn = { clock, wipes: `Wipes ${ctl.wipes}`, bosses: `${ctl.bossesDown}/${ctl.totalBosses}` };
       html = `<div class="sb-row pve"><div class="sb-block"><span class="sb-kicker">${kind}</span><span class="sb-title">${esc(ctl.instanceName)}</span></div>`
-        + `<div class="sb-mid"><span class="sb-clock">${clock}</span><span class="sb-mode">Wipes ${ctl.wipes}</span></div>`
-        + `<div class="sb-block"><span class="sb-kicker">Bosses</span><span class="sb-title">${ctl.bossesDown}/${ctl.totalBosses}</span></div></div>`;
+        + `<div class="sb-mid"><span class="sb-clock" data-f="clock"></span><span class="sb-mode" data-f="wipes"></span></div>`
+        + `<div class="sb-block"><span class="sb-kicker">Bosses</span><span class="sb-title sb-big" data-f="bosses"></span></div></div>`;
     } else if (ctl && ctl.kind === 'zone') html = `<div class="sb-row solo"><span class="sb-title">${esc(ctl.zone)}</span><span class="sb-tag">Open world</span></div>`;
     else html = `<div class="sb-row solo"><span class="sb-title">${esc(map ? map.name : '')}</span></div>`;
     if (html !== this.bugHtml) { this.bugHtml = html; el.innerHTML = html; }
+    // Scores, clock and capture progress change in place; a changed score or boss count bumps.
+    for (const [k, v] of Object.entries(dyn)) {
+      if (k.startsWith('p:')) { const i = el.querySelector(`[data-p="${k.slice(2)}"] i`); if (i) i.style.height = `${v.toFixed(0)}%`; continue; }
+      const f = el.querySelector(`[data-f="${k}"]`);
+      if (!f) continue;
+      const text = String(v);
+      if (f.textContent !== text) {
+        const was = this.sbVals[k];
+        f.textContent = text;
+        if (k !== 'clock' && was !== undefined && was !== text) { f.classList.remove('bump'); void f.offsetWidth; f.classList.add('bump'); }
+        this.sbVals[k] = text;
+      }
+    }
+    const clockEl = el.querySelector('[data-f="clock"]');
+    if (clockEl) clockEl.classList.toggle('late', late);
     // A scorebug with an objective strip is taller: the frames under it move down.
     $('match-hud').classList.toggle('sb-tall', html.includes('sb-strip'));
   }
@@ -171,7 +230,7 @@ export class Hud {
   // Control points as pips in the owner's colour, filling while being captured; CTF flags at home, carried or dropped.
   modeStrip(ctl) {
     const flags = this.flags || {};
-    const pts = (ctl.points || []).map((p) => `<span class="sb-pt o${p.owner === null ? 'n' : p.owner}"><i style="height:${Math.min(100, (p.prog / 2) * 100).toFixed(0)}%"></i><b>${esc(p.id)}</b></span>`).join('');
+    const pts = (ctl.points || []).map((p) => `<span class="sb-pt o${p.owner === null ? 'n' : p.owner}" data-p="${esc(p.id)}"><i></i><b>${esc(p.id)}</b></span>`).join('');
     const fl = Object.entries(flags).map(([t, f]) => `<span class="sb-flag t${t} ${f.c ? 'carried' : f.d ? 'dropped' : 'home'}">&#9873;<em>${f.c ? 'Taken' : f.d ? 'Dropped' : 'Home'}</em></span>`).join('');
     return pts || fl ? `<div class="sb-strip">${pts}${fl}</div>` : '';
   }
@@ -233,6 +292,8 @@ export class Hud {
   announce(text, cls = '') {
     const el = $('announcer');
     el.className = `announce ${cls}`;
+    void el.offsetWidth;
+    el.classList.add('pop');
     el.textContent = text;
     el.style.opacity = '1';
     clearTimeout(this.announceTimer);
