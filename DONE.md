@@ -66,3 +66,7 @@ Every check in the brief, ticked only after it was run. Last full run: `npm run 
 - [x] Tournament dressing: crowd stands, broadcast screen, LIVE bug, simulation call-outs (smoke)
 - [x] Open world with a classic look: sky dome, paths, trees, fence (smoke)
 
+- [x] Music player: beds, loops, stems by intensity, bar-synced changes, stingers, results (t:music; smoke)
+- [x] MUSIC_BRIEFS.md and the music test bench, music.html (t:music; smoke)
+- [x] Model loader: GLB files replace placeholders (t:assets; smoke)
+- [x] ART_BRIEFS.md and the model test bench, models.html (t:assets; smoke)

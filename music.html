@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Overclock music test bench</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body class="bench">
+    <header>
+      <h1>Overclock music test bench</h1>
+      <p>Every track the game asks for, whether its file is in <code>assets/music/</code>, and how it plays in the game.
+        Add or replace a file and this page reloads by itself (with <code>npm run dev</code> running). The full guide is
+        <code>MUSIC_BRIEFS.md</code>.</p>
+      <div class="bar">
+        <label>Volume <input id="vol" type="range" min="0" max="1" step="0.05" value="0.7" /></label>
+        <span>Intensity (stems):
+          <button data-int="0">0 ambient</button><button data-int="1">1 tension</button><button data-int="2">2 combat</button><button data-int="3">3 climax</button>
+        </span>
+        <button id="stop">Stop</button>
+        <span id="now" class="now">Nothing playing</span>
+      </div>
+    </header>
+    <main>
+      <h2>Looping tracks</h2>
+      <p class="hint">Play starts the track the way the game changes to it: on the next bar line when a tempo is set,
+        with a short crossfade between phases of one piece and a two-second crossfade between pieces. Loop seam starts
+        four seconds before the loop end, so you hear the wrap. Edit the numbers to try loop points and tempo, then
+        copy the line under the table into <code>assets/manifest.json</code>.</p>
+      <table id="loops"></table>
+      <h2>Stingers</h2>
+      <p class="hint">A stinger plays over whatever is playing and lowers it by 6 dB until the stinger ends.</p>
+      <table id="stings"></table>
+      <h2>Manifest lines for your edits</h2>
+      <pre id="json">Change a number above and its line appears here.</pre>
+    </main>
+    <script type="module" src="/src/client/musicbench.js"></script>
+  </body>
+</html>

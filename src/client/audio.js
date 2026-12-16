@@ -1,14 +1,19 @@
-// Placeholder audio: short WebAudio beeps only. Real sound replaces these via assets/manifest.json.
+// Placeholder sound effects: short WebAudio tones and noise bursts. Real sounds replace these via assets/manifest.json.
+// Music is music.js.
 let ctx = null;
 let volume = 0.4;
 
 export function setVolume(v) { volume = v; }
 
-function getCtx() {
+// One AudioContext for effects and music (music.js). Browsers start it suspended until the first click or key
+// press, so the first gesture resumes it.
+export function getCtx() {
   if (!ctx) {
     const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
     if (!AC) return null;
     ctx = new AC();
+    const resume = () => { if (ctx.state === 'suspended') ctx.resume(); };
+    for (const ev of ['pointerdown', 'keydown']) globalThis.addEventListener?.(ev, resume, { capture: true });
   }
   return ctx;
 }

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { createRenderer, createScene, buildArena, buildHub, OrbitCamera, Atmosphere } from './render/scene.js';
 import { BIOMES } from '../shared/biomes.js';
 import { ActorView, StructureView } from './render/actors.js';
+import { characterKey } from './render/models.js';
 import { CombatFx } from './render/fx.js';
 import { rankTargets, hostile } from './targeting.js';
 import { telegraphLabel, worstDanger, zoneDanger, bossFrame, pickBoss } from './bossui.js';
@@ -12,6 +13,8 @@ import { Hud, fmtTime, killCallout } from './hud.js';
 import { Input } from './input.js';
 import { Predictor } from './predict.js';
 import { sfx, setVolume } from './audio.js';
+import { music } from './music.js';
+import { stingFor, isFinalMinute } from './musiccues.js';
 import { TICK_DT } from '../shared/constants.js';
 import { MAPS, stationNear } from '../shared/maps.js';
 import { CLASSES } from '../shared/classes.js';
@@ -391,6 +394,9 @@ export class Game {
     this.hintTimer = setTimeout(() => $('hud-hint').classList.add('faded'), 12000);
     this.hud.announce(this.map.safe ? this.map.name : 'Overclock', 'big');
     sfx.ui();
+    this.lastCombatAt = -Infinity;
+    music.setScreen('match');
+    if (!this.map.safe && role.role === 'player') music.sting('sting_deploy');
   }
 
   endSession() {
@@ -439,6 +445,9 @@ export class Game {
     this.snapAt = performance.now();
     this.ents = new Map(snap.ents.map((e) => [e.id, e]));
     for (const e of snap.ents) {
+      const v = this.actors.get(e.id);
+      // A class swap (on respawn, outside PvP) can change the character model: rebuild the actor.
+      if (v && v.charKey !== undefined && v.charKey !== characterKey(e)) { v.dispose(this.scene); this.actors.delete(e.id); }
       if (!this.actors.has(e.id)) this.actors.set(e.id, e.k === 'turret' || e.k === 'core' ? new StructureView(this.scene, e) : new ActorView(this.scene, e));
     }
     for (const [id, v] of this.actors) {
@@ -487,6 +496,7 @@ export class Game {
 
   onEvent(ev) {
     this.warm(ev);
+    music.sting(stingFor(ev, this.focusTeam()));
     const me = this.me();
     const myId = me ? me.id : null;
     this.combatFeedback(ev, myId);
@@ -542,7 +552,12 @@ export class Game {
       this.hud.announce(me && ev.team === me.tm ? 'Our Core Is Exposed' : `${ev.teamName} Core Exposed`, 'big');
     } else if (ev.type === 'capture') {
       if (ev.team !== undefined && me && ev.team !== me.tm) this.hud.announce('Control Lost', 'big');
-    } else if (ev.type === 'phase') {
+    }
+    // Boss models: optional clips for a phase change, calling adds and enraging.
+    if (ev.boss && (ev.type === 'phase' || ev.type === 'adds' || ev.type === 'enrage')) {
+      for (const [id, e] of this.ents) if (e.k === 'boss' && e.b === ev.boss) { const v = this.actors.get(id); if (v && v.isModel) v.playOnce({ phase: 'phase', adds: 'summon', enrage: 'enrage' }[ev.type]); }
+    }
+    if (ev.type === 'phase') {
       if (mine) this.hud.announce(`Phase ${ev.phase}`, 'big');
     } else if (ev.type === 'boss_down') {
       this.hud.announce(mine ? 'Boss Down' : `${ev.team}: Boss Down`, mine ? 'big' : '');
@@ -594,6 +609,7 @@ export class Game {
     const focus = this.isSpectator() ? this.spec.followId : null;
     this.fx.onEvent(ev, myId, focus, this.actors);
     const subject = myId || focus;
+    if (ev.type === 'hit' && subject && (ev.src === subject || ev.dst === subject)) this.lastCombatAt = performance.now();
     if (ev.type === 'kill') return;
     if (ev.type === 'miss') { if (ev.src === subject) sfx.whiff(); return; }
     const a = this.actors.get(ev.src), b = this.actors.get(ev.dst);
@@ -632,6 +648,8 @@ export class Game {
       seen.add(t.id);
       let m = this.telegraphMeshes.get(t.id);
       if (!m) {
+        // A boss's final model can have a clip per mechanic (Whirl -> whirl, Tank Buster -> buster); see bossClip.
+        if (t.o && t.n) { const v = this.actors.get(t.o); if (v && v.isModel) v.playOnce(bossClip(t.n)); }
         const color = t.kind === 'cast' ? (teamColor(t.team) ?? themeColor('scene-telegraph')) : t.kind === 'hazard' ? themeColor('scene-hazard') : t.kind === 'boss' ? themeColor('scene-boss-telegraph') : t.kind === 'mark' ? themeColor('scene-mark') : t.kind === 'buster' ? themeColor('scene-buster') : themeColor('scene-telegraph');
         const geo = new THREE.RingGeometry(Math.max(0.1, t.r - 0.25), t.r, 48);
         geo.rotateX(-Math.PI / 2);
@@ -1053,6 +1071,7 @@ export class Game {
       this.updateNameplates();
       this.updateTelegraphLabels();
       this.updateBossUi(now);
+      if (!(now - (this.musicAt || 0) < 250)) { this.musicAt = now; music.setGame(this.musicState(now)); music.tick(now / 1000); }
     } else {
       this.hub.group.rotation.y += dt * 0.02;
       this.camera.position.set(Math.sin(now * 0.00005) * 16, 9, Math.cos(now * 0.00005) * 16);
@@ -1064,6 +1083,29 @@ export class Game {
     requestAnimationFrame((t) => this.frame(t));
   }
 
+  // What the music needs to know (music.js, musiccues.pickTrack and intensityFor): where the session is, the
+  // biome under the camera, the boss fight, the closing stretch of a PvP match and how close the fighting is.
+  musicState(now = performance.now()) {
+    const kind = this.role ? this.role.kind : null;
+    const place = this.map && this.map.safe ? 'hub' : kind === 'pvp' ? 'pvp' : kind === 'world' ? 'world' : kind ? 'instance' : null;
+    const { ctl } = this.controllers();
+    const mode = this.snap && (this.snap.ctl || []).find((c) => c.kind === 'mode');
+    const engaged = ctl && ctl.kind === 'instance' && ctl.engaged;
+    const boss = engaged ? { id: ctl.bossId, phase: ctl.phase || 1 } : null;
+    const finalMinute = place === 'pvp' && isFinalMinute(mode);
+    const planted = !!(mode && mode.assault && mode.assault.planted);
+    const climax = finalMinute || planted || !!(engaged && ctl.enraged);
+    const subject = this.me() || (this.spec && this.spec.followId ? this.ents.get(this.spec.followId) : null);
+    let enemyNear = false;
+    if (subject && subject.a) {
+      for (const e of this.ents.values()) {
+        if (!e.a || e.k === 'turret' || e.k === 'core' || !isEnemy({ id: subject.id, team: subject.tm }, { id: e.id, team: e.tm })) continue;
+        if (Math.hypot(e.x - subject.x, e.z - subject.z) < 22) { enemyNear = true; break; }
+      }
+    }
+    return { place, biome: this.sim, boss, finalMinute, climax, bossEngaged: !!engaged, enemyNear, combatAgo: (now - (this.lastCombatAt ?? -Infinity)) / 1000 };
+  }
+
   appendChat(msg) {
     this.chatLines.push(msg);
     this.hud.renderChat(this.chatLines);
@@ -1073,6 +1115,10 @@ export class Game {
   setSpectatorBoard(v) { this.spectatorBoard = v; }
   setSpectatorShowNameplates(v) { this.spectatorShowNameplates = v; }
 }
+
+// The clip a boss model plays when a mechanic starts, from the telegraph's name (ART_BRIEFS.md lists them).
+const BOSS_CLIPS = { 'tank buster': 'buster', 'detonating mark': 'mark', 'piston slam': 'slam', 'floor crack': 'slam', 'coolant spill': 'spill', whirl: 'whirl', leap: 'leap' };
+export function bossClip(name) { return BOSS_CLIPS[String(name).toLowerCase()] || 'cast'; }
 
 // One line of a squad's run: where it is, the boss, phase, section, health, adds, split and wipes.
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

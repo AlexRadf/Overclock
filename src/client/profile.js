@@ -27,7 +27,7 @@ function defaults() {
   return {
     version: 1,
     binds: { ...DEFAULT_BINDS },
-    settings: { volume: 0.4, nameplates: true, fov: 70, sensitivity: 1, name: 'Contractor', camera: 2, shake: 1, hitpause: true, numbers: true },
+    settings: { volume: 0.4, music: 0.5, nameplates: true, fov: 70, sensitivity: 1, name: 'Contractor', camera: 2, shake: 1, hitpause: true, numbers: true },
     loadouts: {},
     unlocked: [],
     xp: 0,

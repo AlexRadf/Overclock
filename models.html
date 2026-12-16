@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Overclock model test bench</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body class="bench models">
+    <header>
+      <h1>Overclock model test bench</h1>
+      <p>Every model the game can use. Save a <code>.glb</code> at the path shown and this page reloads by itself (with
+        <code>npm run dev</code> running). Grey ghost: a 1.8 m person. Grid: 1 m. Arrow: the front (+Z). The full guide is
+        <code>ART_BRIEFS.md</code>.</p>
+    </header>
+    <div class="mb-wrap">
+      <nav id="list"></nav>
+      <section class="mb-view">
+        <div class="bar">
+          <strong id="title"></strong>
+          <span>Colour: <button data-team="0">Helix blue</button><button data-team="1">Vantage red</button><button data-team="n">Neutral</button></span>
+          <span id="clips"></span>
+        </div>
+        <canvas id="view"></canvas>
+        <div id="checks" class="mb-checks"></div>
+      </section>
+    </div>
+    <script type="module" src="/src/client/modelbench.js"></script>
+  </body>
+</html>

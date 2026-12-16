@@ -1,0 +1,37 @@
+/* Test benches for asset makers (music.html, models.html). Colours come from theme.css. */
+body.bench { margin: 0; background: var(--oc-bg); color: var(--oc-text); font: 14px/1.45 var(--oc-font); overflow: auto; }
+.bench header { padding: 16px 24px 8px; border-bottom: 1px solid var(--oc-panel-edge); position: sticky; top: 0; background: var(--oc-bg); z-index: 2; }
+.bench h1 { margin: 0 0 4px; font: 600 22px var(--oc-font-hud); letter-spacing: 0.04em; color: var(--oc-accent); }
+.bench h2 { margin: 24px 0 6px; font: 600 17px var(--oc-font-hud); color: var(--oc-accent-2); }
+.bench main { padding: 0 24px 48px; }
+.bench p { margin: 4px 0; max-width: 70em; }
+.bench .hint { color: var(--oc-muted); }
+.bench code, .bench pre { font-family: var(--oc-font-mono); }
+.bench pre { background: var(--oc-input); border: 1px solid var(--oc-panel-edge); padding: 10px; white-space: pre-wrap; }
+.bench .bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 8px 0; }
+.bench button { background: var(--oc-button); color: var(--oc-text); border: 1px solid var(--oc-panel-edge); padding: 4px 10px; cursor: pointer; font: inherit; }
+.bench button:hover:not(:disabled) { border-color: var(--oc-accent); }
+.bench button:disabled { opacity: 0.4; cursor: default; }
+.bench button.on { background: var(--oc-primary-to); border-color: var(--oc-accent); }
+.bench input.num { background: var(--oc-input); color: var(--oc-text); border: 1px solid var(--oc-panel-edge); padding: 2px 4px; font: inherit; }
+.bench table { border-collapse: collapse; width: 100%; }
+.bench th { text-align: left; color: var(--oc-muted); font-weight: 600; border-bottom: 1px solid var(--oc-panel-edge); padding: 6px; }
+.bench td { border-bottom: 1px solid var(--oc-item-edge); padding: 6px; vertical-align: top; }
+.bench .where, .bench .muted { color: var(--oc-muted); font-size: 12px; }
+.bench .ok { color: var(--oc-good); }
+.bench .warn { color: var(--oc-accent); }
+.bench .bad { color: var(--oc-danger); }
+.bench .now { color: var(--oc-accent-2); font-family: var(--oc-font-mono); }
+.bench .info { font-size: 12px; min-width: 16em; }
+.bench.models { overflow: hidden; height: 100vh; display: flex; flex-direction: column; }
+.mb-wrap { flex: 1; display: flex; min-height: 0; }
+.mb-wrap nav { width: 280px; overflow: auto; padding: 8px 16px; border-right: 1px solid var(--oc-panel-edge); }
+.mb-wrap nav h2 { font-size: 14px; margin: 14px 0 4px; }
+.mb-item { padding: 2px 4px; cursor: pointer; font-size: 13px; }
+.mb-item:hover, .mb-item.on { background: var(--oc-button); }
+.mb-item i { font-style: normal; }
+.mb-view { flex: 1; display: flex; flex-direction: column; min-width: 0; padding: 0 16px; }
+.mb-view canvas { flex: 1; min-height: 0; width: 100%; border: 1px solid var(--oc-panel-edge); }
+.mb-checks { height: 32vh; overflow: auto; font-size: 13px; }
+.mb-checks h3 { margin: 8px 0 4px; font: 600 14px var(--oc-font-hud); color: var(--oc-accent-2); }
+.mb-checks ul { margin: 0; padding-left: 18px; columns: 2; }

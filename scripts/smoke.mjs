@@ -124,6 +124,12 @@ try {
   check('version label top-right reads v0.1.0', label.trim() === 'v0.1.0', label.trim());
   await page.screenshot({ path: join(SHOTS, 'menu.png') });
 
+  // Music and models: the director follows the screen; asset files load (none are required to exist).
+  const mus0 = await page.evaluate(() => window.__overclock.music());
+  check('the music director follows the menu screen', mus0.screen === 'menu', JSON.stringify(mus0));
+  const models = await page.evaluate(() => window.__overclock.models());
+  check('every model file in assets/ loads', models && Object.keys(models.failed).length === 0, models ? `${models.loaded.length} loaded, ${Object.keys(models.failed).length} failed` : 'no report');
+
   // M2: every clip of every skeleton is triggered by name (looked up through assets/manifest.json).
   const clips = await page.evaluate(() => window.__overclock.clips());
   const clipList = Object.entries(clips).flatMap(([rig, c]) => Object.entries(c).map(([n, ok]) => ({ rig, n, ok })));
@@ -170,6 +176,8 @@ try {
   await pickQueue({ kind: 'pvp', mode: 'tdm' });
   await page.click('#deploy');
   await waitFor(async () => page.isVisible('#match-hud') && page.evaluate(() => !!window.__overclock.game.me()), 15000, 'player entity').then(() => check('deploy from the hub starts a match with a player entity', true), () => check('deploy from the hub starts a match with a player entity', false));
+  const mus1 = await page.evaluate(() => window.__overclock.music());
+  check('the music director switches to the match', mus1.screen === 'match', JSON.stringify(mus1));
   await page.waitForTimeout(800);
   const look = await page.evaluate(() => {
     const g = window.__overclock.game;
@@ -443,6 +451,13 @@ try {
   const badge = await page.textContent('[data-bind="ability_1"] .badge');
   check('keybind change persists after reload', badge.trim() === 'Z', badge.trim());
   await page.screenshot({ path: join(SHOTS, 'keybinds.png') });
+  // The composer's and the artist's test benches load and list every slot.
+  await page.goto(base + '/music.html', { waitUntil: 'load' });
+  const mb = await waitFor(async () => page.evaluate(() => { const t = document.body.innerText; return window.__bench && /pvp\.ogg/.test(t) && /sting_victory\.ogg/.test(t) ? true : null; }), 8000, 'music bench').then(() => true, () => false);
+  check('the music test bench (music.html) lists every track', mb);
+  await page.goto(base + '/models.html', { waitUntil: 'load' });
+  const ab = await waitFor(async () => page.evaluate(() => window.__bench && window.__bench.slots.length >= 100 ? window.__bench.slots.length : null), 8000, 'model bench').then((v) => v, () => 0);
+  check('the model test bench (models.html) lists every model slot', ab >= 100, `${ab} slots`);
   check('no uncaught page errors during the browser checks', pageErrors.filter((e) => !/GPU stall|ReadPixels/.test(e)).length === 0, pageErrors.slice(0, 3).join(' | '));
 } catch (err) {
   check('browser checks ran to completion', false, err.message);

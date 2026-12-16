@@ -12,12 +12,16 @@ import { availableTalents, availableVariants, availableCosmetics, resolveLoadout
 import { applyReward, buy, OFFERS, rankFor, lootItem, lootSources, RANK_REWARDS, RARITIES, RARITY_NAME, MAX_RANK } from '../shared/progression.js';
 import { BOSSES } from '../shared/encounters.js';
 import { setVolume } from './audio.js';
+import { music } from './music.js';
+import { resultSting } from './musiccues.js';
 import { keyLabel, rewardRows } from './hud.js';
 import { INSTANCES, bossesOf } from '../shared/instances.js';
 import { ARCHETYPE_LABEL } from '../shared/encounters.js';
 import { progressText, fmtTime } from '../shared/progress.js';
 import { MODES } from '../shared/modes.js';
 import { exerciseClips } from './render/actors.js';
+import { preloadModels } from './render/models.js';
+let modelReport = null;
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -46,6 +50,13 @@ function showScreen(id) {
   if (id !== 'screen-hub') { $('screen-hub').classList.remove('overlay'); delete $('screen-hub').dataset.station; }
   if (id !== 'screen-spectate') { clearInterval(roomsTimer); roomsTimer = null; }
   if (game) game.uiBlocking = id === 'screen-hub';
+  music.setScreen(musicScreen());
+}
+
+// The music follows the screen: results, a match (the concourse counts), or the menus.
+function musicScreen() {
+  if (!$('screen-results').classList.contains('hidden')) return 'results';
+  return game && game.inMatch ? 'match' : 'menu';
 }
 
 function setStatus(text) { $('conn-status').textContent = text || ''; }
@@ -322,6 +333,7 @@ function onMatchEnd(m) {
   }
   body.innerHTML = text;
   renderResultsRewards();
+  music.result(resultSting(m, game ? game.focusTeam() : null));
   showScreen('screen-results');
   clearTimeout(resultsTimer);
   resultsTimer = setTimeout(returnToHub, 12000);
@@ -392,21 +404,41 @@ function renderBinds() {
 function renderSettings() {
   $('set-name').value = profile.settings.name;
   $('set-volume').value = profile.settings.volume;
+  $('set-music').value = profile.settings.music;
   $('set-fov').value = profile.settings.fov;
   $('set-nameplates').checked = profile.settings.nameplates;
   $('set-shake').value = profile.settings.shake;
   $('set-hitpause').checked = profile.settings.hitpause;
   $('set-numbers').checked = profile.settings.numbers;
   setVolume(profile.settings.volume);
+  music.setVolume(profile.settings.music);
 }
 
 // ---------- Boot ----------
-function boot() {
+// Corporation logos: assets/textures/logo_helix.png and logo_vantage.png replace the menu's placeholder labels.
+const LOGO_FILES = import.meta.glob('../../assets/textures/logo_*.{png,webp,svg}', { eager: true, query: '?url', import: 'default' });
+function showLogos() {
+  const spans = document.querySelectorAll('.logos .logo-ph');
+  ['helix', 'vantage'].forEach((id, i) => {
+    const url = Object.entries(LOGO_FILES).find(([p]) => p.includes(`logo_${id}.`));
+    if (!url || !spans[i]) return;
+    const img = document.createElement('img');
+    img.className = 'logo-img';
+    img.src = url[1];
+    img.alt = spans[i].textContent.replace(/^\[LOGO PLACEHOLDER: |\]$/g, '');
+    spans[i].replaceWith(img);
+  });
+}
+
+async function boot() {
+  showLogos();
   $('version-label').textContent = `v${versionInfo.version}`;
   document.title = `Overclock v${versionInfo.version}`;
   let i = 0;
   $('propaganda').textContent = PROPAGANDA[0];
   const rot = setInterval(() => { i = (i + 1) % PROPAGANDA.length; $('propaganda').textContent = PROPAGANDA[i]; }, 2500);
+  // Final models (any .glb in assets/models/ or assets/characters/) load before the first scene is built.
+  modelReport = await preloadModels();
   game = new Game({
     canvas: $('gl'),
     getProfile: () => profile,
@@ -499,6 +531,7 @@ function boot() {
   $('bind-reset').addEventListener('click', () => { profile = resetBinds(profile); persist(); renderBinds(); });
   $('set-name').addEventListener('change', (e) => { profile.settings.name = e.target.value.slice(0, 20) || 'Contractor'; persist(); });
   $('set-volume').addEventListener('input', (e) => { profile.settings.volume = Number(e.target.value); setVolume(profile.settings.volume); persist(); });
+  $('set-music').addEventListener('input', (e) => { profile.settings.music = Number(e.target.value); music.setVolume(profile.settings.music); persist(); });
   $('set-fov').addEventListener('input', (e) => { profile.settings.fov = Number(e.target.value); persist(); });
   $('set-nameplates').addEventListener('change', (e) => { profile.settings.nameplates = e.target.checked; persist(); });
   $('set-shake').addEventListener('input', (e) => { profile.settings.shake = Number(e.target.value); persist(); });
@@ -550,4 +583,4 @@ function boot() {
 
 boot();
 // Debug hook used by the smoke test (read-only handles into the running client).
-window.__overclock = { get game() { return game; }, get net() { return net; }, get profile() { return profile; }, get inHub() { return inHub; }, clips: () => exerciseClips(), openStation, reward: (m) => onReward(m) };
+window.__overclock = { get game() { return game; }, get net() { return net; }, get profile() { return profile; }, get inHub() { return inHub; }, clips: () => exerciseClips(), models: () => modelReport, music: () => music.status(), openStation, reward: (m) => onReward(m) };

@@ -194,3 +194,11 @@ Evidence keys: `t:file` is a test in `tests/`, `smoke:` is a check in `scripts/s
 | An Assault mode (Wolfenstein, Unreal Tournament, Jedi Academy) | PASS | plant/defuse, destroy and hold objectives in order, moving spawns, swap sides, result to beat; t:assault (6 tests), t:modes (bot match finishes); smoke (both sides attack, objectives fall; deploy shows the objective strip); playtest (4:28 to 10:09) |
 | PvP fairness (from the analysis) | PASS | team respawn waves and a PvP taunt (t:pvp-fairness, 2 tests); alternating update order removes the first-added side's edge (33 of 64 sims won by the side added first); KOTH stomps 6 of 8 down to 3, CTF time-outs 3 of 8 down to 0. Known gap, not a failure: Breachers die soon after respawning more often (CHANGELOG) |
 
+
+## User feedback, 2026-12-16 (music player and asset briefs)
+
+| Request | Result | Evidence |
+|---|---|---|
+| Build the music player | PASS | t:music (9 tests: track per place and biome, fallbacks, stingers by side, intensity, final minute, bar timing, loudness meter, manifest slots); smoke (the director follows the menu and the match); a browser probe with test OGG files heard menu, hub, the deploy stinger, PvP stems, victory then results, with no errors (test files removed) |
+| Instructions for every music file, for a composer | PASS | MUSIC_BRIEFS.md (every loop, section, stem and stinger, with file names, timing, loudness and manifest fields); t:music (every track in the brief has a manifest slot); smoke (the music bench lists every track) |
+| The same for 3D models and designs | PASS | ART_BRIEFS.md (105 model slots, 2D designs); t:assets (3 tests: briefs and manifest current, every slot in the manifest, the game asks for the files the briefs name); smoke (the model bench lists 105 slots, model files load); a browser probe with test GLB files showed a contractor, weapon, pillars and turrets replacing placeholders in TDM and Conquest (test files removed) |

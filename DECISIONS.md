@@ -82,3 +82,9 @@ Scores 1 (poor) to 5 (strong). Criteria: headless server tests, multiplayer supp
 - **Assault rules:** a single chain of three objectives of different kinds (plant and defuse, destroy, hold), a 5-minute attack, then a swap; the second attack is measured against the first (objectives, then progress on the next one, then time) and ends as soon as it has gone further. Spawns belong to the role, not the team, so either side attacks from the south.
 - **Respawn waves instead of a fixed 3 seconds,** because the probe showed early deaths came from contractors trickling back alone into fights their team was losing (16 to 28 m from their spawn, killer within 8 m), not from spawn camping.
 - **Alternating update order** was required once waves lined fights up: a fixed order handed one side the first shot in every mirrored exchange.
+## User feedback, 2026-12-16 (music player, model loader, briefs)
+- **Files are used by presence, not by manifest status.** The composer and the artist drop a file in and hear or see it at once; the status field stays as bookkeeping. Vite's `import.meta.glob` finds the files at build time, so a missing file costs nothing.
+- **Stems are additive layers** (ambient, tension, combat, climax), each with a fixed intensity threshold, so a composer writes them to add up and any track can be delivered as one file first.
+- **Models bring their own skeleton.** Instead of fixing bone names, the loader finds loot by socket empties and plays clips by name; locomotion clips are authored at fixed speeds (walk 3 m/s, run 6 m/s) and sped up to match.
+- **Floors and holo walls stay code-built:** they are painted and recoloured live by biome, so a model file would lose that.
+- **ART_BRIEFS.md is generated** from `modelslots.js`, the same list the model bench and the manifest use, so the brief and the game cannot drift apart (a test fails if they do).

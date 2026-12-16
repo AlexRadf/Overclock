@@ -14,13 +14,15 @@ export function build(THREE, opts = {}) {
   }
   const perTier = Math.max(1, Math.floor(length / 1.1));
   const n = perTier * tiers;
-  const crowd = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.22, 0.35, 2, 6), new THREE.MeshStandardMaterial({ color: 0xffffff, emissiveIntensity: 0.35 }), n);
+  // opts.figure: a final crowd figure's geometry (assets/models/kit/crowd_figure.glb), standing on y = 0.
+  const lift = opts.figure ? 0 : 0.45;
+  const crowd = new THREE.InstancedMesh(opts.figure ?? new THREE.CapsuleGeometry(0.22, 0.35, 2, 6), new THREE.MeshStandardMaterial({ color: 0xffffff, emissiveIntensity: 0.35 }), n);
   const m = new THREE.Matrix4(), c = new THREE.Color();
   const base = [];
   let k = 0;
   for (let t = 0; t < tiers; t++) {
     for (let i = 0; i < perTier; i++) {
-      const x = -length / 2 + 0.55 + i * 1.1, y = 1 + t * 1.2 + 0.45, z = t * 1.6;
+      const x = -length / 2 + 0.55 + i * 1.1, y = 1 + t * 1.2 + lift, z = t * 1.6;
       m.makeTranslation(x, y, z);
       crowd.setMatrixAt(k, m);
       crowd.setColorAt(k, c.setHex(colors[(i * 7 + t * 3) % colors.length]));

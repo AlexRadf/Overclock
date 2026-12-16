@@ -1,17 +1,30 @@
 // Scene setup: renderer, lights, arena geometry built from the map data, and kit placement.
 import * as THREE from 'three';
 import { segmentWallT } from '../../shared/geometry.js';
-import { build as buildWall } from '../../art/kit/wall_straight.js';
-import { build as buildFloor } from '../../art/kit/floor_tile.js';
-import { build as buildRing } from '../../art/kit/arena_ring.js';
-import { build as buildPoint } from '../../art/kit/control_point.js';
-import { build as buildFlag } from '../../art/kit/flag_base.js';
-import { build as buildSpawn } from '../../art/kit/spawn_pad.js';
-import { build as buildGate } from '../../art/kit/dungeon_gate.js';
-import { build as buildPillar } from '../../art/kit/pillar.js';
-import { build as buildPortal } from '../../art/kit/portal.js';
-import { build as buildTerminal } from '../../art/kit/terminal.js';
-import { build as buildSign } from '../../art/kit/sign_panel.js';
+import { build as buildWallCode } from '../../art/kit/wall_straight.js';
+import { build as buildFloorCode } from '../../art/kit/floor_tile.js';
+import { build as buildRingCode } from '../../art/kit/arena_ring.js';
+import { build as buildPointCode } from '../../art/kit/control_point.js';
+import { build as buildFlagCode } from '../../art/kit/flag_base.js';
+import { build as buildSpawnCode } from '../../art/kit/spawn_pad.js';
+import { build as buildGateCode } from '../../art/kit/dungeon_gate.js';
+import { build as buildPillarCode } from '../../art/kit/pillar.js';
+import { build as buildPortalCode } from '../../art/kit/portal.js';
+import { build as buildTerminalCode } from '../../art/kit/terminal.js';
+import { build as buildSignCode } from '../../art/kit/sign_panel.js';
+import { kit, buildStatic } from './models.js';
+// A final .glb replaces a kit piece when it exists (models.js); otherwise the code-built placeholder is used.
+const buildWall = kit('wall_straight', buildWallCode);
+const buildFloor = kit('floor_tile', buildFloorCode);
+const buildRing = kit('arena_ring', buildRingCode);
+const buildPoint = kit('control_point', buildPointCode);
+const buildFlag = kit('flag_base', buildFlagCode);
+const buildSpawn = kit('spawn_pad', buildSpawnCode);
+const buildGate = kit('dungeon_gate', buildGateCode);
+const buildPillar = kit('pillar', buildPillarCode);
+const buildPortal = kit('portal', buildPortalCode);
+const buildTerminal = kit('terminal', buildTerminalCode);
+const buildSign = kit('sign_panel', buildSignCode);
 import { themeColor, teamColor } from '../theme.js';
 import { dressMap } from './biomes.js';
 export { Atmosphere } from './biomes.js';
@@ -141,7 +154,7 @@ function buildStation(st) {
   let piece;
   if (st.id === 'class') { piece = buildTerminal(THREE, {}); piece.position.y = 0.7; }
   else if (st.id === 'queue') { piece = buildSign(THREE, { width: 5, height: 2.2 }); piece.position.y = 2.4; }
-  else if (st.id === 'vendor') { piece = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 0.9, 4, 8), new THREE.MeshStandardMaterial({ color: themeColor('scene-vendor') })); piece.position.y = 1; }
+  else if (st.id === 'vendor') { piece = vendorPiece(); }
   else if (st.id === 'spectate') { piece = buildSign(THREE, { width: 3, height: 1.8 }); piece.position.y = 2; }
   else { piece = buildPortal(THREE, { color: themeColor(st.id === 'portal' ? 'scene-station' : 'scene-gate-portal') }); piece.position.y = 1.8; }
   g.add(piece);
@@ -149,6 +162,15 @@ function buildStation(st) {
   ring.position.y = 0.06;
   g.add(ring);
   return g;
+}
+
+// The requisitions vendor: assets/characters/npcs/vendor.glb (standing on y = 0) or a placeholder capsule.
+function vendorPiece() {
+  const m = buildStatic('characters/npcs/vendor', themeColor('scene-vendor'));
+  if (m) return m.root;
+  const piece = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 0.9, 4, 8), new THREE.MeshStandardMaterial({ color: themeColor('scene-vendor') }));
+  piece.position.y = 1;
+  return piece;
 }
 
 // Hub district: the class terminal, the queue board, a vendor placeholder and the deploy portal.
@@ -163,8 +185,8 @@ export function buildHub(scene) {
   const board = buildSign(THREE, { width: 5, height: 2.2 });
   board.position.set(0, 2.4, -12);
   group.add(board);
-  const vendor = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 0.9, 4, 8), new THREE.MeshStandardMaterial({ color: themeColor('scene-vendor') }));
-  vendor.position.set(8, 1, -6);
+  const vendor = vendorPiece();
+  vendor.position.set(8, vendor.position.y, -6);
   group.add(vendor);
   const portal = buildPortal(THREE, {});
   portal.position.set(0, 1.8, 8);

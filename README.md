@@ -105,4 +105,4 @@ Set `OVERCLOCK_SHOWCASE=0` to run the server without the always-on bot runs.
 
 ## Documents
 
-DESIGN.md (pillars), ART_DIRECTION.md and MUSIC_DIRECTION.md (the look and the score, with references), ARCHITECTURE.md, ASSETS.md (swapping in real assets), DECISIONS.md, CHANGELOG.md, DONE.md, AUDIT.md (requirement-by-requirement check), BLOCKERS.md, IDEAS.md.
+DESIGN.md (pillars), ART_DIRECTION.md and MUSIC_DIRECTION.md (the look and the score, with references), MUSIC_BRIEFS.md (every music file: name, brief, how the game plays it; test bench at `/music.html` under `npm run dev`), ART_BRIEFS.md (every model and design file: name, size, rig, clips, brief; test bench at `/models.html`), ARCHITECTURE.md, ASSETS.md (swapping in real assets), DECISIONS.md, CHANGELOG.md, DONE.md, AUDIT.md (requirement-by-requirement check), BLOCKERS.md, IDEAS.md.

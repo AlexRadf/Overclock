@@ -7,21 +7,24 @@
       "type": "rig",
       "bones": 12,
       "status": "placeholder",
-      "path": "assets/rigs/humanoid.glb"
+      "path": "assets/rigs/humanoid.glb",
+      "brief": "Placeholder only: a final character .glb carries its own skeleton and clips (ART_BRIEFS.md)"
     },
     {
       "id": "rig.quadruped",
       "type": "rig",
       "bones": 10,
       "status": "placeholder",
-      "path": "assets/rigs/quadruped.glb"
+      "path": "assets/rigs/quadruped.glb",
+      "brief": "Placeholder only: a final character .glb carries its own skeleton and clips (ART_BRIEFS.md)"
     },
     {
       "id": "rig.mech",
       "type": "rig",
       "bones": 8,
       "status": "placeholder",
-      "path": "assets/rigs/mech.glb"
+      "path": "assets/rigs/mech.glb",
+      "brief": "Placeholder only: a final character .glb carries its own skeleton and clips (ART_BRIEFS.md)"
     },
     {
       "id": "anim.humanoid.idle",
@@ -29,7 +32,8 @@
       "rig": "humanoid",
       "clip": "idle",
       "status": "placeholder",
-      "path": "assets/anim/humanoid/idle.glb"
+      "path": "assets/anim/humanoid/idle.glb",
+      "brief": "Placeholder only: a final character .glb carries its own skeleton and clips (ART_BRIEFS.md)"
     },
     {
       "id": "anim.humanoid.walk",
@@ -37,7 +41,8 @@
       "rig": "humanoid",
       "clip": "walk",
       "status": "placeholder",
-      "path": "assets/anim/humanoid/walk.glb"
+      "path": "assets/anim/humanoid/walk.glb",
+      "brief": "Placeholder only: a final character .glb carries its own skeleton and clips (ART_BRIEFS.md)"
     },
     {
       "id": "anim.humanoid.run",
@@ -45,7 +50,8 @@
       "rig": "humanoid",
       "clip": "run",
       "status": "placeholder",
-      "path": "assets/anim/humanoid/run.glb"
+      "path": "assets/anim/humanoid/run.glb",
+      "brief": "Placeholder only: a final character .glb carries its own skeleton and clips (ART_BRIEFS.md)"
     },
     {
       "id": "anim.humanoid.attack",
@@ -53,7 +59,8 @@
       "rig": "humanoid",
       "clip": "attack",
       "status": "placeholder",
-      "path": "assets/anim/humanoid/attack.glb"
+      "path": "assets/anim/humanoid/attack.glb",
+      "brief": "Placeholder only: a final character .glb carries its own skeleton and clips (ART_BRIEFS.md)"
     },
     {
       "id": "anim.humanoid.cast",
@@ -61,7 +68,8 @@
       "rig": "humanoid",
       "clip": "cast",
       "status": "placeholder",
-      "path": "assets/anim/humanoid/cast.glb"
+      "path": "assets/anim/humanoid/cast.glb",
+      "brief": "Placeholder only: a final character .glb carries its own skeleton and clips (ART_BRIEFS.md)"
     },
     {
       "id": "anim.humanoid.hit",
@@ -69,7 +77,8 @@
       "rig": "humanoid",
       "clip": "hit",
       "status": "placeholder",
-      "path": "assets/anim/humanoid/hit.glb"
+      "path": "assets/anim/humanoid/hit.glb",
+      "brief": "Placeholder only: a final character .glb carries its own skeleton and clips (ART_BRIEFS.md)"
     },
     {
       "id": "anim.humanoid.die",
@@ -77,7 +86,8 @@
       "rig": "humanoid",
       "clip": "die",
       "status": "placeholder",
-      "path": "assets/anim/humanoid/die.glb"
+      "path": "assets/anim/humanoid/die.glb",
+      "brief": "Placeholder only: a final character .glb carries its own skeleton and clips (ART_BRIEFS.md)"
     },
     {
       "id": "anim.humanoid.mobility",
@@ -85,7 +95,8 @@
       "rig": "humanoid",
       "clip": "mobility",
       "status": "placeholder",
-      "path": "assets/anim/humanoid/mobility.glb"
+      "path": "assets/anim/humanoid/mobility.glb",
+      "brief": "Placeholder only: a final character .glb carries its own skeleton and clips (ART_BRIEFS.md)"
     },
     {
       "id": "anim.quadruped.idle",
@@ -93,7 +104,8 @@
       "rig": "quadruped",
       "clip": "idle",
       "status": "placeholder",
-      "path": "assets/anim/quadruped/idle.glb"
+      "path": "assets/anim/quadruped/idle.glb",
+      "brief": "Placeholder only: a final character .glb carries its own skeleton and clips (ART_BRIEFS.md)"
     },
     {
       "id": "anim.quadruped.walk",
@@ -101,7 +113,8 @@
       "rig": "quadruped",
       "clip": "walk",
       "status": "placeholder",
-      "path": "assets/anim/quadruped/walk.glb"
+      "path": "assets/anim/quadruped/walk.glb",
+      "brief": "Placeholder only: a final character .glb carries its own skeleton and clips (ART_BRIEFS.md)"
     },
     {
       "id": "anim.quadruped.run",
@@ -109,7 +122,8 @@
       "rig": "quadruped",
       "clip": "run",
       "status": "placeholder",
-      "path": "assets/anim/quadruped/run.glb"
+      "path": "assets/anim/quadruped/run.glb",
+      "brief": "Placeholder only: a final character .glb carries its own skeleton and clips (ART_BRIEFS.md)"
     },
     {
       "id": "anim.quadruped.attack",
@@ -117,7 +131,8 @@
       "rig": "quadruped",
       "clip": "attack",
       "status": "placeholder",
-      "path": "assets/anim/quadruped/attack.glb"
+      "path": "assets/anim/quadruped/attack.glb",
+      "brief": "Placeholder only: a final character .glb carries its own skeleton and clips (ART_BRIEFS.md)"
     },
     {
       "id": "anim.quadruped.cast",
@@ -125,7 +140,8 @@
       "rig": "quadruped",
       "clip": "cast",
       "status": "placeholder",
-      "path": "assets/anim/quadruped/cast.glb"
+      "path": "assets/anim/quadruped/cast.glb",
+      "brief": "Placeholder only: a final character .glb carries its own skeleton and clips (ART_BRIEFS.md)"
     },
     {
       "id": "anim.quadruped.hit",
@@ -133,7 +149,8 @@
       "rig": "quadruped",
       "clip": "hit",
       "status": "placeholder",
-      "path": "assets/anim/quadruped/hit.glb"
+      "path": "assets/anim/quadruped/hit.glb",
+      "brief": "Placeholder only: a final character .glb carries its own skeleton and clips (ART_BRIEFS.md)"
     },
     {
       "id": "anim.quadruped.die",
@@ -141,7 +158,8 @@
       "rig": "quadruped",
       "clip": "die",
       "status": "placeholder",
-      "path": "assets/anim/quadruped/die.glb"
+      "path": "assets/anim/quadruped/die.glb",
+      "brief": "Placeholder only: a final character .glb carries its own skeleton and clips (ART_BRIEFS.md)"
     },
     {
       "id": "anim.mech.idle",
@@ -149,7 +167,8 @@
       "rig": "mech",
       "clip": "idle",
       "status": "placeholder",
-      "path": "assets/anim/mech/idle.glb"
+      "path": "assets/anim/mech/idle.glb",
+      "brief": "Placeholder only: a final character .glb carries its own skeleton and clips (ART_BRIEFS.md)"
     },
     {
       "id": "anim.mech.walk",
@@ -157,7 +176,8 @@
       "rig": "mech",
       "clip": "walk",
       "status": "placeholder",
-      "path": "assets/anim/mech/walk.glb"
+      "path": "assets/anim/mech/walk.glb",
+      "brief": "Placeholder only: a final character .glb carries its own skeleton and clips (ART_BRIEFS.md)"
     },
     {
       "id": "anim.mech.run",
@@ -165,7 +185,8 @@
       "rig": "mech",
       "clip": "run",
       "status": "placeholder",
-      "path": "assets/anim/mech/run.glb"
+      "path": "assets/anim/mech/run.glb",
+      "brief": "Placeholder only: a final character .glb carries its own skeleton and clips (ART_BRIEFS.md)"
     },
     {
       "id": "anim.mech.attack",
@@ -173,7 +194,8 @@
       "rig": "mech",
       "clip": "attack",
       "status": "placeholder",
-      "path": "assets/anim/mech/attack.glb"
+      "path": "assets/anim/mech/attack.glb",
+      "brief": "Placeholder only: a final character .glb carries its own skeleton and clips (ART_BRIEFS.md)"
     },
     {
       "id": "anim.mech.cast",
@@ -181,7 +203,8 @@
       "rig": "mech",
       "clip": "cast",
       "status": "placeholder",
-      "path": "assets/anim/mech/cast.glb"
+      "path": "assets/anim/mech/cast.glb",
+      "brief": "Placeholder only: a final character .glb carries its own skeleton and clips (ART_BRIEFS.md)"
     },
     {
       "id": "anim.mech.hit",
@@ -189,7 +212,8 @@
       "rig": "mech",
       "clip": "hit",
       "status": "placeholder",
-      "path": "assets/anim/mech/hit.glb"
+      "path": "assets/anim/mech/hit.glb",
+      "brief": "Placeholder only: a final character .glb carries its own skeleton and clips (ART_BRIEFS.md)"
     },
     {
       "id": "anim.mech.die",
@@ -197,91 +221,114 @@
       "rig": "mech",
       "clip": "die",
       "status": "placeholder",
-      "path": "assets/anim/mech/die.glb"
+      "path": "assets/anim/mech/die.glb",
+      "brief": "Placeholder only: a final character .glb carries its own skeleton and clips (ART_BRIEFS.md)"
     },
     {
       "id": "model.kit.wall_straight",
       "type": "model",
       "status": "placeholder",
       "code": "src/art/kit/wall_straight.js",
-      "path": "assets/models/kit/wall_straight.glb"
+      "path": "assets/models/kit/wall_straight.glb",
+      "brief": "Arena wall: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
     },
     {
       "id": "model.kit.floor_tile",
       "type": "model",
       "status": "placeholder",
       "code": "src/art/kit/floor_tile.js",
-      "path": "assets/models/kit/floor_tile.glb"
+      "path": "assets/models/kit/floor_tile.glb",
+      "brief": "Not a model: drawn in code and recoloured per biome (ART_BRIEFS.md, Surfaces)"
     },
     {
       "id": "model.kit.pillar",
       "type": "model",
       "status": "placeholder",
       "code": "src/art/kit/pillar.js",
-      "path": "assets/models/kit/pillar.glb"
+      "path": "assets/models/kit/pillar.glb",
+      "brief": "Pillar: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
     },
     {
       "id": "model.kit.arena_ring",
       "type": "model",
       "status": "placeholder",
       "code": "src/art/kit/arena_ring.js",
-      "path": "assets/models/kit/arena_ring.glb"
+      "path": "assets/models/kit/arena_ring.glb",
+      "brief": "Arena boundary ring: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
     },
     {
       "id": "model.kit.control_point",
       "type": "model",
       "status": "placeholder",
       "code": "src/art/kit/control_point.js",
-      "path": "assets/models/kit/control_point.glb"
+      "path": "assets/models/kit/control_point.glb",
+      "brief": "Control point: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
     },
     {
       "id": "model.kit.flag_base",
       "type": "model",
       "status": "placeholder",
       "code": "src/art/kit/flag_base.js",
-      "path": "assets/models/kit/flag_base.glb"
+      "path": "assets/models/kit/flag_base.glb",
+      "brief": "Flag base: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
     },
     {
       "id": "model.kit.sign_panel",
       "type": "model",
       "status": "placeholder",
       "code": "src/art/kit/sign_panel.js",
-      "path": "assets/models/kit/sign_panel.glb"
+      "path": "assets/models/kit/sign_panel.glb",
+      "brief": "Sign panel: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
     },
     {
       "id": "model.kit.terminal",
       "type": "model",
       "status": "placeholder",
       "code": "src/art/kit/terminal.js",
-      "path": "assets/models/kit/terminal.glb"
+      "path": "assets/models/kit/terminal.glb",
+      "brief": "Class terminal: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
     },
     {
       "id": "model.kit.portal",
       "type": "model",
       "status": "placeholder",
       "code": "src/art/kit/portal.js",
-      "path": "assets/models/kit/portal.glb"
+      "path": "assets/models/kit/portal.glb",
+      "brief": "Deploy portal: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
     },
     {
       "id": "model.kit.spawn_pad",
       "type": "model",
       "status": "placeholder",
       "code": "src/art/kit/spawn_pad.js",
-      "path": "assets/models/kit/spawn_pad.glb"
+      "path": "assets/models/kit/spawn_pad.glb",
+      "brief": "Spawn pad: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
     },
     {
       "id": "model.kit.dungeon_gate",
       "type": "model",
       "status": "placeholder",
       "code": "src/art/kit/dungeon_gate.js",
-      "path": "assets/models/kit/dungeon_gate.glb"
+      "path": "assets/models/kit/dungeon_gate.glb",
+      "brief": "Boss gate: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
     },
     {
       "id": "model.kit.holo_wall",
       "type": "model",
       "status": "placeholder",
       "code": "src/art/kit/holo_wall.js",
-      "path": "assets/models/kit/holo_wall.glb"
+      "path": "assets/models/kit/holo_wall.glb",
+      "brief": "Not a model: drawn in code and recoloured per biome (ART_BRIEFS.md, Surfaces)"
     },
     {
       "id": "model.kit.biome_prop",
@@ -302,14 +349,18 @@
       "type": "model",
       "status": "placeholder",
       "code": "src/art/kit/jumbotron.js",
-      "path": "assets/models/kit/jumbotron.glb"
+      "path": "assets/models/kit/jumbotron.glb",
+      "brief": "Jumbotron: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
     },
     {
       "id": "model.kit.robot_arm",
       "type": "model",
       "status": "placeholder",
       "code": "src/art/kit/robot_arm.js",
-      "path": "assets/models/kit/robot_arm.glb"
+      "path": "assets/models/kit/robot_arm.glb",
+      "brief": "Ceiling robot arm: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
     },
     {
       "id": "texture.logo.helix",
@@ -346,49 +397,68 @@
       "type": "model",
       "status": "placeholder",
       "code": "src/client/render/actors.js",
-      "path": "assets/models/weapons/standard.glb"
+      "path": "assets/models/weapons/<class>_standard.glb",
+      "brief": "Standard (optional unique model): see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md",
+      "optional": true
     },
     {
       "id": "model.weapon.prism",
       "type": "model",
       "status": "placeholder",
       "code": "src/client/render/actors.js",
-      "path": "assets/models/weapons/prism.glb"
+      "path": "assets/models/weapons/<class>_prism.glb",
+      "brief": "Prism barrel (optional unique model): see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md",
+      "optional": true
     },
     {
       "id": "model.weapon.sawblade",
       "type": "model",
       "status": "placeholder",
       "code": "src/client/render/actors.js",
-      "path": "assets/models/weapons/sawblade.glb"
+      "path": "assets/models/weapons/<class>_sawblade.glb",
+      "brief": "Sawblade grip (optional unique model): see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md",
+      "optional": true
     },
     {
       "id": "model.cosmetic.trim_triage",
       "type": "model",
       "status": "placeholder",
       "code": "src/client/render/actors.js",
-      "path": "assets/models/cosmetics/trim_triage.glb"
+      "path": "assets/models/cosmetics/trim_triage.glb",
+      "brief": "Triage white: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md",
+      "optional": true
     },
     {
       "id": "model.cosmetic.trim_prism",
       "type": "model",
       "status": "placeholder",
       "code": "src/client/render/actors.js",
-      "path": "assets/models/cosmetics/trim_prism.glb"
+      "path": "assets/models/cosmetics/trim_prism.glb",
+      "brief": "Prism violet: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md",
+      "optional": true
     },
     {
       "id": "model.cosmetic.crest_fin",
       "type": "model",
       "status": "placeholder",
       "code": "src/client/render/actors.js",
-      "path": "assets/models/cosmetics/crest_fin.glb"
+      "path": "assets/models/cosmetics/crest_fin.glb",
+      "brief": "Plating fin: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
     },
     {
       "id": "model.cosmetic.crest_antenna",
       "type": "model",
       "status": "placeholder",
       "code": "src/client/render/actors.js",
-      "path": "assets/models/cosmetics/crest_antenna.glb"
+      "path": "assets/models/cosmetics/crest_antenna.glb",
+      "brief": "Breach antenna: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
     },
     {
       "id": "sound.beep.death",
@@ -585,135 +655,186 @@
       "type": "model",
       "status": "placeholder",
       "code": "src/client/render/actors.js",
-      "path": "assets/models/weapons/ion.glb"
+      "path": "assets/models/weapons/<class>_ion.glb",
+      "brief": "Ion coil finish (optional unique model): see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md",
+      "optional": true
     },
     {
       "id": "model.weapon.cryo",
       "type": "model",
       "status": "placeholder",
       "code": "src/client/render/actors.js",
-      "path": "assets/models/weapons/cryo.glb"
+      "path": "assets/models/weapons/<class>_cryo.glb",
+      "brief": "Cryo shell finish (optional unique model): see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md",
+      "optional": true
     },
     {
       "id": "model.weapon.gilded",
       "type": "model",
       "status": "placeholder",
       "code": "src/client/render/actors.js",
-      "path": "assets/models/weapons/gilded.glb"
+      "path": "assets/models/weapons/<class>_gilded.glb",
+      "brief": "Gilded finish (optional unique model): see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md",
+      "optional": true
     },
     {
       "id": "model.cosmetic.trim_dockside",
       "type": "model",
       "status": "placeholder",
       "code": "src/client/render/actors.js",
-      "path": "assets/models/cosmetics/trim_dockside.glb"
+      "path": "assets/models/cosmetics/trim_dockside.glb",
+      "brief": "Dockside orange: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md",
+      "optional": true
     },
     {
       "id": "model.cosmetic.trim_vault_steel",
       "type": "model",
       "status": "placeholder",
       "code": "src/client/render/actors.js",
-      "path": "assets/models/cosmetics/trim_vault_steel.glb"
+      "path": "assets/models/cosmetics/trim_vault_steel.glb",
+      "brief": "Vault steel: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md",
+      "optional": true
     },
     {
       "id": "model.cosmetic.trim_coolant",
       "type": "model",
       "status": "placeholder",
       "code": "src/client/render/actors.js",
-      "path": "assets/models/cosmetics/trim_coolant.glb"
+      "path": "assets/models/cosmetics/trim_coolant.glb",
+      "brief": "Coolant teal: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md",
+      "optional": true
     },
     {
       "id": "model.cosmetic.trim_hazard",
       "type": "model",
       "status": "placeholder",
       "code": "src/client/render/actors.js",
-      "path": "assets/models/cosmetics/trim_hazard.glb"
+      "path": "assets/models/cosmetics/trim_hazard.glb",
+      "brief": "Hazard yellow: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md",
+      "optional": true
     },
     {
       "id": "model.cosmetic.trim_arena_red",
       "type": "model",
       "status": "placeholder",
       "code": "src/client/render/actors.js",
-      "path": "assets/models/cosmetics/trim_arena_red.glb"
+      "path": "assets/models/cosmetics/trim_arena_red.glb",
+      "brief": "Arena red: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md",
+      "optional": true
     },
     {
       "id": "model.cosmetic.trim_arena_blue",
       "type": "model",
       "status": "placeholder",
       "code": "src/client/render/actors.js",
-      "path": "assets/models/cosmetics/trim_arena_blue.glb"
+      "path": "assets/models/cosmetics/trim_arena_blue.glb",
+      "brief": "Arena blue: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md",
+      "optional": true
     },
     {
       "id": "model.cosmetic.trim_moss",
       "type": "model",
       "status": "placeholder",
       "code": "src/client/render/actors.js",
-      "path": "assets/models/cosmetics/trim_moss.glb"
+      "path": "assets/models/cosmetics/trim_moss.glb",
+      "brief": "Sump moss: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md",
+      "optional": true
     },
     {
       "id": "model.cosmetic.trim_boardroom",
       "type": "model",
       "status": "placeholder",
       "code": "src/client/render/actors.js",
-      "path": "assets/models/cosmetics/trim_boardroom.glb"
+      "path": "assets/models/cosmetics/trim_boardroom.glb",
+      "brief": "Boardroom navy: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md",
+      "optional": true
     },
     {
       "id": "model.cosmetic.trim_veteran",
       "type": "model",
       "status": "placeholder",
       "code": "src/client/render/actors.js",
-      "path": "assets/models/cosmetics/trim_veteran.glb"
+      "path": "assets/models/cosmetics/trim_veteran.glb",
+      "brief": "Veteran bronze: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md",
+      "optional": true
     },
     {
       "id": "model.cosmetic.trim_gilt",
       "type": "model",
       "status": "placeholder",
       "code": "src/client/render/actors.js",
-      "path": "assets/models/cosmetics/trim_gilt.glb"
+      "path": "assets/models/cosmetics/trim_gilt.glb",
+      "brief": "Chairman's gilt: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md",
+      "optional": true
     },
     {
       "id": "model.cosmetic.crest_horns",
       "type": "model",
       "status": "placeholder",
       "code": "src/client/render/actors.js",
-      "path": "assets/models/cosmetics/crest_horns.glb"
+      "path": "assets/models/cosmetics/crest_horns.glb",
+      "brief": "Hostile horns: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
     },
     {
       "id": "model.cosmetic.crest_halo",
       "type": "model",
       "status": "placeholder",
       "code": "src/client/render/actors.js",
-      "path": "assets/models/cosmetics/crest_halo.glb"
+      "path": "assets/models/cosmetics/crest_halo.glb",
+      "brief": "Compliance halo: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
     },
     {
       "id": "model.cosmetic.crest_mohawk",
       "type": "model",
       "status": "placeholder",
       "code": "src/client/render/actors.js",
-      "path": "assets/models/cosmetics/crest_mohawk.glb"
+      "path": "assets/models/cosmetics/crest_mohawk.glb",
+      "brief": "Breakroom mohawk: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
     },
     {
       "id": "model.cosmetic.crest_crown",
       "type": "model",
       "status": "placeholder",
       "code": "src/client/render/actors.js",
-      "path": "assets/models/cosmetics/crest_crown.glb"
+      "path": "assets/models/cosmetics/crest_crown.glb",
+      "brief": "Boardroom crown: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
     },
     {
       "id": "model.lane.minion_lancer",
       "type": "model",
       "status": "placeholder",
       "code": "src/client/render/actors.js",
-      "path": "assets/models/lanes/minion_lancer.glb",
-      "note": "Conquest lane unit: lancer. Placeholder is a scaled humanoid rig."
+      "path": "assets/characters/minions/lancer.glb",
+      "note": "Conquest lane unit: lancer. Placeholder is a scaled humanoid rig.",
+      "brief": "Lancer minion: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
     },
     {
       "id": "model.lane.minion_spotter",
       "type": "model",
       "status": "placeholder",
       "code": "src/client/render/actors.js",
-      "path": "assets/models/lanes/minion_spotter.glb",
-      "note": "Conquest lane unit: spotter. Placeholder is a scaled humanoid rig."
+      "path": "assets/characters/minions/spotter.glb",
+      "note": "Conquest lane unit: spotter. Placeholder is a scaled humanoid rig.",
+      "brief": "Spotter minion: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
     },
     {
       "id": "model.lane.turret",
@@ -721,7 +842,9 @@
       "status": "placeholder",
       "code": "src/client/render/actors.js",
       "path": "assets/models/lanes/turret.glb",
-      "note": "Conquest lane unit: turret. Placeholder is a team-coloured primitive."
+      "note": "Conquest lane unit: turret. Placeholder is a team-coloured primitive.",
+      "brief": "Lane turret: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
     },
     {
       "id": "model.lane.core",
@@ -729,7 +852,9 @@
       "status": "placeholder",
       "code": "src/client/render/actors.js",
       "path": "assets/models/lanes/core.glb",
-      "note": "Conquest lane unit: core. Placeholder is a team-coloured primitive."
+      "note": "Conquest lane unit: core. Placeholder is a team-coloured primitive.",
+      "brief": "Team core (also the Assault power core): see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
     },
     {
       "id": "music.menu",
@@ -739,7 +864,12 @@
       "path": "assets/music/menu.ogg",
       "stems": [],
       "brief": "Overclock theme; Human Revolution colour: pads, sparse piano, slow arpeggio",
-      "reference": "MUSIC_DIRECTION.md"
+      "reference": "MUSIC_BRIEFS.md",
+      "loopStart": 0,
+      "loopEnd": 0,
+      "bpm": 0,
+      "beatsPerBar": 4,
+      "gainDb": 0
     },
     {
       "id": "music.hub",
@@ -747,12 +877,14 @@
       "kind": "loop",
       "status": "placeholder",
       "path": "assets/music/hub.ogg",
-      "stems": [
-        "ambient",
-        "tension"
-      ],
+      "stems": [],
       "brief": "Concourse 7: the theme relaxed, PA reverb, soft pulse, no drums",
-      "reference": "MUSIC_DIRECTION.md"
+      "reference": "MUSIC_BRIEFS.md",
+      "loopStart": 0,
+      "loopEnd": 0,
+      "bpm": 0,
+      "beatsPerBar": 4,
+      "gainDb": 0
     },
     {
       "id": "music.pvp",
@@ -767,7 +899,12 @@
         "climax"
       ],
       "brief": "All PvP maps: Double Agent multiplayer-style low pulse and creeping percussion, building to industrial combat",
-      "reference": "MUSIC_DIRECTION.md"
+      "reference": "MUSIC_BRIEFS.md",
+      "loopStart": 0,
+      "loopEnd": 0,
+      "bpm": 0,
+      "beatsPerBar": 4,
+      "gainDb": 0
     },
     {
       "id": "music.pvp.final_minute",
@@ -777,7 +914,12 @@
       "path": "assets/music/pvp_final_minute.ogg",
       "stems": [],
       "brief": "Last minute or a close score: faster pvp combat layer, rising bass",
-      "reference": "MUSIC_DIRECTION.md"
+      "reference": "MUSIC_BRIEFS.md",
+      "loopStart": 0,
+      "loopEnd": 0,
+      "bpm": 0,
+      "beatsPerBar": 4,
+      "gainDb": 0
     },
     {
       "id": "music.dungeon.tech",
@@ -787,10 +929,16 @@
       "path": "assets/music/dungeon_tech.ogg",
       "stems": [
         "ambient",
+        "tension",
         "combat"
       ],
       "brief": "Holodeck tech biomes: clean synths and arpeggios, Deus Ex-style lead in combat",
-      "reference": "MUSIC_DIRECTION.md"
+      "reference": "MUSIC_BRIEFS.md",
+      "loopStart": 0,
+      "loopEnd": 0,
+      "bpm": 0,
+      "beatsPerBar": 4,
+      "gainDb": 0
     },
     {
       "id": "music.dungeon.wild",
@@ -800,10 +948,16 @@
       "path": "assets/music/dungeon_wild.ogg",
       "stems": [
         "ambient",
+        "tension",
         "combat"
       ],
       "brief": "Holodeck wild biomes: Anarchy Online-style wide pads, organic percussion in combat",
-      "reference": "MUSIC_DIRECTION.md"
+      "reference": "MUSIC_BRIEFS.md",
+      "loopStart": 0,
+      "loopEnd": 0,
+      "bpm": 0,
+      "beatsPerBar": 4,
+      "gainDb": 0
     },
     {
       "id": "music.dungeon.dark",
@@ -813,10 +967,16 @@
       "path": "assets/music/dungeon_dark.ogg",
       "stems": [
         "ambient",
+        "tension",
         "combat"
       ],
       "brief": "Holodeck dark biomes: drones, metallic scrapes, choir hints, heavy industrial drums",
-      "reference": "MUSIC_DIRECTION.md"
+      "reference": "MUSIC_BRIEFS.md",
+      "loopStart": 0,
+      "loopEnd": 0,
+      "bpm": 0,
+      "beatsPerBar": 4,
+      "gainDb": 0
     },
     {
       "id": "music.boss",
@@ -825,13 +985,52 @@
       "status": "placeholder",
       "path": "assets/music/boss.ogg",
       "stems": [
-        "phase1",
-        "phase2",
-        "phase3",
+        "combat",
         "climax"
       ],
       "brief": "Dungeon and raid bosses: 130-140 BPM, one section per phase",
-      "reference": "MUSIC_DIRECTION.md"
+      "reference": "MUSIC_BRIEFS.md",
+      "loopStart": 0,
+      "loopEnd": 0,
+      "bpm": 0,
+      "beatsPerBar": 4,
+      "gainDb": 0
+    },
+    {
+      "id": "music.boss.phase2",
+      "type": "music",
+      "kind": "section",
+      "status": "placeholder",
+      "path": "assets/music/boss_phase2.ogg",
+      "stems": [
+        "combat",
+        "climax"
+      ],
+      "brief": "Boss phase 2: same key and tempo as boss.ogg, denser",
+      "reference": "MUSIC_BRIEFS.md",
+      "loopStart": 0,
+      "loopEnd": 0,
+      "bpm": 0,
+      "beatsPerBar": 4,
+      "gainDb": 0
+    },
+    {
+      "id": "music.boss.phase3",
+      "type": "music",
+      "kind": "section",
+      "status": "placeholder",
+      "path": "assets/music/boss_phase3.ogg",
+      "stems": [
+        "combat",
+        "climax"
+      ],
+      "brief": "Boss phase 3: same key and tempo, the peak",
+      "reference": "MUSIC_BRIEFS.md",
+      "loopStart": 0,
+      "loopEnd": 0,
+      "bpm": 0,
+      "beatsPerBar": 4,
+      "gainDb": 0
     },
     {
       "id": "music.raid.chairman",
@@ -840,13 +1039,52 @@
       "status": "placeholder",
       "path": "assets/music/raid_chairman.ogg",
       "stems": [
-        "penthouse",
-        "caldera",
-        "orbit",
+        "combat",
         "climax"
       ],
       "brief": "The Chairman: his motif in full, choir, strings and synths; one section per platform",
-      "reference": "MUSIC_DIRECTION.md"
+      "reference": "MUSIC_BRIEFS.md",
+      "loopStart": 0,
+      "loopEnd": 0,
+      "bpm": 0,
+      "beatsPerBar": 4,
+      "gainDb": 0
+    },
+    {
+      "id": "music.raid.chairman.phase2",
+      "type": "music",
+      "kind": "section",
+      "status": "placeholder",
+      "path": "assets/music/raid_chairman_phase2.ogg",
+      "stems": [
+        "combat",
+        "climax"
+      ],
+      "brief": "The Chairman on the Caldera platform",
+      "reference": "MUSIC_BRIEFS.md",
+      "loopStart": 0,
+      "loopEnd": 0,
+      "bpm": 0,
+      "beatsPerBar": 4,
+      "gainDb": 0
+    },
+    {
+      "id": "music.raid.chairman.phase3",
+      "type": "music",
+      "kind": "section",
+      "status": "placeholder",
+      "path": "assets/music/raid_chairman_phase3.ogg",
+      "stems": [
+        "combat",
+        "climax"
+      ],
+      "brief": "The Chairman in Low Orbit: the finale",
+      "reference": "MUSIC_BRIEFS.md",
+      "loopStart": 0,
+      "loopEnd": 0,
+      "bpm": 0,
+      "beatsPerBar": 4,
+      "gainDb": 0
     },
     {
       "id": "music.world",
@@ -856,10 +1094,16 @@
       "path": "assets/music/world.ogg",
       "stems": [
         "ambient",
+        "tension",
         "combat"
       ],
       "brief": "Sump Yard: Anarchy Online atmosphere under a daytime sky",
-      "reference": "MUSIC_DIRECTION.md"
+      "reference": "MUSIC_BRIEFS.md",
+      "loopStart": 0,
+      "loopEnd": 0,
+      "bpm": 0,
+      "beatsPerBar": 4,
+      "gainDb": 0
     },
     {
       "id": "music.results",
@@ -869,7 +1113,12 @@
       "path": "assets/music/results.ogg",
       "stems": [],
       "brief": "Results screen: the theme, resolved",
-      "reference": "MUSIC_DIRECTION.md"
+      "reference": "MUSIC_BRIEFS.md",
+      "loopStart": 0,
+      "loopEnd": 0,
+      "bpm": 0,
+      "beatsPerBar": 4,
+      "gainDb": 0
     },
     {
       "id": "sting.deploy",
@@ -878,7 +1127,8 @@
       "status": "placeholder",
       "path": "assets/music/sting_deploy.ogg",
       "brief": "Deploy and load-in: rising whoosh, hit on the downbeat",
-      "reference": "MUSIC_DIRECTION.md"
+      "reference": "MUSIC_BRIEFS.md",
+      "gainDb": 0
     },
     {
       "id": "sting.round_start",
@@ -887,7 +1137,8 @@
       "status": "placeholder",
       "path": "assets/music/sting_round_start.ogg",
       "brief": "Fight / Attack / Defend: synth-brass stab and drum fill, room for the announcer",
-      "reference": "MUSIC_DIRECTION.md"
+      "reference": "MUSIC_BRIEFS.md",
+      "gainDb": 0
     },
     {
       "id": "sting.objective_won",
@@ -896,7 +1147,8 @@
       "status": "placeholder",
       "path": "assets/music/sting_objective_won.ogg",
       "brief": "Captures, structures, objectives, rounds won: major figure",
-      "reference": "MUSIC_DIRECTION.md"
+      "reference": "MUSIC_BRIEFS.md",
+      "gainDb": 0
     },
     {
       "id": "sting.objective_lost",
@@ -905,7 +1157,8 @@
       "status": "placeholder",
       "path": "assets/music/sting_objective_lost.ogg",
       "brief": "Same figure, minor",
-      "reference": "MUSIC_DIRECTION.md"
+      "reference": "MUSIC_BRIEFS.md",
+      "gainDb": 0
     },
     {
       "id": "sting.boss_down",
@@ -914,7 +1167,8 @@
       "status": "placeholder",
       "path": "assets/music/sting_boss_down.ogg",
       "brief": "A boss falls: big hit and choir swell",
-      "reference": "MUSIC_DIRECTION.md"
+      "reference": "MUSIC_BRIEFS.md",
+      "gainDb": 0
     },
     {
       "id": "sting.wipe",
@@ -923,7 +1177,8 @@
       "status": "placeholder",
       "path": "assets/music/sting_wipe.ogg",
       "brief": "Squad wipe: descending filtered tone, a heartbeat",
-      "reference": "MUSIC_DIRECTION.md"
+      "reference": "MUSIC_BRIEFS.md",
+      "gainDb": 0
     },
     {
       "id": "sting.victory",
@@ -932,7 +1187,8 @@
       "status": "placeholder",
       "path": "assets/music/sting_victory.ogg",
       "brief": "Match, race or clear won: the theme triumphant, winning corporation motif on top",
-      "reference": "MUSIC_DIRECTION.md"
+      "reference": "MUSIC_BRIEFS.md",
+      "gainDb": 0
     },
     {
       "id": "sting.defeat",
@@ -941,7 +1197,528 @@
       "status": "placeholder",
       "path": "assets/music/sting_defeat.ogg",
       "brief": "Lost: the theme broken",
-      "reference": "MUSIC_DIRECTION.md"
+      "reference": "MUSIC_BRIEFS.md",
+      "gainDb": 0
+    },
+    {
+      "id": "model.character.juggernaut",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/characters/juggernaut.glb",
+      "brief": "Juggernaut: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.character.medic",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/characters/medic.glb",
+      "brief": "Medic: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.character.gunner",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/characters/gunner.glb",
+      "brief": "Gunner: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.character.breacher",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/characters/breacher.glb",
+      "brief": "Breacher: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.weapon.class.juggernaut",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/weapons/juggernaut.glb",
+      "brief": "Juggernaut weapon: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.weapon.class.medic",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/weapons/medic.glb",
+      "brief": "Medic weapon: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.weapon.class.gunner",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/weapons/gunner.glb",
+      "brief": "Gunner weapon: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.weapon.class.breacher",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/weapons/breacher.glb",
+      "brief": "Breacher weapon: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.mob.strider",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/characters/mobs/strider.glb",
+      "brief": "Strider: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.mob.grunt",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/characters/mobs/grunt.glb",
+      "brief": "Grunt: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.mob.enforcer",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/characters/mobs/enforcer.glb",
+      "brief": "Security Enforcer: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.mob.drone",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/characters/mobs/drone.glb",
+      "brief": "Patrol Drone: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.mob.sentry",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/characters/mobs/sentry.glb",
+      "brief": "Turret Sentry: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.mob.intern",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/characters/mobs/intern.glb",
+      "brief": "Expendable Intern: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.mob.hound",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/characters/mobs/hound.glb",
+      "brief": "Coolant Hound: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.mob.proxy",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/characters/mobs/proxy.glb",
+      "brief": "Board Proxy: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.boss.dock_warden",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/characters/bosses/dock_warden.glb",
+      "brief": "Dock Warden: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.boss.quartermaster_ilse",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/characters/bosses/quartermaster_ilse.glb",
+      "brief": "Quartermaster Ilse: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.boss.foreman_vex",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/characters/bosses/foreman_vex.glb",
+      "brief": "Foreman Vex: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.boss.pump_golem",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/characters/bosses/pump_golem.glb",
+      "brief": "Pump Golem: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.boss.brood_matron",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/characters/bosses/brood_matron.glb",
+      "brief": "Brood Matron: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.boss.chief_engineer_rusk",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/characters/bosses/chief_engineer_rusk.glb",
+      "brief": "Chief Engineer Rusk: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.boss.lobby_sentinel",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/characters/bosses/lobby_sentinel.glb",
+      "brief": "Lobby Sentinel: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.boss.compliance_officer",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/characters/bosses/compliance_officer.glb",
+      "brief": "Compliance Officer Hale: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.boss.recruiter_vane",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/characters/bosses/recruiter_vane.glb",
+      "brief": "Recruiter Vane: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.boss.freight_master",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/characters/bosses/freight_master.glb",
+      "brief": "Freight Master Okoro: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.boss.auditor_prime",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/characters/bosses/auditor_prime.glb",
+      "brief": "Auditor Prime: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.boss.liquidator",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/characters/bosses/liquidator.glb",
+      "brief": "The Liquidator: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.boss.synergy_collective",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/characters/bosses/synergy_collective.glb",
+      "brief": "The Synergy Collective: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.boss.coo_voss",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/characters/bosses/coo_voss.glb",
+      "brief": "COO Mara Voss: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.boss.chairman",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/characters/bosses/chairman.glb",
+      "brief": "The Chairman: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.npc.vendor",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/characters/npcs/vendor.glb",
+      "brief": "Requisitions vendor: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.npc.training_dummy",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/characters/npcs/training_dummy.glb",
+      "brief": "Training dummy: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.kit.crowd_figure",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/crowd_figure.glb",
+      "brief": "Crowd figure: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.towers",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/towers.glb",
+      "brief": "towers: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.skyline",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/skyline.glb",
+      "brief": "skyline: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.trees",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/trees.glb",
+      "brief": "trees: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.forest",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/forest.glb",
+      "brief": "forest: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.spires",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/spires.glb",
+      "brief": "spires: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.dunes",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/dunes.glb",
+      "brief": "dunes: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.columns",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/columns.glb",
+      "brief": "columns: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.coral",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/coral.glb",
+      "brief": "coral: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.masts",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/masts.glb",
+      "brief": "masts: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.planet",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/planet.glb",
+      "brief": "planet: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.machinery",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/machinery.glb",
+      "brief": "machinery: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.boulders",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/boulders.glb",
+      "brief": "boulders: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.stalagmites",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/stalagmites.glb",
+      "brief": "stalagmites: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.temple_ruins",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/temple_ruins.glb",
+      "brief": "temple ruins: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.obelisks",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/obelisks.glb",
+      "brief": "obelisks: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.arches",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/arches.glb",
+      "brief": "arches: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.vats",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/vats.glb",
+      "brief": "vats: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.deadtrees",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/deadtrees.glb",
+      "brief": "deadtrees: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.rock",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/rock.glb",
+      "brief": "rock: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.mountains",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/mountains.glb",
+      "brief": "mountains: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.cave",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/cave.glb",
+      "brief": "cave: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.hangar",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/hangar.glb",
+      "brief": "hangar: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.ziggurats",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/ziggurats.glb",
+      "brief": "ziggurats: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.pyramids",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/pyramids.glb",
+      "brief": "pyramids: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.castle",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/castle.glb",
+      "brief": "castle: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.city",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/city.glb",
+      "brief": "city: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.volcano",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/volcano.glb",
+      "brief": "volcano: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.refinery",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/refinery.glb",
+      "brief": "refinery: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.hills",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/hills.glb",
+      "brief": "hills: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.spire",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/spire.glb",
+      "brief": "spire: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
+    },
+    {
+      "id": "model.prop.fortress",
+      "type": "model",
+      "status": "placeholder",
+      "path": "assets/models/kit/biome_prop/fortress.glb",
+      "brief": "fortress: see ART_BRIEFS.md",
+      "reference": "ART_BRIEFS.md"
     }
   ]
 }

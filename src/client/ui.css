@@ -55,6 +55,7 @@ input[type=range] { width: 200px; }
 #hub-msg { color: var(--oc-good); }
 .logos { display: flex; gap: 12px; }
 .logo-ph { font-size: 11px; color: var(--oc-muted); border: 1px dashed var(--oc-panel-edge); padding: 4px 8px; }
+.logo-img { height: 48px; width: auto; }
 
 /* Quest tracker: zone contracts */
 

@@ -42,8 +42,8 @@ The palette lives in `src/client/theme.css` and stays the source of truth: textu
 **Contractors (four classes, `rig.humanoid`).**
 - Armoured mercenaries with full helmets and lit visors; no faces needed.
 - Heroic proportions: about 7.5 heads tall, broad shoulders, big gloves and boots.
-- Bone names must match `src/client/render/rigs.js`.
-- Loot attaches to bones: trims recolour the chest band, crests sit on the head bone, finishes recolour the weapon. Leave room for them: a clean chest panel, a helmet top that can take a fin, horns or a halo.
+- Any skeleton and bone names; the game finds the weapon, helmet and chest by socket empties (`socket_weapon`, `socket_head`, `socket_chest`; see ART_BRIEFS.md).
+- Loot attaches to sockets: trims recolour the chest band, crests sit on the head socket, finishes recolour the weapon. Leave room for them: a clean chest panel, a helmet top that can take a fin, horns or a halo.
 
 **Weapons and gadgets.**
 - Oversized in the Ratchet & Clank way: chunky receivers and a glowing core that shows the variant (standard, ion, cryo, gilded) in its emissive.
@@ -71,12 +71,12 @@ The palette lives in `src/client/theme.css` and stays the source of truth: textu
 ## Technical targets (Three.js, glTF)
 
 These are starting budgets, to adjust after profiling on mid-range laptops.
-- **Format:** glTF 2.0 binary (`.glb`), metallic-roughness PBR, textures in KTX2 (Basis) where possible, else WebP or PNG.
+- **Format:** glTF 2.0 binary (`.glb`), metallic-roughness PBR, textures in PNG, JPG or WebP, meshes compressed with meshopt if at all (KTX2 and Draco are not loaded yet).
 - **Triangles:** contractor 15-25k (LOD at about 40%), weapon 3-6k, boss 30-50k, minion 3-5k, turret or core 5-10k, kit piece 0.5-5k, vista landmark under 10k.
 - **Textures:** contractors 2048² (base colour, ORM, normal, emissive); weapons 1024²; environment trim sheets 2048² shared across a biome; props 512²-1024².
 - **Rendering:** ACES Filmic tone mapping, bloom on emissives only (threshold so lit surfaces do not bloom), soft shadows from one directional light, subtle ambient occlusion, fog per biome (already driven by theme colours). No cel or ink outline shader: the look comes from edge highlights, rim light and value contrast, as in the references.
-- **Animation:** clip names per rig are fixed (`clipNamesFor` in rigs.js; anim slots in the manifest). Aim for cartoon timing: clear anticipation, fast action, a short overshoot and settle.
+- **Animation:** clip names are fixed per asset (ART_BRIEFS.md lists them). Aim for cartoon timing: clear anticipation, fast action, a short overshoot and settle.
 
 ## Next steps
 
-Work on the assets together, in this order, so each one shows up big in screenshots: one contractor (Juggernaut), its weapon, an arena kit set (wall, floor, pillar, trim sheet), then the other three classes, then turrets, cores and minions, then bosses. Each final asset replaces its manifest slot (ASSETS.md), and a new screenshot goes next to the reference sheet for comparison.
+Work on the assets together, in this order, so each one shows up big in screenshots: one contractor (Juggernaut), its weapon, an arena kit set (wall, floor, pillar, trim sheet), then the other three classes, then turrets, cores and minions, then bosses. Each asset goes in at the file name ART_BRIEFS.md gives it and replaces the placeholder as soon as it is there (check it first on the model test bench, models.html), and a new screenshot goes next to the reference sheet for comparison.

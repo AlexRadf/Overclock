@@ -34,37 +34,37 @@ Together they give one sound: **Deus Ex's adaptive structure and catchiness, Dou
 
 Like Deus Ex's ambient and combat switching, with layers in the style of modern games:
 
-- **Vertical layers (stems):** each looping cue is delivered as aligned stems: `ambient`, `tension`, `combat`, and for bosses `climax`. The game fades stems in and out by intensity. Intensity is worked out from what the game already knows: enemies within 20 m, damage dealt or taken in the last 5 seconds, a contested objective, a boss phase.
-- **Horizontal changes** (a new section or a different cue) wait for the next bar line, so changes land on the beat. Stingers play over the bed and duck it by about 4 dB for their length.
-- **Quiet is allowed:** after 20 seconds with no fighting, the bed drops to its ambient layer.
+- **Vertical layers (stems):** each looping cue is delivered as aligned stems: `ambient`, `tension`, `combat`, and for bosses `climax`. The game fades stems in and out by intensity. Intensity is worked out from what the game already knows: an enemy within 22 m (tension), damage dealt or taken in the last 6 seconds or a boss fight (combat), the final minute, a planted charge, an exposed core or an enraged boss (climax).
+- **Horizontal changes** (a new section or a different cue) wait for the next bar line, so changes land on the beat. Stingers play over the bed and duck it by 6 dB for their length.
+- **Quiet is allowed:** intensity falls one level every 4 seconds once the trigger is gone, so a quiet stretch drops back to the ambient layer.
 
-The events below already exist in the simulation's event log (`src/shared/*.js`), so a music system can drive these cues without new game code.
+The player in `src/client/music.js` drives these cues from the simulation's event log. MUSIC_BRIEFS.md is the exact, per-file account of what it does; this table is the overview.
 
 | Moment | Event(s) | Music |
 |---|---|---|
-| Arena round prep and fight | `round_prep`, `round_fight`, `round_end` | prep: tension layer and a riser; fight: `sting.round_start` and combat layers; round end: `sting.objective_won` or `sting.objective_lost` |
+| Arena round prep and fight | `round_prep`, `round_fight`, `round_end` | fight: `sting.round_start`; match point: the final-minute track; round end: `sting.objective_won` or `sting.objective_lost` |
 | Assault attack or defend | `assault_round`, `charge_planted`, `charge_defused`, `objective_done` | `sting.round_start`; a planted charge raises intensity to the maximum until it blows or is defused; objective stings |
 | Conquest lanes | `wave`, `structure_down`, `core_exposed` | ambient while laning, combat in skirmishes; `sting.objective_won` or `sting.objective_lost` on a structure; an exposed core adds the climax layer for both sides |
-| KOTH, CTF, TDM | `capture`, `flag_pickup`, `flag_drop`, `kill` | flag carried: tension; the last 60 seconds or a close score: `music.pvp.final_minute` |
+| KOTH, CTF, TDM | `capture`, `flag_pickup`, `flag_drop`, `kill` | enemies near: tension; fighting: combat; the last 60 seconds or a close score: `music.pvp.final_minute` |
 | Boss fights | `boss_engage`, `phase`, `adds`, `enrage`, `boss_down`, `wipe` | the boss cue; each `phase` moves to the next section; `enrage` brings in the climax layer; boss down: `sting.boss_down`; wipe: `sting.wipe` |
 | Clears and match ends | `instance_clear`, `race_won`, `match_end` | `sting.victory` or `sting.defeat`, then `music.results` |
 
 ## Cue list
 
-Lengths are for the loop body; every loop must loop seamlessly (see Delivery).
+Lengths are for the loop body; every loop must loop seamlessly (see Delivery). The slot `music.pvp` is the file `assets/music/pvp.ogg`, and so on; MUSIC_BRIEFS.md has each file name and full brief.
 
 | Slot | Where | Brief | Length |
 |---|---|---|---|
 | `music.menu` | Title and menus | The Overclock theme, Human Revolution colour: pads, sparse piano, a slow arpeggio. Confident, a little cold. | 2-3 min loop |
-| `music.hub` | Concourse 7 | The theme, relaxed. A busy corporate lobby with a PA reverb, a soft pulse and no drums. Must not tire after 20 minutes of browsing vendors. | 3 min loop, stems: ambient, tension |
+| `music.hub` | Concourse 7 | The theme, relaxed. A busy corporate lobby with a PA reverb, a soft pulse and no drums. Must not tire after 20 minutes of browsing vendors. | 3 min loop, no stems |
 | `music.pvp` | All PvP maps | The core Double Agent sound. A low pulse plus creeping percussion, building to a driving industrial combat layer. One cue shared by every mode. | 2 min loop, stems: ambient, tension, combat, climax |
 | `music.pvp.final_minute` | Last minute or a close score | Faster version of `music.pvp`'s combat layer with a rising bass line. | 60 s loop |
-| `music.dungeon.tech` | Holodeck: staging, facility, neon city, orbital, boardroom | Clean synths and arpeggios; Deus Ex-style catchy lead in combat. | 2 min loop, stems: ambient, combat |
-| `music.dungeon.wild` | Holodeck: jungle, temple, tombs, peaks, glacier, dunes, reef | Anarchy Online-style wide pads, with organic percussion (frame drums, wood) in combat. | 2 min loop, stems: ambient, combat |
-| `music.dungeon.dark` | Holodeck: cavern, magma, citadel, toxic, moor, storm | Low drones, metallic scrapes, choir hints; heavy industrial drums in combat. | 2 min loop, stems: ambient, combat |
+| `music.dungeon.tech` | Holodeck: staging, facility, neon city, orbital, boardroom | Clean synths and arpeggios; Deus Ex-style catchy lead in combat. | 2 min loop, stems: ambient, tension, combat |
+| `music.dungeon.wild` | Holodeck: jungle, temple, tombs, peaks, glacier, dunes, reef | Anarchy Online-style wide pads, with organic percussion (frame drums, wood) in combat. | 2 min loop, stems: ambient, tension, combat |
+| `music.dungeon.dark` | Holodeck: cavern, magma, citadel, toxic, moor, storm | Low drones, metallic scrapes, choir hints; heavy industrial drums in combat. | 2 min loop, stems: ambient, tension, combat |
 | `music.boss` | Dungeon and raid bosses | Driving, 130-140 BPM; three sections for phases 1-3 that share a key and tempo. | 3 sections of 45-60 s, plus a climax stem |
 | `music.raid.chairman` | The Chairman (raid final boss) | The Chairman's motif in full: choir, strings and synths; one section per platform (Penthouse, Caldera, Low Orbit). | 3 sections of 60-90 s, plus a climax stem |
-| `music.world` | Sump Yard (open world) | Anarchy Online atmosphere under a daytime sky: long pads and distant melodies, with light percussion when monsters aggro. | 3-4 min loop, stems: ambient, combat |
+| `music.world` | Sump Yard (open world) | Anarchy Online atmosphere under a daytime sky: long pads and distant melodies, with light percussion when monsters aggro. | 3-4 min loop, stems: ambient, tension, combat |
 | `music.results` | Results screen | The theme, resolved. Victory and defeat share it; the stinger before it sets the mood. | 60 s loop |
 | `sting.deploy` | Pressing Deploy, loading in | Rising whoosh and a hit on the downbeat. | 2-3 s |
 | `sting.round_start` | "Fight!", "Attack!", "Defend!" | Short brass-synth stab plus drum fill; leaves a gap for the announcer. | 2 s |
@@ -76,10 +76,10 @@ Lengths are for the loop body; every loop must loop seamlessly (see Delivery).
 ## Delivery
 
 - **Format:** OGG Vorbis, 48 kHz, stereo, about 160-192 kbps. Masters are kept as 24-bit WAV outside the repo.
-- **Loops:** sample-accurate. Give the loop start and end in seconds in the manifest slot (`loopStart`, `loopEnd`); intros and outros are allowed before and after them. Stems of one cue: identical length, tempo and loop points, named `<slot>.<stem>.ogg`.
+- **Loops:** sample-accurate. Give the loop start and end in seconds in the manifest slot (`loopStart`, `loopEnd`); intros and outros are allowed before and after them. Stems of one cue: identical length, tempo and loop points, saved as `assets/music/stems/<track>/<stem>.ogg`.
 - **Loudness:** about -18 LUFS integrated for beds and -14 LUFS for stingers, peaks at or below -1 dBTP. Leave space in the upper mids (2-4 kHz) for hit sounds and callouts, and keep the low end mono.
 - **Rights:** original work, or licensed for use in a game including streaming and broadcast (the game is built to be watched).
 
 ## Swapping in a cue
 
-Put the file at the path in its manifest slot, add `loopStart`, `loopEnd` and `bpm` to the slot, and set `status` to `"final"`. v0.1 has no music player yet. The adaptive layer described above is the plan for it, driven by the events in the table.
+Save the file in `assets/music/` under its file name (MUSIC_BRIEFS.md lists them all); the game plays it as soon as it is there. Check it on the music test bench (`npm run dev`, then http://localhost:5173/music.html), add `loopStart`, `loopEnd` and `bpm` to its manifest slot, and set `status` to `"final"`.

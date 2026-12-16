@@ -8,12 +8,20 @@ import * as THREE from 'three';
 import { BIOMES } from '../../shared/biomes.js';
 import { BOSSES } from '../../shared/encounters.js';
 import { createRng } from '../../shared/rng.js';
-import { build as buildFloor } from '../../art/kit/floor_tile.js';
-import { build as buildProp } from '../../art/kit/biome_prop.js';
-import { build as buildStand } from '../../art/kit/crowd_stand.js';
-import { build as buildScreen } from '../../art/kit/jumbotron.js';
-import { build as buildArm } from '../../art/kit/robot_arm.js';
-import { build as buildHoloWall } from '../../art/kit/holo_wall.js';
+import { build as buildFloorCode } from '../../art/kit/floor_tile.js';
+import { build as buildPropCode } from '../../art/kit/biome_prop.js';
+import { build as buildStandCode } from '../../art/kit/crowd_stand.js';
+import { build as buildScreenCode } from '../../art/kit/jumbotron.js';
+import { build as buildArmCode } from '../../art/kit/robot_arm.js';
+import { build as buildHoloWallCode } from '../../art/kit/holo_wall.js';
+import { kit } from './models.js';
+// A final .glb replaces a kit piece when it exists (models.js); otherwise the code-built placeholder is used.
+const buildFloor = kit('floor_tile', buildFloorCode);
+const buildProp = kit('biome_prop', buildPropCode);
+const buildStand = kit('crowd_stand', buildStandCode);
+const buildScreen = kit('jumbotron', buildScreenCode);
+const buildArm = kit('robot_arm', buildArmCode);
+const buildHoloWall = kit('holo_wall', buildHoloWallCode);
 import { themeColor, themeCss, biomeColor } from '../theme.js';
 
 const WALL = 1;
