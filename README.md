@@ -105,4 +105,4 @@ Set `OVERCLOCK_SHOWCASE=0` to run the server without the always-on bot runs.
 
 ## Documents
 
-DESIGN.md (pillars), ARCHITECTURE.md, ASSETS.md (swapping in real assets), DECISIONS.md, CHANGELOG.md, DONE.md, AUDIT.md (requirement-by-requirement check), BLOCKERS.md, IDEAS.md.
+DESIGN.md (pillars), ART_DIRECTION.md and MUSIC_DIRECTION.md (the look and the score, with references), ARCHITECTURE.md, ASSETS.md (swapping in real assets), DECISIONS.md, CHANGELOG.md, DONE.md, AUDIT.md (requirement-by-requirement check), BLOCKERS.md, IDEAS.md.

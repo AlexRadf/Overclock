@@ -2,7 +2,7 @@
 
 ## Stubbed (by design of the v0.1 brief)
 - **Art (stubbed).** All rigs, kit pieces, weapons, cosmetics, textures and logos are procedural placeholder geometry. Every slot is listed in assets/manifest.json with status "placeholder" and a final path; ASSETS.md explains how to swap one in.
-- **Audio (stubbed).** Hit, kill, UI and death sounds are WebAudio beeps, as the brief requires (no real audio in v0.1). Each has a manifest slot.
+- **Audio (stubbed).** Hit, kill, UI and death sounds are WebAudio beeps, as the brief requires (no real audio in v0.1). Each has a manifest slot. There is no music yet; MUSIC_DIRECTION.md is the brief and every cue has a `music.*` or `sting.*` slot.
 
 ## Resolved in the completion pass (2026-12-15)
 - **CTF bot play.** Previously stubbed: bots stalled on walls and rarely captured. Fixed with grid A* pathfinding (src/shared/nav.js) and CTF attacker/defender roles. Seeded matches now end on the capture limit; the test asserts captures, flag returns and capture-limit finishes.

@@ -13,6 +13,11 @@ Kit pieces added for the holodeck and the open world: `holo_wall`, `biome_prop` 
 
 Logos and audio are placeholders (see BLOCKERS.md).
 
+## Art and music direction
+
+- **Art:** ART_DIRECTION.md sets the look (Unreal meets stylised Overwatch and Ratchet & Clank): references and what to take from each, shape language per class, palette rules, the stylised-PBR material recipe, lighting, guidance per asset type and technical budgets for glTF in Three.js. `assets/refs/art-style.png` puts it on one sheet (`node scripts/art-refs.mjs` redraws it from the doc's rules and the live theme.css palette); mood-board images go beside it.
+- **Music:** MUSIC_DIRECTION.md sets the score (Michael McCann's Splinter Cell: Double Agent multiplayer score, the Deus Ex games, Anarchy Online): sound palette, themes, the adaptive layer plan mapped to the game's events, a cue list and delivery specs. Every cue has a `music.*` (looping, with stems) or `sting.*` slot in the manifest. There is no music player in v0.1.
+
 ## Loot pieces
 
 The 17 loot pieces (10 armour trims, 4 helmet crests, 3 weapon finishes) are built from primitives in `src/client/render/actors.js`: a trim recolours the armour, a crest is a few cones or a torus on the helmet bone (horns, halo, mohawk, crown), a finish recolours the weapon. Epic and legendary pieces get an emissive glow. Each has a manifest slot (`model.cosmetic.<id>`, `model.weapon.<id>`) for a final model; rarity colours are `--oc-rarity-*` in theme.css.

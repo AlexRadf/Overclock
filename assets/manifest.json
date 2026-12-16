@@ -730,6 +730,218 @@
       "code": "src/client/render/actors.js",
       "path": "assets/models/lanes/core.glb",
       "note": "Conquest lane unit: core. Placeholder is a team-coloured primitive."
+    },
+    {
+      "id": "music.menu",
+      "type": "music",
+      "kind": "loop",
+      "status": "placeholder",
+      "path": "assets/music/menu.ogg",
+      "stems": [],
+      "brief": "Overclock theme; Human Revolution colour: pads, sparse piano, slow arpeggio",
+      "reference": "MUSIC_DIRECTION.md"
+    },
+    {
+      "id": "music.hub",
+      "type": "music",
+      "kind": "loop",
+      "status": "placeholder",
+      "path": "assets/music/hub.ogg",
+      "stems": [
+        "ambient",
+        "tension"
+      ],
+      "brief": "Concourse 7: the theme relaxed, PA reverb, soft pulse, no drums",
+      "reference": "MUSIC_DIRECTION.md"
+    },
+    {
+      "id": "music.pvp",
+      "type": "music",
+      "kind": "loop",
+      "status": "placeholder",
+      "path": "assets/music/pvp.ogg",
+      "stems": [
+        "ambient",
+        "tension",
+        "combat",
+        "climax"
+      ],
+      "brief": "All PvP maps: Double Agent multiplayer-style low pulse and creeping percussion, building to industrial combat",
+      "reference": "MUSIC_DIRECTION.md"
+    },
+    {
+      "id": "music.pvp.final_minute",
+      "type": "music",
+      "kind": "loop",
+      "status": "placeholder",
+      "path": "assets/music/pvp_final_minute.ogg",
+      "stems": [],
+      "brief": "Last minute or a close score: faster pvp combat layer, rising bass",
+      "reference": "MUSIC_DIRECTION.md"
+    },
+    {
+      "id": "music.dungeon.tech",
+      "type": "music",
+      "kind": "loop",
+      "status": "placeholder",
+      "path": "assets/music/dungeon_tech.ogg",
+      "stems": [
+        "ambient",
+        "combat"
+      ],
+      "brief": "Holodeck tech biomes: clean synths and arpeggios, Deus Ex-style lead in combat",
+      "reference": "MUSIC_DIRECTION.md"
+    },
+    {
+      "id": "music.dungeon.wild",
+      "type": "music",
+      "kind": "loop",
+      "status": "placeholder",
+      "path": "assets/music/dungeon_wild.ogg",
+      "stems": [
+        "ambient",
+        "combat"
+      ],
+      "brief": "Holodeck wild biomes: Anarchy Online-style wide pads, organic percussion in combat",
+      "reference": "MUSIC_DIRECTION.md"
+    },
+    {
+      "id": "music.dungeon.dark",
+      "type": "music",
+      "kind": "loop",
+      "status": "placeholder",
+      "path": "assets/music/dungeon_dark.ogg",
+      "stems": [
+        "ambient",
+        "combat"
+      ],
+      "brief": "Holodeck dark biomes: drones, metallic scrapes, choir hints, heavy industrial drums",
+      "reference": "MUSIC_DIRECTION.md"
+    },
+    {
+      "id": "music.boss",
+      "type": "music",
+      "kind": "loop",
+      "status": "placeholder",
+      "path": "assets/music/boss.ogg",
+      "stems": [
+        "phase1",
+        "phase2",
+        "phase3",
+        "climax"
+      ],
+      "brief": "Dungeon and raid bosses: 130-140 BPM, one section per phase",
+      "reference": "MUSIC_DIRECTION.md"
+    },
+    {
+      "id": "music.raid.chairman",
+      "type": "music",
+      "kind": "loop",
+      "status": "placeholder",
+      "path": "assets/music/raid_chairman.ogg",
+      "stems": [
+        "penthouse",
+        "caldera",
+        "orbit",
+        "climax"
+      ],
+      "brief": "The Chairman: his motif in full, choir, strings and synths; one section per platform",
+      "reference": "MUSIC_DIRECTION.md"
+    },
+    {
+      "id": "music.world",
+      "type": "music",
+      "kind": "loop",
+      "status": "placeholder",
+      "path": "assets/music/world.ogg",
+      "stems": [
+        "ambient",
+        "combat"
+      ],
+      "brief": "Sump Yard: Anarchy Online atmosphere under a daytime sky",
+      "reference": "MUSIC_DIRECTION.md"
+    },
+    {
+      "id": "music.results",
+      "type": "music",
+      "kind": "loop",
+      "status": "placeholder",
+      "path": "assets/music/results.ogg",
+      "stems": [],
+      "brief": "Results screen: the theme, resolved",
+      "reference": "MUSIC_DIRECTION.md"
+    },
+    {
+      "id": "sting.deploy",
+      "type": "music",
+      "kind": "sting",
+      "status": "placeholder",
+      "path": "assets/music/sting_deploy.ogg",
+      "brief": "Deploy and load-in: rising whoosh, hit on the downbeat",
+      "reference": "MUSIC_DIRECTION.md"
+    },
+    {
+      "id": "sting.round_start",
+      "type": "music",
+      "kind": "sting",
+      "status": "placeholder",
+      "path": "assets/music/sting_round_start.ogg",
+      "brief": "Fight / Attack / Defend: synth-brass stab and drum fill, room for the announcer",
+      "reference": "MUSIC_DIRECTION.md"
+    },
+    {
+      "id": "sting.objective_won",
+      "type": "music",
+      "kind": "sting",
+      "status": "placeholder",
+      "path": "assets/music/sting_objective_won.ogg",
+      "brief": "Captures, structures, objectives, rounds won: major figure",
+      "reference": "MUSIC_DIRECTION.md"
+    },
+    {
+      "id": "sting.objective_lost",
+      "type": "music",
+      "kind": "sting",
+      "status": "placeholder",
+      "path": "assets/music/sting_objective_lost.ogg",
+      "brief": "Same figure, minor",
+      "reference": "MUSIC_DIRECTION.md"
+    },
+    {
+      "id": "sting.boss_down",
+      "type": "music",
+      "kind": "sting",
+      "status": "placeholder",
+      "path": "assets/music/sting_boss_down.ogg",
+      "brief": "A boss falls: big hit and choir swell",
+      "reference": "MUSIC_DIRECTION.md"
+    },
+    {
+      "id": "sting.wipe",
+      "type": "music",
+      "kind": "sting",
+      "status": "placeholder",
+      "path": "assets/music/sting_wipe.ogg",
+      "brief": "Squad wipe: descending filtered tone, a heartbeat",
+      "reference": "MUSIC_DIRECTION.md"
+    },
+    {
+      "id": "sting.victory",
+      "type": "music",
+      "kind": "sting",
+      "status": "placeholder",
+      "path": "assets/music/sting_victory.ogg",
+      "brief": "Match, race or clear won: the theme triumphant, winning corporation motif on top",
+      "reference": "MUSIC_DIRECTION.md"
+    },
+    {
+      "id": "sting.defeat",
+      "type": "music",
+      "kind": "sting",
+      "status": "placeholder",
+      "path": "assets/music/sting_defeat.ogg",
+      "brief": "Lost: the theme broken",
+      "reference": "MUSIC_DIRECTION.md"
     }
   ]
 }

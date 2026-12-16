@@ -2,6 +2,21 @@
 
 Milestones follow the brief (G0, M0 to M13). Check results are from `npm run verify` on 2026-12-15 unless noted.
 
+## Art and music direction (2026-12-16)
+From user feedback: references for the music (Michael McCann's Splinter Cell: Double Agent multiplayer score, Deus Ex, Anarchy Online) and the art style (Unreal meets stylised Overwatch and Ratchet & Clank).
+- **ART_DIRECTION.md:**
+  - What to take and what to leave from each reference.
+  - Five pillars: readability, a shape per class, two-tone team identity, stylised PBR, light.
+  - Palette rules tied to theme.css, and guidance for contractors, weapons, monsters, lane units, environments and effects.
+  - glTF and Three.js budgets, and the order to build the first assets in.
+- **assets/refs/art-style.png** (`node scripts/art-refs.mjs`): the references, the live palette and biome palettes, class silhouettes in their shape language, the material recipe in five steps, the lighting setup, and a greyscale value check on a current screenshot.
+- **MUSIC_DIRECTION.md:**
+  - What to take from each reference.
+  - The sound palette and three motifs (the game, each corporation, the Chairman).
+  - Adaptive music: stems faded by intensity, section changes on the bar, driven by events the game already logs.
+  - A cue list of 11 loops and 8 stingers, plus delivery specs (format, loop points, loudness, rights).
+- **Manifest:** 19 music slots (`music.*` loops with their stems, `sting.*`), each with a short brief.
+
 ## PvP: class lock, Arena, Conquest lanes, Assault, fairness (2026-12-16)
 From user feedback: no class swapping mid-match, a one-life Arena mode, Conquest that feels like League of Legends or Dota, and an Assault mode like Wolfenstein, Unreal Tournament or Jedi Academy.
 - **Class lock:** PvP matches and Dungeon Races lock the class you deployed with (the swap buttons are hidden and the server refuses a change). Dungeons, raids and the open world still allow a swap on respawn.
